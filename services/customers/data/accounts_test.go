@@ -2,8 +2,12 @@ package data
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Gerpeirone/Car-Cruds/internal/platform"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,7 +24,14 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 	pool, config := isolatedCustomers(t)
 	ctx := context.Background()
 	accounts := business.Accounts{Store: &Repository{Pool: pool}, TTL: time.Hour}
-	h := presentation.NewAccountHandler(accounts)
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	t.Setenv("JWT_SIGNING_SEED", hex.EncodeToString(key.Seed()))
+	t.Setenv("JWT_PUBLIC_KEY", hex.EncodeToString(pub))
+	signer, err := platform.NewAccessSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := presentation.NewAccountHandler(accounts, signer)
 	request := func(method, path, body string, cookie *http.Cookie, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -45,7 +56,8 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 	} {
 		request("POST", "/v1/auth/register", invalid, nil, 400)
 	}
-	request("POST", "/v1/auth/register", valid, nil, 201)
+	reg := request("POST", "/v1/auth/register", valid, nil, 201)
+	request("GET", "/v1/auth/me", "", reg.Result().Cookies()[0], 200)
 	request("POST", "/v1/auth/register", strings.Replace(valid, "23456789", "23456788", 1), nil, 409)
 	request("POST", "/v1/auth/register", strings.Replace(valid, "ANA@EXAMPLE.COM", "other@example.com", 1), nil, 409)
 	request("GET", "/v1/auth/me", "", nil, 401)
@@ -70,16 +82,20 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	h = presentation.NewAccountHandler(business.Accounts{Store: &Repository{Pool: reopened}, TTL: time.Hour})
+	h = presentation.NewAccountHandler(business.Accounts{Store: &Repository{Pool: reopened}, TTL: time.Hour}, signer)
 	request("GET", "/v1/auth/me", "", cookie, 200)
-	request("POST", "/v1/auth/logout", "{}", cookie, 204)
-	request("GET", "/v1/auth/me", "", cookie, 401)
+	old := login.Result().Cookies()[1]
+	rotated := request("POST", "/v1/auth/refresh", "{}", old, 200)
+	request("POST", "/v1/auth/refresh", "{}", old, 401)
+	next := rotated.Result().Cookies()[1]
+	request("POST", "/v1/auth/logout", "{}", next, 204)
+	request("POST", "/v1/auth/refresh", "{}", next, 401)
 	login = request("POST", "/v1/auth/login", `{"email":"ana@example.com","password":"`+password+`"}`, nil, 200)
 	cookie = login.Result().Cookies()[0]
 	if _, err = pool.Exec(ctx, "UPDATE customer_sessions SET expires_at=now() - interval '1 second' WHERE account_id=$1", a.ID); err != nil {
 		t.Fatal(err)
 	}
-	request("GET", "/v1/auth/me", "", cookie, 401)
+	request("POST", "/v1/auth/refresh", "{}", login.Result().Cookies()[1], 401)
 	for range 8 {
 		request("POST", "/v1/auth/login", `{"email":"limite@example.com","password":"incorrecta"}`, nil, 401)
 	}

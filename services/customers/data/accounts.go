@@ -47,15 +47,25 @@ func (r *Repository) InsertSession(ctx context.Context, id string, tokenHash []b
 	return err
 }
 
-func (r *Repository) AccountBySession(ctx context.Context, tokenHash []byte) (business.Account, error) {
+func (r *Repository) AccountByID(ctx context.Context, id string) (business.Account, error) {
 	var a business.Account
-	err := r.Pool.QueryRow(ctx, `SELECT a.id::text, a.first_name, a.last_name, a.email, a.role, COALESCE(a.dni,''),COALESCE(a.phone,'')
-		FROM customer_sessions s JOIN customer_accounts a ON a.id=s.account_id
-		WHERE s.token_hash=$1 AND s.expires_at > now()`, tokenHash).Scan(&a.ID, &a.FirstName, &a.LastName, &a.Email, &a.Role, &a.DNI, &a.Phone)
+	err := r.Pool.QueryRow(ctx, `SELECT id::text,first_name,last_name,email,role,COALESCE(dni,''),COALESCE(phone,'') FROM customer_accounts WHERE id=$1`, id).Scan(&a.ID, &a.FirstName, &a.LastName, &a.Email, &a.Role, &a.DNI, &a.Phone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = business.ErrAccountAuth
 	}
 	return a, err
+}
+
+func (r *Repository) RotateSession(ctx context.Context, old, next []byte) (business.Account, time.Time, error) {
+	var a business.Account
+	var expiry time.Time
+	err := r.Pool.QueryRow(ctx, `UPDATE customer_sessions s SET token_hash=$2 FROM customer_accounts a
+ WHERE s.token_hash=$1 AND s.expires_at>now() AND a.id=s.account_id
+ RETURNING a.id::text,a.first_name,a.last_name,a.email,a.role,COALESCE(a.dni,''),COALESCE(a.phone,''),s.expires_at`, old, next).Scan(&a.ID, &a.FirstName, &a.LastName, &a.Email, &a.Role, &a.DNI, &a.Phone, &expiry)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = business.ErrAccountAuth
+	}
+	return a, expiry, err
 }
 
 func (r *Repository) DeleteSession(ctx context.Context, tokenHash []byte) error {

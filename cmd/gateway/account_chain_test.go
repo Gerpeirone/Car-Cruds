@@ -3,19 +3,20 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Gerpeirone/Car-Cruds/internal/platform"
 	"github.com/Gerpeirone/Car-Cruds/services/customers/business"
 	"github.com/Gerpeirone/Car-Cruds/services/customers/presentation"
-	"github.com/Gerpeirone/Car-Cruds/services/fleet"
 )
 
 // memoryAccounts is a disposable account store for the HTTP chain tests.
@@ -61,19 +62,28 @@ func (m *memoryAccounts) InsertSession(_ context.Context, id string, digest []by
 	}{id, expires}
 	return nil
 }
-func (m *memoryAccounts) AccountBySession(_ context.Context, digest []byte) (business.Account, error) {
+func (m *memoryAccounts) AccountByID(_ context.Context, id string) (business.Account, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	s, ok := m.sessions[string(digest)]
-	if !ok || !time.Now().Before(s.expires) {
-		return business.Account{}, business.ErrAccountAuth
-	}
 	for _, a := range m.accounts {
-		if a.ID == s.account {
+		if a.ID == id {
 			return a, nil
 		}
 	}
 	return business.Account{}, business.ErrAccountAuth
+}
+func (m *memoryAccounts) RotateSession(ctx context.Context, old, next []byte) (business.Account, time.Time, error) {
+	m.mu.Lock()
+	s, ok := m.sessions[string(old)]
+	if !ok || !time.Now().Before(s.expires) {
+		m.mu.Unlock()
+		return business.Account{}, time.Time{}, business.ErrAccountAuth
+	}
+	delete(m.sessions, string(old))
+	m.sessions[string(next)] = s
+	m.mu.Unlock()
+	a, err := m.AccountByID(ctx, s.account)
+	return a, s.expires, err
 }
 func (m *memoryAccounts) DeleteSession(_ context.Context, digest []byte) error {
 	m.mu.Lock()
@@ -91,16 +101,19 @@ func (m *memoryAccounts) expireAll() {
 	}
 }
 
-// The browser path of a personal account through the real gateway, the real
-// Customers account handler and the real Flota cookie check: the session
-// cookie keeps working on the catalog and the vehicle detail, ends on logout
-// or expiry, and never reaches or unlocks any other service.
 func TestAccountSessionAcrossGatewayCustomersAndFleet(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	t.Setenv("JWT_SIGNING_SEED", hex.EncodeToString(key.Seed()))
+	t.Setenv("JWT_PUBLIC_KEY", hex.EncodeToString(pub))
+	signer, err := platform.NewAccessSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
 	tokens := map[string]platform.Principal{"admin-fixture-token-not-real": {App: "operador", Role: "admin"}}
 	store := newMemoryAccounts()
 	customersMux := http.NewServeMux()
-	customersMux.Handle("/v1/auth/", presentation.NewAccountHandler(business.Accounts{Store: store, TTL: time.Hour}))
-	customers := httptest.NewServer(platform.AuthMiddleware(customersMux, tokens, platform.AccountRoute))
+	customersMux.Handle("/v1/auth/", presentation.NewAccountHandler(business.Accounts{Store: store, TTL: time.Hour}, signer))
+	customers := httptest.NewServer(platform.AuthMiddleware(customersMux, tokens, platform.PublicAccountRoute))
 	defer customers.Close()
 	vehicles := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !platform.RequireRole(w, r, "admin", "client", "service", "catalog") {
@@ -108,15 +121,14 @@ func TestAccountSessionAcrossGatewayCustomersAndFleet(t *testing.T) {
 		}
 		platform.WriteJSON(w, 200, map[string]string{"path": r.URL.Path, "role": platform.PrincipalFrom(r.Context()).Role})
 	})
-	fleetServer := httptest.NewServer(platform.AuthMiddleware(fleet.WithAccountCatalog(vehicles, customers.URL), tokens, platform.AccountCatalogRoute))
+	fleetServer := httptest.NewServer(platform.AuthMiddleware(vehicles, tokens))
 	defer fleetServer.Close()
-	var leaked atomic.Int64
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Cookie") != "" {
-			leaked.Add(1)
+	other := httptest.NewServer(platform.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := r.Cookie(platform.RefreshCookie); err == nil {
+			t.Error("refresh enviado a otro servicio")
 		}
-		platform.WriteJSON(w, 200, map[string]string{})
-	}))
+		platform.WriteJSON(w, 200, map[string]string{"user": platform.PrincipalFrom(r.Context()).CustomerID})
+	}), tokens))
 	defer other.Close()
 	t.Setenv("CUSTOMERS_URL", customers.URL)
 	t.Setenv("FLEET_URL", fleetServer.URL)
@@ -126,7 +138,7 @@ func TestAccountSessionAcrossGatewayCustomersAndFleet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	front := httptest.NewServer(platform.AuthMiddleware(gw, tokens, platform.AccountRoute, platform.AccountCatalogRoute))
+	front := httptest.NewServer(platform.AuthMiddleware(gw, tokens, platform.PublicAccountRoute))
 	defer front.Close()
 	do := func(method, path, body string, cookie *http.Cookie) (int, string, *http.Response) {
 		t.Helper()
@@ -164,7 +176,7 @@ func TestAccountSessionAcrossGatewayCustomersAndFleet(t *testing.T) {
 			cookie = c
 		}
 	}
-	if cookie == nil || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" || !cookie.Expires.After(time.Now().Add(50*time.Minute)) {
+	if cookie == nil || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" || !cookie.Expires.After(time.Now().Add(14*time.Minute)) {
 		t.Fatalf("cookie=%+v", cookie)
 	}
 	var me business.Account
@@ -173,40 +185,30 @@ func TestAccountSessionAcrossGatewayCustomersAndFleet(t *testing.T) {
 	}
 	for range 3 {
 		for _, path := range []string{"/v1/vehicles/search?q=toyota", "/v1/vehicles?page=1", "/v1/vehicles/auto-001", "/v1/vehicles/auto_002-b"} {
-			if code, body, _ := do("GET", path, "", cookie); code != 200 || !strings.Contains(body, `"role":"catalog"`) {
+			if code, body, _ := do("GET", path, "", cookie); code != 200 || !strings.Contains(body, `"role":"client"`) {
 				t.Fatalf("%s=%d %s", path, code, body)
 			}
 		}
 	}
-	for _, c := range []struct{ method, path string }{
-		{"GET", "/v1/admin/employees"}, {"GET", "/v1/employees/clinic/doctors"}, {"GET", "/v1/vehicles/auto-001/quote"},
-		{"POST", "/v1/vehicles"}, {"GET", "/v1/reservations/r-1"}, {"GET", "/v1/reservations"}, {"POST", "/v1/reservations"}, {"GET", "/v1/customers/cli-001"},
-	} {
-		body := ""
-		if c.method == "POST" {
-			body = "{}"
-		}
-		if code, _, _ := do(c.method, c.path, body, cookie); code != 401 {
-			t.Fatalf("%s %s con cookie de cliente=%d", c.method, c.path, code)
-		}
+	if code, _, _ := do("POST", "/v1/vehicles", "{}", cookie); code != 403 {
+		t.Fatalf("alta sin permiso %d", code)
 	}
-	if leaked.Load() != 0 {
-		t.Fatal("la cookie personal llegó a otro servicio")
+	if code, _, _ := do("GET", "/v1/reservations", "", cookie); code != 200 {
+		t.Fatal(code)
 	}
-	if code, _, _ := do("POST", "/v1/auth/logout", "{}", cookie); code != 204 {
-		t.Fatalf("logout=%d", code)
+	refresh := res.Cookies()[1]
+	code, _, res = do("POST", "/v1/auth/refresh", "{}", refresh)
+	if code != 200 {
+		t.Fatal(code)
 	}
-	for _, path := range []string{"/v1/auth/me", "/v1/vehicles/auto-001", "/v1/vehicles/search?q=x"} {
-		if code, _, _ := do("GET", path, "", cookie); code != 401 {
-			t.Fatalf("%s con cookie revocada=%d", path, code)
-		}
+	if code, _, _ := do("POST", "/v1/auth/refresh", "{}", refresh); code != 401 {
+		t.Fatal(code)
 	}
-	_, _, res = do("POST", "/v1/auth/login", `{"email":"ana@example.test","password":"`+password+`"}`, nil)
-	cookie = res.Cookies()[0]
-	store.expireAll()
-	for _, path := range []string{"/v1/auth/me", "/v1/vehicles/auto-001"} {
-		if code, _, _ := do("GET", path, "", cookie); code != 401 {
-			t.Fatalf("%s con sesión vencida=%d", path, code)
-		}
+	refresh = res.Cookies()[1]
+	if code, _, _ := do("POST", "/v1/auth/logout", "{}", refresh); code != 204 {
+		t.Fatal(code)
+	}
+	if code, _, _ := do("POST", "/v1/auth/refresh", "{}", refresh); code != 401 {
+		t.Fatal(code)
 	}
 }

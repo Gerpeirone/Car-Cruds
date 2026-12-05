@@ -28,15 +28,15 @@ func TestAccountCookieDoesNotOpenProtectedRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secured := platform.AuthMiddleware(h, nil, platform.AccountRoute, platform.AccountCatalogRoute)
+	secured := platform.AuthMiddleware(h, nil, platform.PublicAccountRoute)
 	for _, tc := range []struct {
 		method, path string
 		status       int
 	}{
 		{"POST", "/v1/auth/register", 204},
-		{"GET", "/v1/auth/me", 204},
-		{"GET", "/v1/vehicles/search", 204},
-		{"GET", "/v1/vehicles/auto-001", 204},
+		{"GET", "/v1/auth/me", 401},
+		{"GET", "/v1/vehicles/search", 401},
+		{"GET", "/v1/vehicles/auto-001", 401},
 		{"GET", "/v1/vehicles/auto-001/quote", 401},
 		{"POST", "/v1/vehicles/reindex", 401},
 		{"GET", "/v1/admin/employees", 401},

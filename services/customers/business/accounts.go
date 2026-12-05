@@ -38,7 +38,8 @@ type AccountStore interface {
 	InsertAccount(context.Context, Account, string) error
 	AccountByEmail(context.Context, string) (Account, string, error)
 	InsertSession(context.Context, string, []byte, time.Time) error
-	AccountBySession(context.Context, []byte) (Account, error)
+	AccountByID(context.Context, string) (Account, error)
+	RotateSession(context.Context, []byte, []byte) (Account, time.Time, error)
 	DeleteSession(context.Context, []byte) error
 }
 
@@ -123,14 +124,30 @@ func (s Accounts) Login(ctx context.Context, email, password string) (Account, s
 	if !verifyPassword(password, hash) || err != nil {
 		return Account{}, "", time.Time{}, ErrAccountAuth
 	}
+	return s.StartSession(ctx, account)
+}
+
+func newRefresh() (string, []byte) {
 	token := make([]byte, 32)
-	if _, err := rand.Read(token); err != nil {
+	rand.Read(token)
+	digest := sha256.Sum256(token)
+	return hex.EncodeToString(token), digest[:]
+}
+
+func (s Accounts) StartSession(ctx context.Context, account Account) (Account, string, time.Time, error) {
+	value, digest := newRefresh()
+	expires := time.Now().UTC().Add(s.TTL).Truncate(time.Second)
+	err := s.Store.InsertSession(ctx, account.ID, digest, expires)
+	return account, value, expires, err
+}
+
+func (s Accounts) Refresh(ctx context.Context, token string) (Account, string, time.Time, error) {
+	old, err := sessionDigest(token)
+	if err != nil {
 		return Account{}, "", time.Time{}, err
 	}
-	value := hex.EncodeToString(token)
-	digest := sha256.Sum256(token)
-	expires := time.Now().UTC().Add(s.TTL).Truncate(time.Second)
-	err = s.Store.InsertSession(ctx, account.ID, digest[:], expires)
+	value, digest := newRefresh()
+	account, expires, err := s.Store.RotateSession(ctx, old, digest)
 	return account, value, expires, err
 }
 
@@ -144,14 +161,6 @@ func sessionDigest(value string) ([]byte, error) {
 	}
 	digest := sha256.Sum256(token)
 	return digest[:], nil
-}
-
-func (s Accounts) Profile(ctx context.Context, token string) (Account, error) {
-	digest, err := sessionDigest(token)
-	if err != nil {
-		return Account{}, err
-	}
-	return s.Store.AccountBySession(ctx, digest)
 }
 
 func (s Accounts) Logout(ctx context.Context, token string) error {
