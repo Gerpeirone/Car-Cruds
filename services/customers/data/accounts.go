@@ -11,7 +11,12 @@ import (
 )
 
 func (r *Repository) InsertAccount(ctx context.Context, a business.Account, hash string) error {
-	_, err := r.Pool.Exec(ctx, `INSERT INTO customer_accounts (id, first_name, last_name, email, password_hash,dni,phone)
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	_, err = tx.Exec(ctx, `INSERT INTO customer_accounts (id, first_name, last_name, email, password_hash,dni,phone)
 		VALUES ($1,$2,$3,$4,$5,$6,$7)`, a.ID, a.FirstName, a.LastName, a.Email, hash, a.DNI, a.Phone)
 	var p *pgconn.PgError
 	if errors.As(err, &p) && p.Code == "23505" {
@@ -22,7 +27,14 @@ func (r *Repository) InsertAccount(ctx context.Context, a business.Account, hash
 			return &business.FieldIssue{Field: "dni", Message: "El DNI ya está registrado.", Duplicate: true}
 		}
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO customers(id,name,active,license_valid_until) VALUES($1,$2,true,NULL)`, a.ID, a.FirstName+" "+a.LastName)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (r *Repository) AccountByEmail(ctx context.Context, email string) (business.Account, string, error) {

@@ -17,10 +17,29 @@ import (
 type Handler struct{ Service *application.Service }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if pattern := routePattern(r); pattern != "" {
+	pattern := routePattern(r)
+	ownRoute := r.URL.EscapedPath() == "/v1/me/reservations" || strings.HasPrefix(r.URL.EscapedPath(), "/v1/me/reservations/")
+	if ownRoute {
+		p := platform.PrincipalFrom(r.Context())
+		if p.AccountID == "" {
+			platform.Error(w, 401, "UNAUTHORIZED", "Se requiere una sesión de usuario.")
+			return
+		}
+		path := strings.TrimPrefix(r.URL.EscapedPath(), "/v1/me/reservations")
+		if strings.Count(path, "/") > 1 {
+			platform.Error(w, 403, "FORBIDDEN", "Operación administrativa.")
+			return
+		}
+		copyURL := *r.URL
+		copyURL.Path = "/v1/reservations" + path
+		copyURL.RawPath = ""
+		r = r.Clone(r.Context())
+		r.URL = &copyURL
+	}
+	if pattern != "" {
 		r.Pattern = pattern
 	}
-	if !platform.RequireRole(w, r, "admin", "client", "service") {
+	if !platform.RequireRole(w, r, "admin", "client", "employee", "service") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -28,6 +47,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(ctx)
 	p := platform.PrincipalFrom(ctx)
 	actor := domain.Actor{App: p.App, Role: p.Role, CustomerID: p.CustomerID}
+	if ownRoute || p.Role == "client" {
+		actor.AccountID = p.AccountID
+	}
 	switch {
 	case r.URL.Path == "/v1/availability" && r.Method == "GET":
 		q := r.URL.Query()
@@ -102,6 +124,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err := platform.Decode(w, r, &input); err != nil {
 			platform.Error(w, 400, "INVALID_INPUT", "Objeto JSON inválido.")
 			return
+		}
+		if actor.AccountID != "" && input.CustomerID == "" {
+			input.CustomerID = actor.AccountID
 		}
 		if !domain.Identifier.MatchString(input.VehicleID) || !domain.Identifier.MatchString(input.CustomerID) || input.StartsOn == "" || input.EndsOn == "" || input.ExpectedTotalMinor == nil || *input.ExpectedTotalMinor < 0 {
 			platform.Error(w, 400, "INVALID_INPUT", "Se requieren los cinco campos, identificadores válidos e importe entero no negativo.")
@@ -185,6 +210,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func routePattern(r *http.Request) string {
 	switch {
+	case r.URL.Path == "/v1/me/reservations" && r.Method == http.MethodGet:
+		return "GET /v1/me/reservations"
+	case r.URL.Path == "/v1/me/reservations" && r.Method == http.MethodPost:
+		return "POST /v1/me/reservations"
+	case strings.HasPrefix(r.URL.Path, "/v1/me/reservations/") && strings.Count(strings.TrimPrefix(r.URL.Path, "/v1/me/reservations/"), "/") == 0:
+		switch r.Method {
+		case http.MethodGet:
+			return "GET /v1/me/reservations/{id}"
+		case http.MethodDelete:
+			return "DELETE /v1/me/reservations/{id}"
+		}
+		return ""
+
 	case r.URL.Path == "/v1/availability" && r.Method == http.MethodGet:
 		return "GET /v1/availability"
 	case r.URL.Path == "/v1/reservations" && r.Method == http.MethodPost:

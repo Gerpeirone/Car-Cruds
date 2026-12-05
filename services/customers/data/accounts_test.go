@@ -65,6 +65,18 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 	}
 	reg := request("POST", "/v1/auth/register", valid, nil, 201)
 	request("GET", "/v1/auth/me", "", reg.Result().Cookies()[0], 200)
+	var created business.Account
+	if err := json.Unmarshal(reg.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	profile, err := (&Repository{Pool: pool}).Get(ctx, created.ID)
+	if err != nil || !profile.RegisteredAccount || !profile.Active || profile.LicenseValidUntil != "" {
+		t.Fatal("new account needs a real booking profile without invented license")
+	}
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+
 	request("POST", "/v1/auth/register", strings.Replace(valid, "23456789", "23456788", 1), nil, 409)
 	request("POST", "/v1/auth/register", strings.Replace(valid, "ANA@EXAMPLE.COM", "other@example.com", 1), nil, 409)
 	request("GET", "/v1/auth/me", "", nil, 401)

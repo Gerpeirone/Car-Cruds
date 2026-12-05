@@ -19,6 +19,9 @@ var accountMigration string
 //go:embed migrations/003_identity.sql
 var identityMigration string
 
+//go:embed migrations/004_account_rentals.sql
+var accountRentalsMigration string
+
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -37,6 +40,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err = tx.Exec(ctx, identityMigration); err != nil {
 		return err
 	}
+	if _, err = tx.Exec(ctx, accountRentalsMigration); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 func SeedDemo(ctx context.Context, pool *pgxpool.Pool) error {
@@ -51,7 +57,7 @@ func unavailable() *business.Problem {
 }
 func (r *Repository) Get(ctx context.Context, id string) (business.Customer, error) {
 	var c business.Customer
-	err := r.Pool.QueryRow(ctx, "SELECT id,name,active,license_valid_until::text FROM customers WHERE id=$1", id).Scan(&c.ID, &c.Name, &c.Active, &c.LicenseValidUntil)
+	err := r.Pool.QueryRow(ctx, "SELECT c.id,c.name,c.active,COALESCE(c.license_valid_until::text,''),EXISTS(SELECT 1 FROM customer_accounts a WHERE a.id::text=c.id) FROM customers c WHERE c.id=$1", id).Scan(&c.ID, &c.Name, &c.Active, &c.LicenseValidUntil, &c.RegisteredAccount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, &business.Problem{Code: "NOT_FOUND", Message: "Cliente inexistente."}
 	}
@@ -61,7 +67,7 @@ func (r *Repository) Get(ctx context.Context, id string) (business.Customer, err
 	return c, nil
 }
 func (r *Repository) List(ctx context.Context) ([]business.Customer, error) {
-	rows, err := r.Pool.Query(ctx, "SELECT id,name,active,license_valid_until::text FROM customers ORDER BY id LIMIT 200")
+	rows, err := r.Pool.Query(ctx, "SELECT id,name,active,COALESCE(license_valid_until::text,'') FROM customers ORDER BY id LIMIT 200")
 	if err != nil {
 		return nil, unavailable()
 	}

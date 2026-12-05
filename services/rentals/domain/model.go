@@ -60,6 +60,7 @@ func (p Period) Overlaps(other Period) bool {
 
 type Customer struct {
 	ID                string
+	RegisteredAccount bool
 	Active            bool
 	LicenseValidUntil string
 }
@@ -92,9 +93,13 @@ type Reservation struct {
 	Currency                            string
 }
 
-type Actor struct{ App, Role, CustomerID string }
+// AccountID scopes personal operations to the authenticated account.
+type Actor struct{ App, Role, CustomerID, AccountID string }
 
 func (a Actor) CanRead(r Reservation) bool {
+	if a.AccountID != "" {
+		return a.AccountID == r.CustomerID && a.App == r.OwnerApp
+	}
 	if a.Role == "admin" || a.Role == "service" {
 		return true
 	}
@@ -106,6 +111,12 @@ func (a Actor) CanRead(r Reservation) bool {
 // the reservations created through its own application; a requested
 // customerID that differs is refused instead of silently widened.
 func (a Actor) ListScope(requested string) (customerID, ownerApp string, p *Problem) {
+	if a.AccountID != "" {
+		if requested != "" && requested != a.AccountID {
+			return "", "", Fail("FORBIDDEN", "Solo podés consultar tus propias reservas.")
+		}
+		return a.AccountID, a.App, nil
+	}
 	switch {
 	case a.Role == "client" && a.CustomerID != "" && a.App != "":
 		if requested != "" && requested != a.CustomerID {
@@ -122,6 +133,9 @@ func (a Actor) ListScope(requested string) (customerID, ownerApp string, p *Prob
 	}
 }
 func (a Actor) CanCreate(customerID string) bool {
+	if a.AccountID != "" {
+		return a.App == a.AccountID && customerID == a.AccountID
+	}
 	return a.App != "" && (a.Role == "admin" || a.Role == "service" || (a.Role == "client" && a.CustomerID == customerID))
 }
 

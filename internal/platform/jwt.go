@@ -81,5 +81,5 @@ func VerifyAccess(raw string) (Principal, error) {
 	if err != nil {
 		return Principal{}, err
 	}
-	return Principal{App: claims.Subject, Role: claims.Role, CustomerID: claims.Subject}, nil
+	return Principal{App: claims.Subject, Role: claims.Role, CustomerID: claims.Subject, AccountID: claims.Subject}, nil
 }

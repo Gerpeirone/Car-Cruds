@@ -19,7 +19,9 @@ import (
 
 type Principal struct {
 	App, Role, CustomerID string
-	expiresAt             time.Time
+	// AccountID is populated only by a verified user JWT.
+	AccountID string
+	expiresAt time.Time
 }
 type principalKey struct{}
 type requestIDKey struct{}
