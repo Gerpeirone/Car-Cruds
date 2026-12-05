@@ -53,3 +53,5 @@ D4 no integra el listado específico de ADR de entrega 2, pero es obligatoria en
 | [ADR-009](ADR-009-consumo-clinica.md) | ADR-019 | Consumo del contrato oficial Turnos para socios con autenticación e idempotencia; se conserva la API observada anterior como historia |
 
 El mock y contrato históricos se conservan. Los acuerdos externos del gimnasio de Pablo y hospital de Octi están pendientes en [INTEGRACIONES](../INTEGRACIONES.md); las referencias a Clínica identifican ese hospital.
+
+- [ADR-022 Autenticación JWT](ADR-022-autenticacion-jwt.md).

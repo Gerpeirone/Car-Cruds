@@ -171,3 +171,7 @@ El informe propio `GET /v1/employees/reports/memberships?period=2026-10` disting
 La [comunicación con el hospital de Octi](docs/COMUNICACION-HOSPITAL.md) mantiene vínculo, intención durable, solicitud y consulta por el contrato oficial Turnos para socios 1.0.0 fijado a `c0b65f4`. `GET /v1/employees/reports/clinic` muestra la última intención por empleado. Configurar `CLINIC_BASE_URL` terminada en `/v1` y `CLINIC_API_KEY` fuera de Git; sin URL el envío permanece deshabilitado. Un timeout conserva estado desconocido y permite recuperación explícita con la misma clave/datos, tras la espera durable. Solicitudes antiguas enviadas sin procedencia idempotente nunca se reenvían como POST. En Azure la integración está configurada y sus consultas se verificaron. Pacientes reales, condiciones económicas y aceptación formal siguen pendientes.
 
 Estas funciones corresponden a RN-15 a RN-22, RF-13 a RF-17/RF-19 y HU-13 a HU-17/HU-23. No se han implementado endpoints de otros grupos ni se han asignado tarifas o resultados médicos. La lista propia y los puertos permiten avanzar sin presentar acuerdos inexistentes.
+
+## Autenticación y sesiones
+
+El registro inicia una sesión real con JWT Ed25519 de 15 minutos y refresh rotativo en PostgreSQL. Gateway y servicios verifican la identidad. El alta de vehículos exige rol autorizado y patente única en MongoDB. Consultar el flujo, las variables, la compatibilidad y el guion de defensa en [Seguridad y autenticación](docs/SEGURIDAD-AUTENTICACION.md).

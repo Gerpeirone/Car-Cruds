@@ -187,3 +187,7 @@ Estos criterios describen el alcance original de la entrega 1, de tres servicios
 - [Arquitectura](docs/ARCHITECTURE.md) y [ADR](docs/adr/README.md): responsabilidades, estilos internos, patrones y consecuencias.
 - [Integraciones](docs/INTEGRACIONES.md): alcance confirmado, propuestas internas y acuerdos externos pendientes.
 - [Entrega 2](docs/ENTREGA-2.md): relación con el enunciado, secuencia de trabajo y evidencia faltante.
+
+## Autenticación implementada
+
+El registro inicia una sesión real con JWT Ed25519 de 15 minutos y refresh rotativo en PostgreSQL. Gateway y servicios verifican la identidad. El alta de vehículos exige rol autorizado y patente única en MongoDB. Consultar el flujo, las variables, la compatibilidad y el guion de defensa en [Seguridad y autenticación](docs/SEGURIDAD-AUTENTICACION.md).

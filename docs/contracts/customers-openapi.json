@@ -336,7 +336,7 @@
       "post": {
         "operationId": "registerAccount",
         "summary": "Registrar una cuenta personal",
-        "description": "Normaliza el correo y asigna rol client. Un correo repetido recibe la misma respuesta.",
+        "description": "Valida identidad, persiste hash Argon2id, asigna client y crea sesión con cookies seguras.",
         "tags": [
           "Clientes"
         ],
@@ -345,31 +345,6 @@
         ],
         "security": [],
         "responses": {
-          "202": {
-            "description": "Solicitud válida aceptada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "status"
-                  ],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "accepted"
-                      ]
-                    }
-                  }
-                },
-                "example": {
-                  "status": "accepted"
-                }
-              }
-            }
-          },
           "400": {
             "description": "JSON o campos inválidos.",
             "content": {
@@ -409,6 +384,34 @@
                 }
               }
             }
+          },
+          "201": {
+            "description": "Cuenta autenticada y cookies HttpOnly, Secure, SameSite=Strict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "6b7b2e97-29cc-4d0d-abbb-cb3bd4d8b900",
+                  "firstName": "Ana",
+                  "lastName": "Demo",
+                  "email": "ana@example.com",
+                  "role": "client",
+                  "dni": "23456789",
+                  "phone": "3511234567"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Correo o DNI duplicado. field identifica el campo."
+          },
+          "403": {
+            "description": "Origen de solicitud rechazado."
+          },
+          "500": {
+            "description": "Error interno sin información sensible."
           }
         },
         "requestBody": {
@@ -423,17 +426,19 @@
                   "lastName",
                   "email",
                   "password",
-                  "passwordConfirmation"
+                  "passwordConfirmation",
+                  "dni",
+                  "phone"
                 ],
                 "properties": {
                   "firstName": {
                     "type": "string",
-                    "minLength": 1,
+                    "minLength": 2,
                     "maxLength": 80
                   },
                   "lastName": {
                     "type": "string",
-                    "minLength": 1,
+                    "minLength": 2,
                     "maxLength": 80
                   },
                   "email": {
@@ -444,23 +449,33 @@
                   "password": {
                     "type": "string",
                     "format": "password",
-                    "description": "Límite de 1024 bytes. El registro requiere al menos 12 caracteres.",
-                    "minLength": 12
+                    "description": "Hasta 1024 bytes. Mayúscula, minúscula, número y símbolo. Confirmación idéntica.",
+                    "minLength": 8
                   },
                   "passwordConfirmation": {
                     "type": "string",
                     "format": "password",
-                    "description": "Límite de 1024 bytes. El registro requiere al menos 12 caracteres.",
-                    "minLength": 12
+                    "description": "Hasta 1024 bytes. Mayúscula, minúscula, número y símbolo. Confirmación idéntica.",
+                    "minLength": 8
+                  },
+                  "dni": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7,8}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "8 a 15 dígitos, prefijo + opcional. Se eliminan espacios, paréntesis y guiones."
                   }
                 }
               },
               "example": {
                 "email": "ana@example.com",
-                "password": "Ejemplo ficticio con 12 caracteres",
+                "password": "Ejemplo seguro #1",
                 "firstName": "Ana",
                 "lastName": "Demo",
-                "passwordConfirmation": "Ejemplo ficticio con 12 caracteres"
+                "passwordConfirmation": "Ejemplo seguro #1",
+                "dni": "23456789",
+                "phone": "+5493511234567"
               }
             }
           }
@@ -481,56 +496,20 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Perfil de la cuenta autenticada.",
+            "description": "Cuenta autenticada y cookies HttpOnly, Secure, SameSite=Strict.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "id",
-                    "firstName",
-                    "lastName",
-                    "email",
-                    "role"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "firstName": {
-                      "type": "string"
-                    },
-                    "lastName": {
-                      "type": "string"
-                    },
-                    "email": {
-                      "type": "string",
-                      "format": "email"
-                    },
-                    "role": {
-                      "type": "string",
-                      "enum": [
-                        "client"
-                      ]
-                    }
-                  }
+                  "$ref": "#/components/schemas/Account"
                 },
                 "example": {
-                  "id": "12345678-1234-4123-8123-123456789abc",
+                  "id": "6b7b2e97-29cc-4d0d-abbb-cb3bd4d8b900",
                   "firstName": "Ana",
                   "lastName": "Demo",
                   "email": "ana@example.com",
-                  "role": "client"
-                }
-              }
-            },
-            "headers": {
-              "Set-Cookie": {
-                "description": "Cookie opaca de sesión personal.",
-                "schema": {
-                  "type": "string"
+                  "role": "client",
+                  "dni": "23456789",
+                  "phone": "3511234567"
                 }
               }
             }
@@ -584,6 +563,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Origen de solicitud rechazado."
+          },
+          "500": {
+            "description": "Error interno sin información sensible."
           }
         },
         "requestBody": {
@@ -606,7 +591,7 @@
                   "password": {
                     "type": "string",
                     "format": "password",
-                    "description": "Límite de 1024 bytes. El registro requiere al menos 12 caracteres."
+                    "description": "Hasta 1024 bytes. Acepta contraseñas históricas con su política original."
                   }
                 }
               },
@@ -623,7 +608,7 @@
       "post": {
         "operationId": "logoutAccount",
         "summary": "Cerrar sesión personal",
-        "description": "Elimina la sesión vigente si existe. Enviar Content-Type application/json.",
+        "description": "Revoca el refresh vigente y elimina ambas cookies. Enviar un objeto JSON vacío.",
         "tags": [
           "Clientes"
         ],
@@ -632,7 +617,7 @@
         ],
         "security": [
           {
-            "accountCookie": []
+            "AccountCookie": []
           }
         ],
         "responses": {
@@ -658,6 +643,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Origen de solicitud rechazado."
+          },
+          "500": {
+            "description": "Error interno sin información sensible."
           }
         }
       }
@@ -675,7 +666,7 @@
         ],
         "security": [
           {
-            "accountCookie": []
+            "AccountCookie": []
           }
         ],
         "responses": {
@@ -748,6 +739,62 @@
           }
         }
       }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "operationId": "refreshAccount",
+        "summary": "Rotar refresh token de un solo uso",
+        "tags": [
+          "Clientes"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Cuenta autenticada y cookies HttpOnly, Secure, SameSite=Strict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "6b7b2e97-29cc-4d0d-abbb-cb3bd4d8b900",
+                  "firstName": "Ana",
+                  "lastName": "Demo",
+                  "email": "ana@example.com",
+                  "role": "client",
+                  "dni": "23456789",
+                  "phone": "3511234567"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refresh vencido, revocado o ya utilizado."
+          },
+          "403": {
+            "description": "Origen de solicitud rechazado."
+          },
+          "500": {
+            "description": "Error interno sin información sensible."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              },
+              "example": {}
+            }
+          }
+        },
+        "description": "Consume la cookie refresh y emite una nueva sesión con vencimiento absoluto conservado.",
+        "x-roles": [
+          "public"
+        ]
+      }
     }
   },
   "x-contract-status": "implemented-own-api",
@@ -763,11 +810,11 @@
         "scheme": "bearer",
         "description": "Token opaco de aplicación configurado fuera de Git. No es una cuenta de usuario ni se presupone JWT. Los roles no se toman del cuerpo."
       },
-      "accountCookie": {
+      "AccountCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "__Host-carcruds-account",
-        "description": "Sesión personal emitida por Clientes."
+        "name": "__Host-carcruds-access",
+        "description": "JWT EdDSA, 15 minutos por defecto."
       }
     },
     "schemas": {
@@ -844,6 +891,39 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "dni": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email",
+          "role"
         ]
       }
     }

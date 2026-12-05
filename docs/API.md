@@ -187,3 +187,7 @@ go test ./docs ./cmd/apidocs
 ```
 
 En Linux: `python3 -m venv tmp/api-docs-venv` y utilizar `tmp/api-docs-venv/bin/python`. CI ejecuta la misma validación: estructura OpenAPI 3.0, referencias locales, ejemplos compatibles con esquemas, identificadores de operación únicos, correspondencia de métodos/rutas con los handlers y con esta guía, y hashes de los recursos de Swagger. La validación documental no sustituye pruebas con almacenamiento, integración externa ni aceptación de los consumidores.
+
+## Renovación de cuentas
+
+POST /v1/auth/refresh consume la cookie refresh y devuelve perfil y cookies rotadas. Operación documentada como `POST /v1/auth/refresh` en Clientes.

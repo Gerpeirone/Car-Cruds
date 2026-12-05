@@ -285,3 +285,7 @@ Los ADR-001/003/005/008 conservan su cuerpo histórico y fueron reemplazados por
 | 0.3 | 14 de octubre de 2026 | Arquitectura del backend implementado y límites de evidencia/operación |
 | 0.5 | 9 de noviembre de 2026 | Frontend completo, Caddy con interfaz y limitaciones/deuda técnica para la presentación grupal |
 | 0.6 | 11 de noviembre de 2026 | Despliegue en Azure verificado, CI de `309a443`, resolución DNS del balanceador y diferencia entre Azure y laboratorio |
+
+## Identidad y autorización
+
+El registro inicia una sesión real con JWT Ed25519 de 15 minutos y refresh rotativo en PostgreSQL. Gateway y servicios verifican la identidad. El alta de vehículos exige rol autorizado y patente única en MongoDB. Consultar el flujo, las variables, la compatibilidad y el guion de defensa en [Seguridad y autenticación](SEGURIDAD-AUTENTICACION.md).
