@@ -5,6 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"github.com/golang-jwt/jwt/v5"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -53,5 +56,16 @@ func TestSignedAccess(t *testing.T) {
 				t.Fatal("aceptó claims inválidos")
 			}
 		})
+	}
+}
+
+func TestCrossOriginCookieWriteRejected(t *testing.T) {
+	h := AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }), nil, PublicAccountRoute)
+	r := httptest.NewRequest("POST", "https://car.example/v1/auth/refresh", strings.NewReader("{}"))
+	r.Header.Set("Origin", "https://attacker.example")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 403 {
+		t.Fatalf("cross-origin status %d", w.Code)
 	}
 }

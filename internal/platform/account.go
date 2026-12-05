@@ -13,5 +13,12 @@ func PublicAccountRoute(r *http.Request) bool {
 	return false
 }
 func AccountRoute(r *http.Request) bool {
-	return PublicAccountRoute(r) || r.Method == "GET" && r.URL.EscapedPath() == "/v1/auth/me"
+	if PublicAccountRoute(r) {
+		return true
+	}
+	switch r.Method + " " + r.URL.EscapedPath() {
+	case "GET /v1/auth/me":
+		return true
+	}
+	return false
 }

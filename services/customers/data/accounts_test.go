@@ -51,9 +51,16 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 	for _, invalid := range []string{
 		strings.Replace(valid, "ANA@EXAMPLE.COM", "sin correo", 1),
 		strings.ReplaceAll(valid, password, "corta"),
+		strings.Replace(valid, "23456789", "123", 1),
+		strings.Replace(valid, "+5493511234567", "telefono", 1),
+		strings.ReplaceAll(valid, password, "mayuscula123!"),
+		strings.ReplaceAll(valid, password, "MAYUSCULA123!"),
+		strings.ReplaceAll(valid, password, "SinNumero!!"),
+		strings.ReplaceAll(valid, password, "SinSimbolo123"),
 		strings.Replace(valid, password, "confirmacion diferente", 1),
 		strings.TrimSuffix(valid, "}") + `,"role":"admin"}`,
 	} {
+		h = presentation.NewAccountHandler(accounts, signer)
 		request("POST", "/v1/auth/register", invalid, nil, 400)
 	}
 	reg := request("POST", "/v1/auth/register", valid, nil, 201)
