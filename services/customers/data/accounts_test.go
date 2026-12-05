@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -34,8 +35,8 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 		}
 		return w
 	}
-	const password = "Frase ficticia para pruebas #☕"
-	const valid = `{"firstName":"Ana","lastName":"Demo","email":" ANA@EXAMPLE.COM ","password":"` + password + `","passwordConfirmation":"` + password + `"}`
+	const password = "Frase ficticia 1 para pruebas #☕"
+	const valid = `{"dni":"23456789","phone":"+5493511234567","firstName":"Ana","lastName":"Demo","email":" ANA@EXAMPLE.COM ","password":"` + password + `","passwordConfirmation":"` + password + `"}`
 	for _, invalid := range []string{
 		strings.Replace(valid, "ANA@EXAMPLE.COM", "sin correo", 1),
 		strings.ReplaceAll(valid, password, "corta"),
@@ -44,11 +45,9 @@ func TestAccountsHTTPAndPersistence(t *testing.T) {
 	} {
 		request("POST", "/v1/auth/register", invalid, nil, 400)
 	}
-	initial := request("POST", "/v1/auth/register", valid, nil, 202)
-	repeated := request("POST", "/v1/auth/register", strings.Replace(valid, "ANA@EXAMPLE.COM", "ana@example.com", 1), nil, 202)
-	if initial.Body.String() != repeated.Body.String() {
-		t.Fatal("duplicate email revealed by response")
-	}
+	request("POST", "/v1/auth/register", valid, nil, 201)
+	request("POST", "/v1/auth/register", strings.Replace(valid, "23456789", "23456788", 1), nil, 409)
+	request("POST", "/v1/auth/register", strings.Replace(valid, "ANA@EXAMPLE.COM", "other@example.com", 1), nil, 409)
 	request("GET", "/v1/auth/me", "", nil, 401)
 	bad := request("POST", "/v1/auth/login", `{"email":"ana@example.com","password":"incorrecta"}`, nil, 401)
 	unknown := request("POST", "/v1/auth/login", `{"email":"no-existe@example.com","password":"incorrecta"}`, nil, 401)
@@ -91,12 +90,15 @@ func TestConcurrentRegistrationAndPasswordHash(t *testing.T) {
 	pool, _ := isolatedCustomers(t)
 	ctx := context.Background()
 	accounts := business.Accounts{Store: &Repository{Pool: pool}}
-	password := strings.Repeat("frase ✦ ", 70) + "terminación"
+	password := strings.Repeat("frase ✦ ", 70) + "Terminación1"
 	var jobs sync.WaitGroup
 	for range 6 {
 		jobs.Go(func() {
-			if err := accounts.Register(ctx, "Ana", "Demo", "CONCURRENTE@example.com", password, password); err != nil {
-				t.Error(err)
+			if _, err := accounts.Register(ctx, business.Registration{FirstName: "Ana", LastName: "Demo", Email: "CONCURRENTE@example.com", Password: password, Confirmation: password, DNI: "23456789", Phone: "3511234567"}); err != nil {
+				var issue *business.FieldIssue
+				if !errors.As(err, &issue) || !issue.Duplicate {
+					t.Error(err)
+				}
 			}
 		})
 	}
@@ -109,7 +111,7 @@ func TestConcurrentRegistrationAndPasswordHash(t *testing.T) {
 	if count != 1 || !strings.HasPrefix(hash, "$argon2id$v=19$") || strings.Contains(hash, password) {
 		t.Fatal("non-unique or unprotected account")
 	}
-	if err := accounts.Register(ctx, "Ana", "Demo", "otra@example.com", password, password); err != nil {
+	if _, err := accounts.Register(ctx, business.Registration{FirstName: "Ana", LastName: "Demo", Email: "otra@example.com", Password: password, Confirmation: password, DNI: "23456788", Phone: "3511234567"}); err != nil {
 		t.Fatal(err)
 	}
 	var otherHash string
@@ -132,17 +134,17 @@ func TestDuplicateRegistrationKeepsOriginalPasswordAndNormalizesLogin(t *testing
 	pool, _ := isolatedCustomers(t)
 	ctx := context.Background()
 	accounts := business.Accounts{Store: &Repository{Pool: pool}, TTL: time.Hour}
-	const original = "  Frase original con espacios  "
-	const other = "Otra frase ficticia distinta"
-	if err := accounts.Register(ctx, "Ana", "Demo", "Ana.Demo@Example.TEST", original, original); err != nil {
+	const original = "  Frase original #1 con espacios  "
+	const other = "Otra frase ficticia #1 distinta"
+	if _, err := accounts.Register(ctx, business.Registration{FirstName: "Ana", LastName: "Demo", Email: "Ana.Demo@Example.TEST", Password: original, Confirmation: original, DNI: "23456789", Phone: "3511234567"}); err != nil {
 		t.Fatal(err)
 	}
 	var id, hash string
 	if err := pool.QueryRow(ctx, "SELECT id::text, password_hash FROM customer_accounts WHERE email='ana.demo@example.test'").Scan(&id, &hash); err != nil {
 		t.Fatal(err)
 	}
-	if err := accounts.Register(ctx, "Otra", "Persona", " ana.demo@example.test ", other, other); err != nil {
-		t.Fatalf("duplicate registration must look accepted: %v", err)
+	if _, err := accounts.Register(ctx, business.Registration{FirstName: "Otra", LastName: "Persona", Email: " ana.demo@example.test ", Password: other, Confirmation: other, DNI: "23456788", Phone: "3511234567"}); err == nil {
+		t.Fatal("expected duplicate conflict")
 	}
 	var count int
 	var afterID, afterHash, first string

@@ -16,6 +16,9 @@ var migration string
 //go:embed migrations/002_accounts.sql
 var accountMigration string
 
+//go:embed migrations/003_identity.sql
+var identityMigration string
+
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -29,6 +32,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	if _, err = tx.Exec(ctx, accountMigration); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, identityMigration); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

@@ -69,14 +69,6 @@ type accountInput struct {
 	Password string `json:"password"`
 }
 
-type registerInput struct {
-	FirstName            string `json:"firstName"`
-	LastName             string `json:"lastName"`
-	Email                string `json:"email"`
-	Password             string `json:"password"`
-	PasswordConfirmation string `json:"passwordConfirmation"`
-}
-
 func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !platform.AccountRoute(r) {
@@ -98,7 +90,7 @@ func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/v1/auth/register":
-		var input registerInput
+		var input business.Registration
 		if platform.Decode(w, r, &input) != nil {
 			accountError(w, business.ErrAccountInput)
 			return
@@ -107,11 +99,12 @@ func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer func() { <-h.hashSlots }()
-		if err := h.service.Register(r.Context(), input.FirstName, input.LastName, input.Email, input.Password, input.PasswordConfirmation); err != nil {
+		account, err := h.service.Register(r.Context(), input)
+		if err != nil {
 			accountError(w, err)
 			return
 		}
-		platform.WriteJSON(w, 202, map[string]string{"status": "accepted"})
+		platform.WriteJSON(w, 201, account)
 	case "/v1/auth/login":
 		var input accountInput
 		if platform.Decode(w, r, &input) != nil {
@@ -178,6 +171,15 @@ func setAccountCookie(w http.ResponseWriter, value string, expires time.Time, ma
 }
 
 func accountError(w http.ResponseWriter, err error) {
+	var field *business.FieldIssue
+	if errors.As(err, &field) {
+		status := 400
+		if field.Duplicate {
+			status = 409
+		}
+		platform.WriteJSON(w, status, map[string]string{"code": "INVALID_ACCOUNT_INPUT", "field": field.Field, "message": field.Message})
+		return
+	}
 	switch {
 	case errors.Is(err, business.ErrAccountInput):
 		platform.Error(w, 400, "INVALID_ACCOUNT_INPUT", "Revisá el correo, los campos y la confirmación de contraseña.")

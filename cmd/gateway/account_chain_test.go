@@ -146,9 +146,9 @@ func TestAccountSessionAcrossGatewayCustomersAndFleet(t *testing.T) {
 		_, _ = b.ReadFrom(res.Body)
 		return res.StatusCode, b.String(), res
 	}
-	const password = "  Frase ficticia de laboratorio  "
-	register := `{"firstName":"Ana","lastName":"Demo","email":" Ana@Example.TEST ","password":"` + password + `","passwordConfirmation":"` + password + `"}`
-	if code, _, _ := do("POST", "/v1/auth/register", register, nil); code != 202 {
+	const password = "  Frase ficticia #1 de laboratorio  "
+	register := `{"dni":"23456789","phone":"+5493511234567","firstName":"Ana","lastName":"Demo","email":" Ana@Example.TEST ","password":"` + password + `","passwordConfirmation":"` + password + `"}`
+	if code, _, _ := do("POST", "/v1/auth/register", register, nil); code != 201 {
 		t.Fatalf("registro=%d", code)
 	}
 	if code, _, _ := do("POST", "/v1/auth/login", `{"email":"ana@example.test","password":"incorrecta de prueba"}`, nil); code != 401 {
