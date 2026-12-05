@@ -123,7 +123,7 @@ async function login(user: ReturnType<typeof userEvent.setup>) {
 async function toCheckout(user: ReturnType<typeof userEvent.setup>) {
   await login(user);
   await user.click(
-    await screen.findByRole("link", { name: "Ver Toyota Corolla" }),
+    await screen.findByRole("link", { name: "Alquilar Toyota Corolla" }),
   );
   await screen.findByRole("button", { name: /Consultar disponibilidad/ });
   fireEvent.change(screen.getByLabelText("Fecha de retiro"), {
@@ -223,7 +223,7 @@ it("invalida la cotización al modificar fechas", async () => {
   mount();
   await login(user);
   await user.click(
-    await screen.findByRole("link", { name: "Ver Toyota Corolla" }),
+    await screen.findByRole("link", { name: "Alquilar Toyota Corolla" }),
   );
   await screen.findByRole("button", { name: /Consultar disponibilidad/ });
   fireEvent.change(screen.getByLabelText("Fecha de retiro"), {
@@ -255,7 +255,7 @@ it("cerrar el acceso elimina perfil y token sin guardarlos en el navegador", asy
   const user = userEvent.setup();
   mount();
   await login(user);
-  await screen.findByRole("link", { name: "Ver Toyota Corolla" });
+  await screen.findByRole("link", { name: "Alquilar Toyota Corolla" });
   await user.click(screen.getByRole("button", { name: "Cerrar acceso" }));
   await screen.findByRole("button", { name: /Empezar mi viaje/ });
   expect(screen.queryByText(customer.name)).toBeNull();
@@ -292,7 +292,7 @@ it("ofrece un catálogo explícito sin q si el motor de búsqueda falla", async 
   await user.click(
     await screen.findByRole("button", { name: /Ver catálogo sin búsqueda/ }),
   );
-  await screen.findByRole("link", { name: "Ver Toyota Corolla" });
+  await screen.findByRole("link", { name: "Alquilar Toyota Corolla" });
   expect(
     requests.some((p) => p.startsWith("/v1/vehicles?") && !p.includes("q=")),
   ).toBe(true);
@@ -322,18 +322,18 @@ it("descarta respuestas de una búsqueda anterior que llega tarde", async () => 
   const user = userEvent.setup();
   mount();
   await login(user);
-  await screen.findByRole("link", { name: "Ver Toyota Corolla" });
+  await screen.findByRole("link", { name: "Alquilar Toyota Corolla" });
   const input = screen.getByLabelText("Buscar por marca o modelo");
   await user.type(input, "vieja");
   await user.click(screen.getByRole("button", { name: "Buscar" }));
   await user.clear(input);
   await user.type(input, "nueva");
   await user.click(screen.getByRole("button", { name: "Buscar" }));
-  await screen.findByRole("link", { name: "Ver Toyota Modelo vigente" });
+  await screen.findByRole("link", { name: "Alquilar Toyota Modelo vigente" });
   await act(async () =>
     release(
       Response.json({ items: [vehicle], page: 1, pageSize: 6, total: 1 }),
     ),
   );
-  expect(screen.queryByRole("link", { name: "Ver Toyota Corolla" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Alquilar Toyota Corolla" })).toBeNull();
 });

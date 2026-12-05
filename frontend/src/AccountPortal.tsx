@@ -104,9 +104,7 @@ export function AccountPortal({
             <>
               <Link to="/panel">Panel</Link>
               <Link to="/catalogo">Catálogo</Link>
-              {account.role === "client" && (
-                <Link to="/cuenta/mis-alquileres">Mis alquileres</Link>
-              )}
+              <Link to="/cuenta/mis-alquileres">Mis alquileres</Link>
               {account.role !== "client" && (
                 <Link to="/flota/alta">Registrar vehículo</Link>
               )}
@@ -188,8 +186,7 @@ export function AccountPortal({
             </div>
             {!account && (
               <p className="field-hint">
-                Para explorar el catálogo necesitás una cuenta. Para reservar,
-                el equipo verifica tu licencia.
+                Para explorar el catálogo y alquilar necesitás iniciar sesión.
               </p>
             )}
             <Link className="account-alternate" to="/acceso">

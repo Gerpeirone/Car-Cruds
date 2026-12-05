@@ -193,18 +193,14 @@ try {
   for (let i = 0; i < 2; i++) {
     const fallback=page.getByRole("button",{name:/sin b.squeda/});
     if(await fallback.count())await fallback.click();
-    await page.getByRole("link", { name: /^Ver / }).first().click();
+    await page.getByRole("link", { name: /^Alquilar / }).first().click();
     await page.waitForURL("**/catalogo/*");
-    await page
-      .getByText(
-        "Para reservar, solicitá la habilitación de tu licencia al equipo.",
-      )
-      .waitFor();
+    await page.getByRole("button",{name:/Consultar disponibilidad/}).waitFor();
     await expectSignedIn(page);
     await page.getByRole("link", { name: "Volver a la flota" }).click();
     await page.waitForURL("**/catalogo");
     if(await page.getByRole("button",{name:/sin b.squeda/}).count())await page.getByRole("button",{name:/sin b.squeda/}).click();
-    await page.getByRole("link", { name: /^Ver / }).first().waitFor();
+    await page.getByRole("link", { name: /^Alquilar / }).first().waitFor();
     await expectSignedIn(page);
   }
   step("catálogo → ficha → catálogo (x2)");
@@ -217,15 +213,11 @@ try {
     .getByRole("navigation", { name: "Cuenta" })
     .getByRole("link", { name: "Catálogo", exact: true })
     .click();
-  await page.getByRole("link", { name: /^Ver / }).first().click();
+  await page.getByRole("link", { name: /^Alquilar / }).first().click();
   await page.waitForURL("**/catalogo/*");
   const detailUrl = page.url();
   await page.reload();
-  await page
-    .getByText(
-      "Para reservar, solicitá la habilitación de tu licencia al equipo.",
-    )
-    .waitFor();
+  await page.getByRole("button",{name:/Consultar disponibilidad/}).waitFor();
   await expectSignedIn(page);
   await page.goto(base.href);
   await page.getByRole("link", { name: "Explorar el catálogo" }).waitFor();
@@ -233,11 +225,7 @@ try {
 
   const tab = await context.newPage();
   await tab.goto(detailUrl);
-  await tab
-    .getByText(
-      "Para reservar, solicitá la habilitación de tu licencia al equipo.",
-    )
-    .waitFor();
+  await tab.getByRole("button",{name:/Consultar disponibilidad/}).waitFor();
   await expectSignedIn(tab);
   await tab.close();
   step("nueva pestaña");

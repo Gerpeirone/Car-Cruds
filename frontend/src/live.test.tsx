@@ -124,7 +124,7 @@ it.runIf(enabled)(
       await login();
       await user.click(
         await screen.findByRole("link", {
-          name: `Ver PruebaFrontend ${model}`,
+          name: `Alquilar PruebaFrontend ${model}`,
         }),
       );
       await screen.findByRole("button", { name: /Consultar disponibilidad/ });

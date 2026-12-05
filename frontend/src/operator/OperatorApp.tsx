@@ -281,6 +281,8 @@ function OperatorShell({ children }: { children: ReactNode }) {
         ["/operador/flota", "Flota", CarFront],
         ["/operador/clientes", "Clientes", Users],
         ["/operador/reservas", "Reservas", ClipboardList],
+        ["/catalogo", "Alquilar", CarFront],
+        ["/cuenta/mis-alquileres", "Mis alquileres", CalendarDays],
         ["/operador/mantenimiento", "Mantenimiento", CalendarDays],
       ],
     ],
