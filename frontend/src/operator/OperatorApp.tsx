@@ -44,17 +44,20 @@ import "./operator.css";
 export default function OperatorApp() {
   const [token, setToken] = useState<string | null>(null);
   const location = useLocation();
-  const [logoutFailed,setLogoutFailed]=useState(false);
-  const [denied,setDenied]=useState(false);
-  useEffect(()=>{
-    const controller=new AbortController();
-    request<{role:string}>("/v1/auth/me","",{signal:controller.signal}).then(account=>{
-      if(controller.signal.aborted)return;
-      if(account.role==="admin")setToken("");
-      else if(account.role==="client" || account.role==="employee")setDenied(true);
-    }).catch(()=>{});
-    return ()=>controller.abort();
-  },[]);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const [denied, setDenied] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    request<{ role: string }>("/v1/auth/me", "", { signal: controller.signal })
+      .then((account) => {
+        if (controller.signal.aborted) return;
+        if (account.role === "admin") setToken("");
+        else if (account.role === "client" || account.role === "employee")
+          setDenied(true);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const call: Call = useCallback(
     async <T,>(path: string, options?: RequestInit) => {
       try {
@@ -77,8 +80,8 @@ export default function OperatorApp() {
     !location.state.from.startsWith("/operador/acceso")
       ? location.state.from
       : "/operador";
-  if(denied)return <Navigate to="/acceso-denegado" replace/>;
-  if (token===null)
+  if (denied) return <Navigate to="/acceso-denegado" replace />;
+  if (token === null)
     return (
       <Routes>
         <Route
@@ -98,9 +101,24 @@ export default function OperatorApp() {
       </Routes>
     );
   return (
-    <OperatorContext.Provider value={{ call, logout: () => {if(token!==""){setToken(null);return;} void request("/v1/auth/logout","",{method:"POST",body:"{}"}).then(()=>window.location.assign("/iniciar-sesion")).catch(()=>setLogoutFailed(true));} }}>
+    <OperatorContext.Provider
+      value={{
+        call,
+        logout: () => {
+          if (token !== "") {
+            setToken(null);
+            return;
+          }
+          void request("/v1/auth/logout", "", { method: "POST", body: "{}" })
+            .then(() => window.location.assign("/iniciar-sesion"))
+            .catch(() => setLogoutFailed(true));
+        },
+      }}
+    >
       <OperatorShell>
-        {logoutFailed && <p role="alert">No se pudo cerrar la sesión. Volvé a intentar.</p>}
+        {logoutFailed && (
+          <p role="alert">No se pudo cerrar la sesión. Volvé a intentar.</p>
+        )}
         <Routes>
           <Route path="/operador" element={<Dashboard />} />
           <Route

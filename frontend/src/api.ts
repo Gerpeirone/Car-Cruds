@@ -12,14 +12,28 @@ export class ApiError extends Error {
 }
 let renewal: Promise<unknown> | undefined;
 
-export async function request<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  token: string,
+  init: RequestInit = {},
+): Promise<T> {
   try {
     return await send<T>(path, token, init);
   } catch (error) {
-    if (token || !(error instanceof ApiError) || error.status !== 401 || init.signal?.aborted ||
-        (path.startsWith("/v1/auth/") && path !== "/v1/auth/me")) throw error;
-    renewal ??= send("/v1/auth/refresh", "", { method: "POST", body: "{}" })
-      .finally(() => { renewal = undefined; });
+    if (
+      token ||
+      !(error instanceof ApiError) ||
+      error.status !== 401 ||
+      init.signal?.aborted ||
+      (path.startsWith("/v1/auth/") && path !== "/v1/auth/me")
+    )
+      throw error;
+    renewal ??= send("/v1/auth/refresh", "", {
+      method: "POST",
+      body: "{}",
+    }).finally(() => {
+      renewal = undefined;
+    });
     await renewal;
     return send<T>(path, token, init);
   }
@@ -66,7 +80,9 @@ async function send<T>(
         (data as { code?: string })?.code || "UNKNOWN",
         response.headers.get("X-Request-ID") || "",
         (data as { field?: string })?.field,
-        (data as { field?: string })?.field ? (data as { message?: string })?.message : "",
+        (data as { field?: string })?.field
+          ? (data as { message?: string })?.message
+          : "",
       );
     return data as T;
   } catch (err) {
@@ -78,10 +94,13 @@ async function send<T>(
   }
 }
 const messages: Record<string, string> = {
-  INVALID_ACCOUNT_INPUT: "Revisá los campos y confirmá que las contraseñas coincidan.",
+  INVALID_ACCOUNT_INPUT:
+    "Revisá los campos y confirmá que las contraseñas coincidan.",
   AUTH_RATE_LIMITED: "Demasiados intentos. Volvé a intentar más tarde.",
-  AUTH_BUSY: "El acceso está ocupado en este momento. Volvé a intentar en unos segundos.",
-  SERVICE_UNAVAILABLE: "El servicio no está disponible en este momento. Volvé a intentar.",
+  AUTH_BUSY:
+    "El acceso está ocupado en este momento. Volvé a intentar en unos segundos.",
+  SERVICE_UNAVAILABLE:
+    "El servicio no está disponible en este momento. Volvé a intentar.",
   UNAUTHORIZED:
     "Tu acceso no es válido o dejó de estar disponible. Volvé a ingresar.",
   FORBIDDEN: "Este acceso no tiene permiso para realizar la acción.",
