@@ -1,7 +1,7 @@
 .account-page { min-height: 100vh; }
 .account-header {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 1rem clamp(1rem, 5vw, 4rem); background: #fff; border-bottom: 1px solid #dde5df;
+  padding: 1rem clamp(1rem, 5vw, 4rem); background: #fff; border-bottom: 1px solid #d9e1ec;
 }
 .account-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: .9rem; }
 .account-header a, .account-header button { font-weight: 700; }
@@ -10,7 +10,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem; align-items: stretch;
 }
 .account-card {
-  background: #fff; border: 1px solid #dce5df; border-radius: 1.5rem;
+  background: #fff; border: 1px solid #d9e1ec; border-radius: 1.5rem;
   padding: clamp(1.25rem, 4vw, 2.6rem); box-shadow: 0 15px 40px #172d2210;
 }
 .account-card h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.06; margin: 0 0 .7rem; }
@@ -27,7 +27,7 @@
 .account-alternate a, a.account-alternate { text-decoration: underline; text-underline-offset: .2em; }
 .account-visual {
   display: grid; place-items: center; border-radius: 1.5rem; overflow: hidden; min-height: 240px;
-  background: radial-gradient(ellipse at 45% 55%, #3c6154, #132b25 74%);
+  background: radial-gradient(ellipse at 45% 55%, #345880, #112741 74%);
 }
 .account-visual svg { max-width: 100%; height: auto; }
 .account-status { margin: 1rem auto; max-width: 40rem; }
@@ -38,3 +38,11 @@
 }
 @media (max-width: 420px) { .account-fields { grid-template-columns: 1fr; } }
 .account-home-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+.account-page { background: #f2f5f9; color: #162b43; }
+.account-page .button:not(.secondary), .account-page .brand-icon { background: #193858; color: white; }
+.account-card > svg { color: #365e84; margin-bottom: 1.2rem; }
+.account-field { display: grid; gap: .35rem; align-content: start; }
+.account-field small { color: #9d243a; }
+.account-form meter { width: 100%; height: .65rem; }
+.account-password .icon-button { top: 1.8rem; bottom: auto; }

@@ -50,6 +50,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (path: string, init: RequestInit = {}) => {
       calls.push({ path, init });
+      if (path === "/v1/auth/me" || path === "/v1/auth/refresh") return Response.json({code:"UNAUTHORIZED"},{status:401});
       if (path === "/v1/customers/cli-001") return Response.json(customer);
       if (path.startsWith("/v1/reservations?")) {
         // As Rentals answers the operator credential: customerId is required.

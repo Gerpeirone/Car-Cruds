@@ -156,7 +156,9 @@ it("crea un vehículo con tarifa en centavos", async () => {
   await screen.findByLabelText("Marca");
   await user.type(screen.getByLabelText("Marca"), "Fiat");
   await user.type(screen.getByLabelText("Modelo"), "Cronos");
-  await user.type(screen.getByLabelText("Categoría"), "sedan");
+  await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
+      await user.type(screen.getByLabelText("Año"),"2024");
+      await user.type(screen.getByLabelText("Categoría"), "sedan");
   await user.type(
     screen.getByLabelText("Tarifa diaria en pesos (ARS)"),
     "54321,09",
@@ -193,7 +195,9 @@ it("espera la ficha después del alta antes de permitir editar la tarifa", async
   await login(user);
   await user.type(await screen.findByLabelText("Marca"), "Fiat");
   await user.type(screen.getByLabelText("Modelo"), "Cronos");
-  await user.type(screen.getByLabelText("Categoría"), "sedan");
+  await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
+      await user.type(screen.getByLabelText("Año"),"2024");
+      await user.type(screen.getByLabelText("Categoría"), "sedan");
   await user.type(
     screen.getByLabelText("Tarifa diaria en pesos (ARS)"),
     "12345,00",

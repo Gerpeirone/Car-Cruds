@@ -39,6 +39,7 @@ beforeEach(() => {
         Response.json({ code: "UNAUTHORIZED" }, { status: 401 });
       if (path === "/v1/auth/me")
         return session === "valid" ? Response.json(account) : unauthorized();
+      if (path === "/v1/auth/refresh") return session === "valid" ? Response.json(account) : unauthorized();
       if (path === "/v1/auth/logout") {
         session = "revoked";
         return new Response(null, { status: 204 });
@@ -77,7 +78,7 @@ it("mantiene la sesión en catálogo, ficha, regreso, perfil y recarga", async (
     (await screen.findAllByRole("link", { name: /Corolla/ }))[0],
   );
   await screen.findByText(
-    "Para reservar necesitás una credencial de alquiler.",
+    "Para reservar, solicitá la habilitación de tu licencia al equipo.",
   );
   expect(within(accountNav()).getByText("Ana")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Volver a la flota" }));
@@ -90,7 +91,7 @@ it("mantiene la sesión en catálogo, ficha, regreso, perfil y recarga", async (
   view.unmount();
   mount("/catalogo/auto-001");
   await screen.findByText(
-    "Para reservar necesitás una credencial de alquiler.",
+    "Para reservar, solicitá la habilitación de tu licencia al equipo.",
   );
   expect(
     screen.queryByRole("heading", { name: "Bienvenido de nuevo" }),

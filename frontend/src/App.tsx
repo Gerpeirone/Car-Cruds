@@ -68,6 +68,8 @@ import type {
   VehiclePage,
 } from "./domain";
 import CarArt from "./CarArt";
+import { OperatorContext } from "./operator/shared";
+import { VehicleEditor } from "./operator/Vehicles";
 import OperatorApp from "./operator/OperatorApp";
 import { AccountPortal } from "./AccountPortal";
 import type { Account } from "./AccountPortal";
@@ -302,7 +304,7 @@ export default function App() {
     [session?.token],
   );
   if (location.pathname.startsWith("/operador")) return <OperatorApp />;
-  if (location.pathname === "/" || /^\/(registro|iniciar-sesion|perfil|catalogo)(\/|$)/.test(location.pathname))
+  if (location.pathname === "/" || /^\/(registro|iniciar-sesion|perfil|catalogo|panel|cuenta|flota|acceso-denegado)(\/|$)/.test(location.pathname))
     return <AccountPortal catalog={(account, expire) => <PersonalCatalog account={account} expire={expire} />} />;
   if (!session)
     return (
@@ -399,14 +401,31 @@ function PersonalCatalog({ account, expire }: { account: Account; expire: () => 
       throw new ApiError(503, "SERVICE_UNAVAILABLE", err.requestID);
     }
   }, [expire]);
+  const [driver,setDriver]=useState<Customer | null>(null);
+  const [quote,setQuote]=useState<Quote | null>(null);
+  const [driverError,setDriverError]=useState<unknown>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    if(account.role==="client") call<Customer>("/v1/customers/"+encodeURIComponent(account.id),{signal:controller.signal})
+      .then(value=>{if(!controller.signal.aborted) setDriver(checked(value,isCustomer))})
+      .catch(err=>{if(!controller.signal.aborted && !(err instanceof ApiError && err.status===404)) setDriverError(err)});
+    return ()=>controller.abort();
+  },[account.id,account.role,call]);
+  const {pathname}=useLocation();
+  if(pathname==="/flota/alta") return <OperatorContext.Provider value={{call,logout:expire}}><VehicleEditor accountFlow /></OperatorContext.Provider>;
   return <AccessContext.Provider value={{
     personal: true,
-    customer: { id: account.id, name: account.firstName, active: false, licenseValidUntil: "" },
-    call, quote: null, setQuote: () => {}, logout: expire,
+    customer: driver ?? { id: account.id, name: account.firstName, active: false, licenseValidUntil: "" },
+    call, quote, setQuote, logout: expire,
   }}>
+    {!!driverError && <ErrorBox error={driverError}/>}
     <Routes>
       <Route path="/catalogo" element={<Catalog />} />
       <Route path="/catalogo/:vehicleId" element={<VehicleDetail />} />
+      <Route path="/cuenta/reservar" element={<Checkout/>}/>
+      <Route path="/cuenta/reservas/consultar" element={<Lookup/>}/>
+      <Route path="/cuenta/reservas/:reservationId" element={<ReservationDetail/>}/>
+      <Route path="/cuenta/mis-alquileres" element={<MyRentals/>}/>
       <Route path="*" element={<Navigate to="/catalogo" replace />} />
     </Routes>
   </AccessContext.Provider>;
@@ -1155,7 +1174,7 @@ function VehicleDetail() {
             <strong>{money(v.dailyRateMinor)}</strong>
             <span>/ día orientativo</span>
           </div>
-          {personal ? <><p className="muted">Para reservar necesitás una credencial de alquiler.</p><p className="field-hint">Tu cuenta personal permite explorar el catálogo. La credencial la entrega Car Cruds al habilitarte como conductor. <Link to="/acceso">Ya tengo una credencial</Link></p></> : <>
+          {personal && !customer.active ? <p className="muted">Para reservar, solicitá la habilitación de tu licencia al equipo.</p> : <>
           <p className="muted">Elegí tus fechas y consultá disponibilidad.</p>
           {!v.active ? (
             <div className="notice warning">
@@ -1224,7 +1243,7 @@ function VehicleDetail() {
                     disabled={!customer.active}
                     onClick={() => {
                       setQuote({ vehicle: v, availability });
-                      navigate("/reservar");
+                      navigate(personal ? "/cuenta/reservar" : "/reservar");
                     }}
                   >
                     Revisar mi reserva <ArrowUpRight size={18} />
@@ -1254,6 +1273,8 @@ function VehicleDetail() {
 }
 
 function Checkout() {
+  const {personal}=useAccess();
+  const prefix=personal ? "/cuenta" : "";
   const { customer, quote, setQuote, call } = useAccess();
   const navigate = useNavigate();
   const { busy, run } = useBusy();
@@ -1305,7 +1326,7 @@ function Checkout() {
       }
       setPending(null);
       setQuote(null);
-      navigate(`/reservas/${encodeURIComponent(reservation.id)}`, {
+      navigate(`${prefix}/reservas/${encodeURIComponent(reservation.id)}`, {
         replace: true,
         state: { created: true },
       });
@@ -1391,7 +1412,7 @@ function Checkout() {
   return (
     <>
       <Link
-        to={quote ? `/autos/${quote.vehicle.vehicleId}` : "/autos"}
+        to={quote ? `${personal ? "/catalogo" : "/autos"}/${quote.vehicle.vehicleId}` : "/autos"}
         className="back-link"
       >
         <ArrowLeft size={16} />
@@ -1409,7 +1430,7 @@ function Checkout() {
             Conservá este código: <strong>{confirmed}</strong>
           </p>
           {!!storageError && <ErrorBox error={storageError} />}
-          <Link className="button" to={`/reservas/${confirmed}`}>
+          <Link className="button" to={`${prefix}/reservas/${confirmed}`}>
             Consultar reserva <ArrowRight size={17} />
           </Link>
         </div>
@@ -1541,7 +1562,7 @@ function Checkout() {
           <p>
             Necesitamos una consulta de disponibilidad vigente para confirmar.
           </p>
-          <Link className="button" to="/autos">
+          <Link className="button" to={personal?"/catalogo":"/autos"}>
             Explorar autos <ArrowRight size={18} />
           </Link>
         </div>
@@ -1551,6 +1572,8 @@ function Checkout() {
 }
 
 function Lookup() {
+  const {personal}=useAccess();
+  const prefix=personal ? "/cuenta" : "";
   const [id, setId] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -1583,7 +1606,7 @@ function Lookup() {
                 );
                 return;
               }
-              navigate(`/reservas/${encodeURIComponent(id.trim())}`);
+              navigate(`${prefix}/reservas/${encodeURIComponent(id.trim())}`);
             }}
           >
             <label>
@@ -1631,6 +1654,8 @@ function Lookup() {
 }
 
 function ReservationDetail() {
+  const {personal}=useAccess();
+  const prefix=personal ? "/cuenta" : "";
   const { reservationId = "" } = useParams();
   const {
     data: r,
@@ -1671,7 +1696,7 @@ function ReservationDetail() {
   if (!r) return null;
   return (
     <>
-      <Link to="/reservas/consultar" className="back-link">
+      <Link to={prefix+"/reservas/consultar"} className="back-link">
         <ArrowLeft size={16} />
         Consultar otro código
       </Link>
@@ -1726,7 +1751,7 @@ function ReservationDetail() {
             <div>
               <span className="eyebrow">VEHÍCULO</span>
               <strong>{r.vehicleId}</strong>
-              <Link to={`/autos/${encodeURIComponent(r.vehicleId)}`}>
+              <Link to={`${personal ? "/catalogo" : "/autos"}/${encodeURIComponent(r.vehicleId)}`}>
                 Ver ficha <ArrowUpRight size={14} />
               </Link>
             </div>
@@ -1935,6 +1960,8 @@ const rentalHelp: Record<Reservation["status"], string> = {
 // ask for its own driver (403 otherwise). A page with another driver's rows is
 // rejected here as well.
 function MyRentals() {
+  const {personal}=useAccess();
+  const prefix=personal ? "/cuenta" : "";
   const { call, customer } = useAccess();
   const [page, setPage] = useState(1);
   const ownPage = useCallback(
@@ -2034,7 +2061,7 @@ function MyRentals() {
           <CarFront size={38} />
           <h2>Todavía no tenés autos alquilados.</h2>
           <p>Explorá nuestro catálogo y encontrá tu próximo vehículo.</p>
-          <Link className="button" to="/autos">
+          <Link className="button" to={personal?"/catalogo":"/autos"}>
             Explorar catálogo <ArrowRight size={17} />
           </Link>
         </div>
@@ -2108,7 +2135,7 @@ function MyRentals() {
                     <div className="rental-actions">
                       <Link
                         className="button secondary"
-                        to={`/reservas/${encodeURIComponent(r.id)}`}
+                        to={`${prefix}/reservas/${encodeURIComponent(r.id)}`}
                       >
                         Ver detalle
                       </Link>

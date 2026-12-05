@@ -3,12 +3,29 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     public requestID = "",
+    public field = "",
+    public detail = "",
   ) {
     super(code);
     this.name = "ApiError";
   }
 }
-export async function request<T>(
+let renewal: Promise<unknown> | undefined;
+
+export async function request<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  try {
+    return await send<T>(path, token, init);
+  } catch (error) {
+    if (token || !(error instanceof ApiError) || error.status !== 401 || init.signal?.aborted ||
+        (path.startsWith("/v1/auth/") && path !== "/v1/auth/me")) throw error;
+    renewal ??= send("/v1/auth/refresh", "", { method: "POST", body: "{}" })
+      .finally(() => { renewal = undefined; });
+    await renewal;
+    return send<T>(path, token, init);
+  }
+}
+
+async function send<T>(
   path: string,
   token: string,
   init: RequestInit = {},
@@ -48,6 +65,8 @@ export async function request<T>(
         response.status,
         (data as { code?: string })?.code || "UNKNOWN",
         response.headers.get("X-Request-ID") || "",
+        (data as { field?: string })?.field,
+        (data as { field?: string })?.field ? (data as { message?: string })?.message : "",
       );
     return data as T;
   } catch (err) {
