@@ -31,7 +31,7 @@ POST /v1/vehicles admite employee, admin y service. Flota verifica permisos tamb
 
 Se validan kilometraje no negativo, tarifa positiva en centavos de ARS, plazas entre 1 y 9, categorías y transmisiones permitidas, combustible y longitud de textos. La pantalla /flota/alta reutiliza VehicleEditor y bloquea clientes.
 
-Las cuentas nuevas requieren habilitación de conductor antes de alquilar. El operador registra un perfil de Clientes con el UUID de la cuenta, licencia verificada y estado activo. El frontend consulta ese perfil y utiliza /cuenta para operaciones propias. Las credenciales de aplicación existentes siguen disponibles para integraciones y herramientas.
+Toda cuenta activa puede reservar inmediatamente después del registro, con independencia de su rol. Clientes crea el perfil de reserva en la misma transacción del alta y completa perfiles de cuentas anteriores mediante migración. La licencia sigue siendo necesaria para el retiro del vehículo. El frontend consulta ese perfil y utiliza /cuenta y /v1/me/reservations para operaciones propias. Las credenciales de aplicación existentes siguen disponibles para integraciones y herramientas.
 
 ## Ejecución y variables
 
@@ -98,3 +98,51 @@ La creación de cuenta y su sesión son operaciones persistentes consecutivas. S
 La construcción estándar de los servicios Go en Docker encontró un timeout DNS al descargar módulos desde proxy.golang.org. Para verificar ejecución se compilaron los binarios Linux con el Go instalado y se usó una superposición temporal de imágenes basada en el runtime local existente. La superposición y sus binarios permanecen ignorados en tmp. El frontend se construyó con su Dockerfile original. Se verificó la configuración estándar de Compose, mientras que una construcción limpia de backend con descarga dentro de Docker queda condicionada a resolver el DNS del entorno.
 
 El recorrido reproducible está en scripts/ui-review/accounts.mjs. Requiere instalar scripts/ui-review, definir BROWSER con Chrome y ACCOUNT_TEST_URL con el origen HTTPS de loopback. ACCOUNT_TEST_POSTGRES_CONTAINER habilita la ampliación de rol y alta de vehículos exclusivamente contra el contenedor PostgreSQL del laboratorio. Ese modo modifica la cuenta ficticia recién creada.
+
+## Alquiler propio para cualquier rol
+
+La ampliación permite reservar con client, employee y admin. El botón Alquilar y el enlace Mis alquileres están disponibles para las sesiones personales. La navegación administrativa incorpora acceso al catálogo personal.
+
+El gateway conserva la validación JWT y enruta /v1/me/reservations a Alquileres. El servicio obtiene AccountID únicamente de la verificación JWT y restringe estas operaciones al propietario incluso cuando es administrador. El frontend omite customerId en la creación y el listado. Un identificador ajeno recibe 403 o 404 según la operación. Las operaciones administrativas conservan sus rutas y roles anteriores.
+
+La migración 004_account_rentals.sql admite licencia pendiente y completa perfiles de cuentas existentes sin sobrescribir los anteriores. El alta crea cuenta y perfil en una única transacción. La reserva personal comprueba cuenta activa, fechas, precio y disponibilidad. El retiro continúa exigiendo licencia vigente. Se conservan la clave idempotente, la exclusión transaccional de períodos superpuestos y la publicación de eventos.
+
+La prueba scripts/ui-review/own-rentals.mjs crea cuentas ficticias y verifica alquiler real para los tres roles, listado propio, rechazo del visitante, suplantación de identidad, acceso ajeno, idempotencia, superposición y permisos administrativos. Requiere un origen HTTPS de loopback y ACCOUNT_TEST_POSTGRES_CONTAINER del laboratorio aislado.
+
+### Verificación de alquiler propio
+
+Se verificaron 71 pruebas unitarias del frontend y las 2 integraciones optativas existentes con servicios reales. La suite Go aprobó con PostgreSQL real para Clientes y Alquileres, incluidas las pruebas de concurrencia e idempotencia. Las pruebas agregadas cubren alcance propio para client, employee y admin y creación de perfil al registrar la cuenta.
+
+Chrome sobre HTTPS aprobó el recorrido de alquiler para los tres roles, rechazo de visitantes, identidad obtenida del JWT, listado propio, suplantación de customerId, lectura y cancelación ajenas, reintento idempotente y períodos superpuestos. El recorrido existente de autenticación y vehículos también aprobó. El build TypeScript/Vite y 49 operaciones OpenAPI con 275 ejemplos aprobaron.
+
+Se usó un laboratorio Docker aislado con puertos dinámicos porque los puertos del laboratorio anterior estaban ocupados. Los binarios Linux se compilaron localmente usando la superposición temporal ya documentada. El bloqueo de perfiles administrativamente inactivos continúa vigente y la licencia se comprueba al retirar el vehículo.
+
+### Archivos de esta ampliación
+
+- cmd/gateway/main.go
+- docs/API.md
+- docs/SEGURIDAD-AUTENTICACION.md
+- docs/contracts/customers-openapi.json
+- docs/contracts/rentals-openapi.json
+- frontend/src/AccountPortal.tsx
+- frontend/src/App.test.tsx
+- frontend/src/App.tsx
+- frontend/src/account.session.test.tsx
+- frontend/src/live.test.tsx
+- frontend/src/operator/OperatorApp.tsx
+- internal/platform/http.go
+- internal/platform/jwt.go
+- scripts/ui-review/accounts.mjs
+- scripts/ui-review/own-rentals.mjs
+- services/customers/business/service.go
+- services/customers/data/accounts.go
+- services/customers/data/accounts_test.go
+- services/customers/data/migrations/004_account_rentals.sql
+- services/customers/data/postgres.go
+- services/customers/presentation/http.go
+- services/rentals/adapters/dependencies/http.go
+- services/rentals/adapters/httpapi/handler.go
+- services/rentals/application/service.go
+- services/rentals/application/service_test.go
+- services/rentals/domain/model.go
+- services/rentals/domain/model_test.go

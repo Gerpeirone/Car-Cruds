@@ -855,12 +855,17 @@
           },
           "active": {
             "type": "boolean",
-            "description": "Habilitación administrativa; la licencia también se verifica al alquilar."
+            "description": "Estado administrativo del perfil. Se conserva el bloqueo de perfiles inactivos."
           },
           "licenseValidUntil": {
             "type": "string",
-            "description": "Vencimiento registrado de licencia; fecha válida YYYY-MM-DD. El alta admite fechas vencidas.",
-            "format": "date"
+            "description": "YYYY-MM-DD cuando la licencia está registrada. Cadena vacía para cuentas sin licencia verificada. Se exige licencia al retirar el vehículo.",
+            "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+          },
+          "registeredAccount": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "La identidad está asociada a una cuenta persistida. Permite reservar con sesión personal sin habilitación manual previa."
           }
         },
         "required": [

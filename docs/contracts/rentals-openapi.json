@@ -53,8 +53,9 @@
         "summary": "Consultar disponibilidad y precio",
         "description": "Roles admin, client y service; gym no está autorizado. Los tres parámetros obligatorios aparecen exactamente una vez. Consulta tarifa autoritativa y agenda para el período; un resultado disponible no inmoviliza el vehículo ni garantiza una reserva posterior. available=false es un resultado de negocio informado, no un fallo de dependencia. La confirmación vuelve a consultar la tarifa y verifica el solapamiento de forma atómica.",
         "x-roles": [
-          "admin",
           "client",
+          "employee",
+          "admin",
           "service"
         ],
         "parameters": [
@@ -951,6 +952,516 @@
           }
         }
       }
+    },
+    "/v1/me/reservations": {
+      "get": {
+        "tags": [
+          "Reservas"
+        ],
+        "operationId": "listRentalReservationsOwn",
+        "summary": "Operación de alquiler propio",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "x-roles": [
+          "client",
+          "employee",
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "description": "Obligatorio para admin y service. Un client puede omitirlo; si lo envía debe ser su propio conductor (otro valor: 403).",
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "example": "cli-001"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Página desde 1. Predeterminada 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "Tamaño de página entre 1 y 50. Predeterminado 20.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "example": 20
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de reservas del conductor con el total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "page",
+                    "pageSize",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Reservation"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 50
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "d30c48bb-e7aa-4b6d-a69f-83fbbe07c77f",
+                      "status": "RESERVED",
+                      "vehicleId": "auto-001",
+                      "customerId": "cli-001",
+                      "startsOn": "2030-01-15",
+                      "endsOn": "2030-01-18",
+                      "days": 3,
+                      "dailyRateMinor": 5000000,
+                      "totalMinor": 15000000,
+                      "currency": "ARS"
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 20,
+                  "total": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetro desconocido o repetido, paginación inválida o falta customerId para admin/service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": "INVALID_INPUT",
+                  "message": "page debe ser 1..10000 y pageSize 1..50."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Rol sin permiso, o client que pide las reservas de otro conductor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "Solo podés consultar tus propias reservas."
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/DependencyUnavailable"
+          }
+        },
+        "security": [
+          {
+            "accountCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Reservas"
+        ],
+        "operationId": "createRentalReservationOwn",
+        "summary": "Operación de alquiler propio",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "x-roles": [
+          "client",
+          "employee",
+          "admin"
+        ],
+        "x-idempotency-scope": [
+          "authenticated-application",
+          "create-reservation",
+          "Idempotency-Key"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Objeto JSON único de hasta 1 MiB. Los nombres de campos son exactos; no se admiten null, propiedades desconocidas o duplicadas, otro valor JSON ni datos posteriores.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOwnReservation"
+              },
+              "example": {
+                "vehicleId": "auto-001",
+                "startsOn": "2030-01-15",
+                "endsOn": "2030-01-18",
+                "expectedTotalMinor": 15000000
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reserva confirmada en estado RESERVED o respuesta original de una repetición idempotente. Ambas devuelven 201.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Reservation"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "RESERVED"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "id": "d30c48bb-e7aa-4b6d-a69f-83fbbe07c77f",
+                  "status": "RESERVED",
+                  "vehicleId": "auto-001",
+                  "customerId": "cli-001",
+                  "startsOn": "2030-01-15",
+                  "endsOn": "2030-01-18",
+                  "days": 3,
+                  "dailyRateMinor": 5000000,
+                  "totalMinor": 15000000,
+                  "currency": "ARS"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "NOT_FOUND: cliente o vehículo inexistente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "NOT_FOUND"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRICE_CHANGED: el total autoritativo difiere del esperado. VEHICLE_UNAVAILABLE: vehículo inactivo o período ocupado. IDEMPOTENCY_KEY_REUSED: la clave ya pertenece a otra carga.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "PRICE_CHANGED",
+                            "VEHICLE_UNAVAILABLE",
+                            "IDEMPOTENCY_KEY_REUSED"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: Content-Type ausente o distinto de application/json. Se admiten parámetros del tipo de contenido, como charset=utf-8.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "UNSUPPORTED_MEDIA_TYPE"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CUSTOMER_NOT_ELIGIBLE: cliente inactivo o licencia insuficiente para el período.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "CUSTOMER_NOT_ELIGIBLE"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/DependencyUnavailable"
+          }
+        },
+        "security": [
+          {
+            "accountCookie": []
+          }
+        ]
+      }
+    },
+    "/v1/me/reservations/{id}": {
+      "get": {
+        "tags": [
+          "Reservas"
+        ],
+        "operationId": "getRentalReservationOwn",
+        "summary": "Operación de alquiler propio",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "x-roles": [
+          "client",
+          "employee",
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Representación actual y precio congelado de la reserva.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                },
+                "example": {
+                  "id": "d30c48bb-e7aa-4b6d-a69f-83fbbe07c77f",
+                  "status": "ACTIVE",
+                  "vehicleId": "auto-001",
+                  "customerId": "cli-001",
+                  "startsOn": "2030-01-15",
+                  "endsOn": "2030-01-18",
+                  "days": 3,
+                  "dailyRateMinor": 5000000,
+                  "totalMinor": 15000000,
+                  "currency": "ARS"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ReservationNotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "503": {
+            "$ref": "#/components/responses/DependencyUnavailable"
+          }
+        },
+        "security": [
+          {
+            "accountCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Reservas"
+        ],
+        "operationId": "cancelRentalReservationOwn",
+        "summary": "Operación de alquiler propio",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "x-roles": [
+          "client",
+          "employee",
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reserva cancelada o resultado actual de una repetición.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Reservation"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "CANCELLED"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "id": "d30c48bb-e7aa-4b6d-a69f-83fbbe07c77f",
+                  "status": "CANCELLED",
+                  "vehicleId": "auto-001",
+                  "customerId": "cli-001",
+                  "startsOn": "2030-01-15",
+                  "endsOn": "2030-01-18",
+                  "days": 3,
+                  "dailyRateMinor": 5000000,
+                  "totalMinor": 15000000,
+                  "currency": "ARS"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ReservationNotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "description": "INVALID_STATE: no se puede cancelar una reserva ACTIVE o COMPLETED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "INVALID_STATE"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/DependencyUnavailable"
+          }
+        },
+        "security": [
+          {
+            "accountCookie": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ReservationId"
+        }
+      ]
     }
   },
   "components": {
@@ -959,6 +1470,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Credencial opaca de aplicación enviada como Authorization: Bearer <token>. La configuración local resuelve aplicación, rol y CustomerID; no se aceptan estos atributos desde el cuerpo ni se presupone JWT. Todas las operaciones requieren autenticación. gym no está autorizado a Alquileres."
+      },
+      "accountCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-carcruds-access",
+        "description": "JWT de cuenta validado por gateway y microservicio."
       }
     },
     "parameters": {
@@ -1354,6 +1871,53 @@
             "type": "string",
             "description": "Descripción legible del error. El consumidor debe decidir por code y estado HTTP; el texto puede cambiar."
           }
+        }
+      },
+      "CreateOwnReservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vehicleId",
+          "startsOn",
+          "endsOn",
+          "expectedTotalMinor"
+        ],
+        "properties": {
+          "vehicleId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "customerId": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Opcional por compatibilidad. Si se envía, debe coincidir con sub del JWT. La identidad se obtiene del token."
+          },
+          "startsOn": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              }
+            ],
+            "description": "Inicio incluido. En una solicitud nueva debe ser igual o posterior a la fecha actual de America/Buenos_Aires."
+          },
+          "endsOn": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              }
+            ],
+            "description": "Fin excluido. La diferencia de días calendario respecto de startsOn debe estar entre 1 y 30."
+          },
+          "expectedTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Total esperado en centavos de ARS; entero de 64 bits. Debe coincidir con la tarifa autoritativa multiplicada por los días."
+          }
+        },
+        "example": {
+          "vehicleId": "auto-001",
+          "startsOn": "2030-01-15",
+          "endsOn": "2030-01-18",
+          "expectedTotalMinor": 15000000
         }
       }
     },
