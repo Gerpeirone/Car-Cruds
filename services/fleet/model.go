@@ -21,6 +21,13 @@ var (
 const MaxPendingEvents = 128
 
 type Vehicle struct {
+	Plate          string    `json:"plate,omitempty" bson:"plate,omitempty"`
+	Year           int       `json:"year,omitempty" bson:"year,omitempty"`
+	Mileage        int       `json:"mileage,omitempty" bson:"mileage,omitempty"`
+	Color          string    `json:"color,omitempty" bson:"color,omitempty"`
+	Fuel           string    `json:"fuel,omitempty" bson:"fuel,omitempty"`
+	Description    string    `json:"description,omitempty" bson:"description,omitempty"`
+	RegisteredBy   string    `json:"-" bson:"registeredBy,omitempty"`
 	VehicleID      string    `json:"vehicleId" bson:"_id"`
 	Brand          string    `json:"brand" bson:"brand"`
 	Model          string    `json:"model" bson:"model"`
@@ -35,6 +42,12 @@ type Vehicle struct {
 }
 
 type Input struct {
+	Plate          string `json:"plate,omitempty"`
+	Year           int    `json:"year,omitempty"`
+	Mileage        int    `json:"mileage,omitempty"`
+	Color          string `json:"color,omitempty"`
+	Fuel           string `json:"fuel,omitempty"`
+	Description    string `json:"description,omitempty"`
 	VehicleID      string `json:"vehicleId"`
 	Brand          string `json:"brand"`
 	Model          string `json:"model"`
@@ -105,6 +118,8 @@ type SearchEngine interface {
 	Ready(context.Context) error
 }
 
+var platePattern = regexp.MustCompile(`^([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})$`)
+
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 func ValidateID(id string) error {
@@ -115,6 +130,28 @@ func ValidateID(id string) error {
 }
 func (in Input) vehicle(id string, version int64, active bool) (Vehicle, error) {
 	v := Vehicle{VehicleID: id, Brand: strings.TrimSpace(in.Brand), Model: strings.TrimSpace(in.Model), Category: strings.TrimSpace(in.Category), Transmission: in.Transmission, Seats: in.Seats, DailyRateMinor: in.DailyRateMinor, Currency: in.Currency, Active: active, Version: version, UpdatedAt: time.Now().UTC()}
+	v.Plate = strings.ToUpper(strings.TrimSpace(in.Plate))
+	v.Year, v.Mileage, v.Color, v.Fuel, v.Description = in.Year, in.Mileage, strings.TrimSpace(in.Color), in.Fuel, strings.TrimSpace(in.Description)
+	if version == 1 || v.Plate != "" {
+		if !platePattern.MatchString(v.Plate) || v.Year < 1900 || v.Year > time.Now().Year()+1 {
+			return Vehicle{}, ErrInvalid
+		}
+	}
+	if v.Mileage < 0 || len(v.Color) > 80 || len(v.Description) > 1200 {
+		return Vehicle{}, ErrInvalid
+	}
+	switch v.Fuel {
+	case "", "nafta", "diesel", "gnc", "hibrido", "electrico":
+	default:
+		return Vehicle{}, ErrInvalid
+	}
+	if version == 1 {
+		switch v.Category {
+		case "sedan", "suv", "hatchback", "pickup", "van", "coupe", "rural":
+		default:
+			return Vehicle{}, ErrInvalid
+		}
+	}
 	if in.Active != nil {
 		v.Active = *in.Active
 	}

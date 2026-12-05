@@ -53,6 +53,7 @@ it.runIf(enabled)(
       return data;
     };
     const vehicle = {
+      plate: "FT" + String(Math.floor(Math.random()*1000)).padStart(3,"0") + "UI", year: 2024,
       vehicleId: vehicleID,
       brand: "PruebaFrontend",
       model,

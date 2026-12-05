@@ -6,6 +6,7 @@ import (
 	"github.com/Gerpeirone/Car-Cruds/internal/platform"
 	"github.com/prometheus/client_golang/prometheus"
 	"log/slog"
+	"strings"
 	"time"
 )
 
@@ -117,6 +118,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Vehicle, error) {
 	if in.Version != 0 {
 		return Vehicle{}, ErrInvalid
 	}
+	v.RegisteredBy = platform.PrincipalFrom(ctx).App
 	event := newEvent(v)
 	saved, err := s.Repo.Create(ctx, v, event)
 	if err == nil {
@@ -138,10 +140,22 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (Vehicle, err
 	if current.Version != in.Version {
 		return Vehicle{}, ErrConflict
 	}
+	if in.Plate != "" && current.Plate != "" && !strings.EqualFold(strings.TrimSpace(in.Plate), current.Plate) {
+		return Vehicle{}, ErrInvalid
+	}
+	if in.Plate == "" {
+		in.Plate = current.Plate
+		in.Year = current.Year
+		in.Mileage = current.Mileage
+		in.Color = current.Color
+		in.Fuel = current.Fuel
+		in.Description = current.Description
+	}
 	v, err := in.vehicle(id, in.Version+1, current.Active)
 	if err != nil {
 		return Vehicle{}, err
 	}
+	v.RegisteredBy = current.RegisteredBy
 	saved, err := s.Repo.Update(ctx, v, in.Version, newEvent(v))
 	if err == nil {
 		s.invalidate(ctx, saved)

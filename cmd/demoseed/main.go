@@ -267,7 +267,7 @@ func (s *seeder) seed(ctx context.Context) error {
 	}
 	active := true
 	for _, v := range vehicles {
-		body := map[string]any{"vehicleId": v.ID, "brand": v.Brand, "model": v.Model, "category": v.Category, "transmission": v.Transmission, "seats": v.Seats, "dailyRateMinor": v.DailyRateMinor, "currency": "ARS", "active": active}
+		body := map[string]any{"vehicleId": v.ID, "plate": v.Plate, "year": 2024, "brand": v.Brand, "model": v.Model, "category": v.Category, "transmission": v.Transmission, "seats": v.Seats, "dailyRateMinor": v.DailyRateMinor, "currency": "ARS", "active": active}
 		status, code, err := s.call(ctx, "POST", "/v1/vehicles", s.admin, body, "", nil)
 		switch {
 		case err != nil:
