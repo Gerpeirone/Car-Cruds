@@ -1,9 +1,16 @@
 package fleet
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"github.com/Gerpeirone/Car-Cruds/internal/platform"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -120,5 +127,41 @@ func TestMongoBoundedOutboxRejectsWithoutLosingChange(t *testing.T) {
 	pending, err = repo.Pending(ctx, MaxPendingEvents+1)
 	if err != nil || len(pending) != MaxPendingEvents {
 		t.Fatalf("atomic append failed: %d err=%v", len(pending), err)
+	}
+}
+
+func TestVehicleRegistrationPermissionsAndPlate(t *testing.T) {
+	ctx, repo, _ := integrationMongo(t)
+	handler := platform.AuthMiddleware(Handler(NewService(repo, nil, nil)), nil)
+	pub, private, _ := ed25519.GenerateKey(rand.Reader)
+	t.Setenv("JWT_PUBLIC_KEY", hex.EncodeToString(pub))
+	t.Setenv("JWT_SIGNING_SEED", hex.EncodeToString(private.Seed()))
+	signer, err := platform.NewAccessSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := platform.UUID()
+	for _, tc := range []struct {
+		role, id string
+		status   int
+	}{{"", "absent", 401}, {"client", "denied", 403}, {"employee", "first", 201}, {"admin", "second", 409}} {
+		body, _ := json.Marshal(validInput(tc.id))
+		r := httptest.NewRequest("POST", "/v1/vehicles", bytes.NewReader(body))
+		if tc.role != "" {
+			token, _, err := signer.Issue(id, tc.role)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.AddCookie(&http.Cookie{Name: platform.AccountCookie, Value: token})
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != tc.status {
+			t.Fatalf("role %s: %d", tc.role, w.Code)
+		}
+	}
+	v, err := repo.Get(ctx, "first")
+	if err != nil || v.RegisteredBy != id {
+		t.Fatal("falta autor del alta")
 	}
 }

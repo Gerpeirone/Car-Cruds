@@ -68,6 +68,8 @@ import type {
   VehiclePage,
 } from "./domain";
 import CarArt from "./CarArt";
+import { OperatorContext } from "./operator/shared";
+import { VehicleEditor } from "./operator/Vehicles";
 import OperatorApp from "./operator/OperatorApp";
 import { AccountPortal } from "./AccountPortal";
 import type { Account } from "./AccountPortal";
@@ -302,8 +304,19 @@ export default function App() {
     [session?.token],
   );
   if (location.pathname.startsWith("/operador")) return <OperatorApp />;
-  if (location.pathname === "/" || /^\/(registro|iniciar-sesion|perfil|catalogo)(\/|$)/.test(location.pathname))
-    return <AccountPortal catalog={(account, expire) => <PersonalCatalog account={account} expire={expire} />} />;
+  if (
+    location.pathname === "/" ||
+    /^\/(registro|iniciar-sesion|perfil|catalogo|panel|cuenta|flota|acceso-denegado)(\/|$)/.test(
+      location.pathname,
+    )
+  )
+    return (
+      <AccountPortal
+        catalog={(account, expire) => (
+          <PersonalCatalog account={account} expire={expire} />
+        )}
+      />
+    );
   if (!session)
     return (
       <Routes>
@@ -378,38 +391,102 @@ export default function App() {
   );
 }
 
-function PersonalCatalog({ account, expire }: { account: Account; expire: () => void }) {
-  const call: Call = useCallback(async <T,>(path: string, init?: RequestInit) => {
-    try {
-      return await request<T>(path, "", init);
-    } catch (err) {
-      if (!(err instanceof ApiError && err.status === 401) || init?.signal?.aborted) throw err;
-      // Only the session endpoint decides that the session ended. A 401 from a
-      // catalog read can come from a misrouted or degraded backend; then the
-      // page reports a service problem and keeps the (still valid) session.
+function PersonalCatalog({
+  account,
+  expire,
+}: {
+  account: Account;
+  expire: () => void;
+}) {
+  const call: Call = useCallback(
+    async <T,>(path: string, init?: RequestInit) => {
       try {
-        await request("/v1/auth/me", "", { signal: init?.signal });
-      } catch (check) {
-        if (check instanceof ApiError && check.status === 401) {
-          expire();
+        return await request<T>(
+          path.replace(/^\/v1\/reservations(?=\/|\?|$)/, "/v1/me/reservations"),
+          "",
+          init,
+        );
+      } catch (err) {
+        if (
+          !(err instanceof ApiError && err.status === 401) ||
+          init?.signal?.aborted
+        )
           throw err;
+        // Only the session endpoint decides that the session ended. A 401 from a
+        // catalog read can come from a misrouted or degraded backend; then the
+        // page reports a service problem and keeps the (still valid) session.
+        try {
+          await request("/v1/auth/me", "", { signal: init?.signal });
+        } catch (check) {
+          if (check instanceof ApiError && check.status === 401) {
+            expire();
+            throw err;
+          }
+          throw check;
         }
-        throw check;
+        throw new ApiError(503, "SERVICE_UNAVAILABLE", err.requestID);
       }
-      throw new ApiError(503, "SERVICE_UNAVAILABLE", err.requestID);
-    }
-  }, [expire]);
-  return <AccessContext.Provider value={{
-    personal: true,
-    customer: { id: account.id, name: account.firstName, active: false, licenseValidUntil: "" },
-    call, quote: null, setQuote: () => {}, logout: expire,
-  }}>
-    <Routes>
-      <Route path="/catalogo" element={<Catalog />} />
-      <Route path="/catalogo/:vehicleId" element={<VehicleDetail />} />
-      <Route path="*" element={<Navigate to="/catalogo" replace />} />
-    </Routes>
-  </AccessContext.Provider>;
+    },
+    [expire],
+  );
+  const [driver, setDriver] = useState<Customer | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [driverError, setDriverError] = useState<unknown>();
+  useEffect(() => {
+    const controller = new AbortController();
+    call<Customer>("/v1/customers/" + encodeURIComponent(account.id), {
+      signal: controller.signal,
+    })
+      .then((value) => {
+        if (!controller.signal.aborted) setDriver(checked(value, isCustomer));
+      })
+      .catch((err) => {
+        if (
+          !controller.signal.aborted &&
+          !(err instanceof ApiError && err.status === 404)
+        )
+          setDriverError(err);
+      });
+    return () => controller.abort();
+  }, [account.id, call]);
+  const { pathname } = useLocation();
+  if (pathname === "/flota/alta")
+    return (
+      <OperatorContext.Provider value={{ call, logout: expire }}>
+        <VehicleEditor accountFlow />
+      </OperatorContext.Provider>
+    );
+  return (
+    <AccessContext.Provider
+      value={{
+        personal: true,
+        customer: driver ?? {
+          id: account.id,
+          name: account.firstName,
+          active: false,
+          licenseValidUntil: "",
+        },
+        call,
+        quote,
+        setQuote,
+        logout: expire,
+      }}
+    >
+      {!!driverError && <ErrorBox error={driverError} />}
+      <Routes>
+        <Route path="/catalogo" element={<Catalog />} />
+        <Route path="/catalogo/:vehicleId" element={<VehicleDetail />} />
+        <Route path="/cuenta/reservar" element={<Checkout />} />
+        <Route path="/cuenta/reservas/consultar" element={<Lookup />} />
+        <Route
+          path="/cuenta/reservas/:reservationId"
+          element={<ReservationDetail />}
+        />
+        <Route path="/cuenta/mis-alquileres" element={<MyRentals />} />
+        <Route path="*" element={<Navigate to="/catalogo" replace />} />
+      </Routes>
+    </AccessContext.Provider>
+  );
 }
 
 function Login({ onLogin }: { onLogin: (c: Customer, t: string) => void }) {
@@ -545,7 +622,10 @@ function Login({ onLogin }: { onLogin: (c: Customer, t: string) => void }) {
               credencial no se guarda en este navegador.
             </p>
           </div>
-          <section className="access-signup" aria-labelledby="access-signup-title">
+          <section
+            className="access-signup"
+            aria-labelledby="access-signup-title"
+          >
             <span className="eyebrow">NUEVO EN CAR CRUDS</span>
             <h3 id="access-signup-title">¿Todavía no tenés una cuenta?</h3>
             <p>
@@ -996,9 +1076,7 @@ function VehicleCard({
       <div className="vehicle-card-body">
         <span className="vehicle-brand">{v.brand}</span>
         <h3>
-          <Link to={detailPath}>
-            {v.model}
-          </Link>
+          <Link to={detailPath}>{v.model}</Link>
         </h3>
         <div className="specs">
           <span>
@@ -1019,11 +1097,11 @@ function VehicleCard({
             </strong>
           </div>
           <Link
-            className="round-link"
-            aria-label={`Ver ${v.brand} ${v.model}`}
+            className="button secondary"
+            aria-label={`Alquilar ${v.brand} ${v.model}`}
             to={detailPath}
           >
-            <ArrowRight size={20} />
+            Alquilar <ArrowRight size={20} />
           </Link>
         </div>
       </div>
@@ -1138,16 +1216,18 @@ function VehicleDetail() {
               <span>Categoría</span>
             </div>
           </div>
-          {!personal && <div className="detail-note">
-            <ShieldCheck size={22} />
-            <p>
-              Tu reserva, con el precio acordado.
-              <span>
-                El total se confirma según las fechas elegidas y queda congelado
-                al reservar.
-              </span>
-            </p>
-          </div>}
+          {!personal && (
+            <div className="detail-note">
+              <ShieldCheck size={22} />
+              <p>
+                Tu reserva, con el precio acordado.
+                <span>
+                  El total se confirma según las fechas elegidas y queda
+                  congelado al reservar.
+                </span>
+              </p>
+            </div>
+          )}
         </section>
         <aside className="booking-panel">
           <span className="eyebrow">ARMÁ TU VIAJE</span>
@@ -1155,98 +1235,99 @@ function VehicleDetail() {
             <strong>{money(v.dailyRateMinor)}</strong>
             <span>/ día orientativo</span>
           </div>
-          {personal ? <><p className="muted">Para reservar necesitás una credencial de alquiler.</p><p className="field-hint">Tu cuenta personal permite explorar el catálogo. La credencial la entrega Car Cruds al habilitarte como conductor. <Link to="/acceso">Ya tengo una credencial</Link></p></> : <>
-          <p className="muted">Elegí tus fechas y consultá disponibilidad.</p>
-          {!v.active ? (
-            <div className="notice warning">
-              Este auto no está disponible para nuevas reservas.
-            </div>
-          ) : (
-            <form onSubmit={submit}>
-              <label>
-                Retiro
-                <span className="input-icon">
-                  <CalendarDays size={17} />
-                  <input
-                    aria-label="Fecha de retiro"
-                    type="date"
-                    value={start}
-                    min={today()}
-                    onChange={(e) => changeDates(e.target.value, end)}
-                    required
-                  />
-                </span>
-              </label>
-              <label>
-                Devolución
-                <span className="input-icon">
-                  <CalendarDays size={17} />
-                  <input
-                    aria-label="Fecha de devolución"
-                    type="date"
-                    value={end}
-                    min={start || today()}
-                    onChange={(e) => changeDates(start, e.target.value)}
-                    required
-                  />
-                </span>
-              </label>
-              <p className="field-hint">
-                De 1 a 30 días. El día de devolución no se cobra.
-              </p>
-              {!!quoteError && <ErrorBox error={quoteError} />}
-              <Button className="secondary full" type="submit" busy={busy}>
-                Consultar disponibilidad <ArrowRight size={17} />
-              </Button>
-            </form>
-          )}
-          {availability && (
-            <div className="quote-result" aria-live="polite">
-              {availability.available ? (
-                <>
-                  <span className="available">
-                    <Check size={17} />
-                    Disponible para tu viaje
+          <>
+            <p className="muted">Elegí tus fechas y consultá disponibilidad.</p>
+            {!v.active ? (
+              <div className="notice warning">
+                Este auto no está disponible para nuevas reservas.
+              </div>
+            ) : (
+              <form onSubmit={submit}>
+                <label>
+                  Retiro
+                  <span className="input-icon">
+                    <CalendarDays size={17} />
+                    <input
+                      aria-label="Fecha de retiro"
+                      type="date"
+                      value={start}
+                      min={today()}
+                      onChange={(e) => changeDates(e.target.value, end)}
+                      required
+                    />
                   </span>
-                  <div className="price-row">
-                    <span>
-                      {availability.days}{" "}
-                      {availability.days === 1 ? "día" : "días"} de alquiler
+                </label>
+                <label>
+                  Devolución
+                  <span className="input-icon">
+                    <CalendarDays size={17} />
+                    <input
+                      aria-label="Fecha de devolución"
+                      type="date"
+                      value={end}
+                      min={start || today()}
+                      onChange={(e) => changeDates(start, e.target.value)}
+                      required
+                    />
+                  </span>
+                </label>
+                <p className="field-hint">
+                  De 1 a 30 días. El día de devolución no se cobra.
+                </p>
+                {!!quoteError && <ErrorBox error={quoteError} />}
+                <Button className="secondary full" type="submit" busy={busy}>
+                  Consultar disponibilidad <ArrowRight size={17} />
+                </Button>
+              </form>
+            )}
+            {availability && (
+              <div className="quote-result" aria-live="polite">
+                {availability.available ? (
+                  <>
+                    <span className="available">
+                      <Check size={17} />
+                      Disponible para tu viaje
                     </span>
-                    <span>{money(availability.dailyRateMinor)} / día</span>
+                    <div className="price-row">
+                      <span>
+                        {availability.days}{" "}
+                        {availability.days === 1 ? "día" : "días"} de alquiler
+                      </span>
+                      <span>{money(availability.dailyRateMinor)} / día</span>
+                    </div>
+                    <div className="price-row total">
+                      <strong>Total</strong>
+                      <strong>{money(availability.totalMinor)}</strong>
+                    </div>
+                    <Button
+                      className="full"
+                      disabled={!customer.active}
+                      onClick={() => {
+                        setQuote({ vehicle: v, availability });
+                        navigate(personal ? "/cuenta/reservar" : "/reservar");
+                      }}
+                    >
+                      Revisar mi reserva <ArrowUpRight size={18} />
+                    </Button>
+                    <p className="field-hint">
+                      Consultar no bloquea el auto. Se vuelve a validar al
+                      confirmar.
+                    </p>
+                  </>
+                ) : (
+                  <div className="notice warning">
+                    <AlertCircle size={18} />
+                    El auto no está disponible en ese período. Probá otras
+                    fechas.
                   </div>
-                  <div className="price-row total">
-                    <strong>Total</strong>
-                    <strong>{money(availability.totalMinor)}</strong>
-                  </div>
-                  <Button
-                    className="full"
-                    disabled={!customer.active}
-                    onClick={() => {
-                      setQuote({ vehicle: v, availability });
-                      navigate("/reservar");
-                    }}
-                  >
-                    Revisar mi reserva <ArrowUpRight size={18} />
-                  </Button>
-                  <p className="field-hint">
-                    Consultar no bloquea el auto. Se vuelve a validar al
-                    confirmar.
-                  </p>
-                </>
-              ) : (
-                <div className="notice warning">
-                  <AlertCircle size={18} />
-                  El auto no está disponible en ese período. Probá otras fechas.
-                </div>
-              )}
+                )}
+              </div>
+            )}
+            <div className="panel-trust">
+              <LockKeyhole size={15} />
+              Confirmás después de revisar el total.
             </div>
-          )}
-          <div className="panel-trust">
-            <LockKeyhole size={15} />
-            Confirmás después de revisar el total.
-          </div>
-          </>}
+          </>
         </aside>
       </div>
     </>
@@ -1254,6 +1335,8 @@ function VehicleDetail() {
 }
 
 function Checkout() {
+  const { personal } = useAccess();
+  const prefix = personal ? "/cuenta" : "";
   const { customer, quote, setQuote, call } = useAccess();
   const navigate = useNavigate();
   const { busy, run } = useBusy();
@@ -1280,7 +1363,11 @@ function Checkout() {
       const reservation = checked(
         await call<Reservation>("/v1/reservations", {
           method: "POST",
-          body: JSON.stringify(operation.body),
+          body: JSON.stringify(
+            personal
+              ? { ...operation.body, customerId: undefined }
+              : operation.body,
+          ),
           headers: { "Idempotency-Key": operation.key },
         }),
         isReservation,
@@ -1305,7 +1392,7 @@ function Checkout() {
       }
       setPending(null);
       setQuote(null);
-      navigate(`/reservas/${encodeURIComponent(reservation.id)}`, {
+      navigate(`${prefix}/reservas/${encodeURIComponent(reservation.id)}`, {
         replace: true,
         state: { created: true },
       });
@@ -1391,7 +1478,11 @@ function Checkout() {
   return (
     <>
       <Link
-        to={quote ? `/autos/${quote.vehicle.vehicleId}` : "/autos"}
+        to={
+          quote
+            ? `${personal ? "/catalogo" : "/autos"}/${quote.vehicle.vehicleId}`
+            : "/autos"
+        }
         className="back-link"
       >
         <ArrowLeft size={16} />
@@ -1409,7 +1500,7 @@ function Checkout() {
             Conservá este código: <strong>{confirmed}</strong>
           </p>
           {!!storageError && <ErrorBox error={storageError} />}
-          <Link className="button" to={`/reservas/${confirmed}`}>
+          <Link className="button" to={`${prefix}/reservas/${confirmed}`}>
             Consultar reserva <ArrowRight size={17} />
           </Link>
         </div>
@@ -1541,7 +1632,7 @@ function Checkout() {
           <p>
             Necesitamos una consulta de disponibilidad vigente para confirmar.
           </p>
-          <Link className="button" to="/autos">
+          <Link className="button" to={personal ? "/catalogo" : "/autos"}>
             Explorar autos <ArrowRight size={18} />
           </Link>
         </div>
@@ -1551,6 +1642,8 @@ function Checkout() {
 }
 
 function Lookup() {
+  const { personal } = useAccess();
+  const prefix = personal ? "/cuenta" : "";
   const [id, setId] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -1583,7 +1676,7 @@ function Lookup() {
                 );
                 return;
               }
-              navigate(`/reservas/${encodeURIComponent(id.trim())}`);
+              navigate(`${prefix}/reservas/${encodeURIComponent(id.trim())}`);
             }}
           >
             <label>
@@ -1631,6 +1724,8 @@ function Lookup() {
 }
 
 function ReservationDetail() {
+  const { personal } = useAccess();
+  const prefix = personal ? "/cuenta" : "";
   const { reservationId = "" } = useParams();
   const {
     data: r,
@@ -1671,7 +1766,7 @@ function ReservationDetail() {
   if (!r) return null;
   return (
     <>
-      <Link to="/reservas/consultar" className="back-link">
+      <Link to={prefix + "/reservas/consultar"} className="back-link">
         <ArrowLeft size={16} />
         Consultar otro código
       </Link>
@@ -1726,7 +1821,9 @@ function ReservationDetail() {
             <div>
               <span className="eyebrow">VEHÍCULO</span>
               <strong>{r.vehicleId}</strong>
-              <Link to={`/autos/${encodeURIComponent(r.vehicleId)}`}>
+              <Link
+                to={`${personal ? "/catalogo" : "/autos"}/${encodeURIComponent(r.vehicleId)}`}
+              >
                 Ver ficha <ArrowUpRight size={14} />
               </Link>
             </div>
@@ -1882,12 +1979,14 @@ function CancelReservationDialog({
       </span>
       <h2 id="cancel-title">¿Cambiaron los planes?</h2>
       <p>
-        Vas a cancelar la reserva{" "}
-        <strong className="break-word">{r.id}</strong>, del{" "}
-        {dateLabel(r.startsOn)} al {dateLabel(r.endsOn)}.
+        Vas a cancelar la reserva <strong className="break-word">{r.id}</strong>
+        , del {dateLabel(r.startsOn)} al {dateLabel(r.endsOn)}.
       </p>
       <ul id="cancel-consequences" className="cancel-consequences">
-        <li>La reserva pasa a «{statusLabels.CANCELLED}» y libera las fechas del auto.</li>
+        <li>
+          La reserva pasa a «{statusLabels.CANCELLED}» y libera las fechas del
+          auto.
+        </li>
         <li>
           No se puede deshacer. Para viajar en esas fechas vas a tener que hacer
           una reserva nueva, con la tarifa vigente en ese momento.
@@ -1935,6 +2034,8 @@ const rentalHelp: Record<Reservation["status"], string> = {
 // ask for its own driver (403 otherwise). A page with another driver's rows is
 // rejected here as well.
 function MyRentals() {
+  const { personal } = useAccess();
+  const prefix = personal ? "/cuenta" : "";
   const { call, customer } = useAccess();
   const [page, setPage] = useState(1);
   const ownPage = useCallback(
@@ -1944,7 +2045,7 @@ function MyRentals() {
     [customer.id],
   );
   const { data, error, loading, retry } = useResource<ReservationPage>(
-    `/v1/reservations?customerId=${encodeURIComponent(customer.id)}&page=${page}&pageSize=${rentalsPageSize}`,
+    `/v1/reservations?${personal ? "" : "customerId=" + encodeURIComponent(customer.id) + "&"}page=${page}&pageSize=${rentalsPageSize}`,
     ownPage,
   );
   const [vehicles, setVehicles] = useState<Record<string, Vehicle | null>>({});
@@ -1964,12 +2065,17 @@ function MyRentals() {
         call<Vehicle>(`/v1/vehicles/${encodeURIComponent(id)}`, {
           signal: controller.signal,
         })
-          .then((v) => [id, isVehicle(v) && v.vehicleId === id ? v : null] as const)
+          .then(
+            (v) => [id, isVehicle(v) && v.vehicleId === id ? v : null] as const,
+          )
           .catch(() => [id, null] as const),
       ),
     ).then((entries) => {
       if (!controller.signal.aborted)
-        setVehicles((current) => ({ ...current, ...Object.fromEntries(entries) }));
+        setVehicles((current) => ({
+          ...current,
+          ...Object.fromEntries(entries),
+        }));
     });
     return () => controller.abort();
   }, [data, call, vehicles]);
@@ -2034,7 +2140,7 @@ function MyRentals() {
           <CarFront size={38} />
           <h2>Todavía no tenés autos alquilados.</h2>
           <p>Explorá nuestro catálogo y encontrá tu próximo vehículo.</p>
-          <Link className="button" to="/autos">
+          <Link className="button" to={personal ? "/catalogo" : "/autos"}>
             Explorar catálogo <ArrowRight size={17} />
           </Link>
         </div>
@@ -2070,7 +2176,9 @@ function MyRentals() {
                     {v && (
                       <p className="field-hint">
                         {v.category} ·{" "}
-                        {v.transmission === "automatic" ? "Automático" : "Manual"}{" "}
+                        {v.transmission === "automatic"
+                          ? "Automático"
+                          : "Manual"}{" "}
                         · {v.seats} plazas
                       </p>
                     )}
@@ -2097,7 +2205,8 @@ function MyRentals() {
                       </div>
                       <div>
                         <dt>
-                          Total acordado · {r.days} {r.days === 1 ? "día" : "días"}
+                          Total acordado · {r.days}{" "}
+                          {r.days === 1 ? "día" : "días"}
                         </dt>
                         <dd>
                           <strong>{money(r.totalMinor)}</strong>
@@ -2108,7 +2217,7 @@ function MyRentals() {
                     <div className="rental-actions">
                       <Link
                         className="button secondary"
-                        to={`/reservas/${encodeURIComponent(r.id)}`}
+                        to={`${prefix}/reservas/${encodeURIComponent(r.id)}`}
                       >
                         Ver detalle
                       </Link>

@@ -17,6 +17,7 @@ type employee struct {
 
 type vehicle struct {
 	ID, Brand, Model, Category, Transmission string
+	Plate                                    string
 	Seats                                    int
 	DailyRateMinor                           int64
 }
@@ -53,22 +54,22 @@ var employees = []employee{
 }
 
 var vehicles = []vehicle{
-	{"demo-toyota-corolla", "Toyota", "Corolla", "sedan", "automatic", 5, 5200000},
-	{"demo-toyota-yaris", "Toyota", "Yaris", "hatchback", "manual", 5, 3900000},
-	{"demo-vw-polo", "Volkswagen", "Polo", "hatchback", "manual", 5, 4100000},
-	{"demo-vw-golf", "Volkswagen", "Golf", "hatchback", "automatic", 5, 5600000},
-	{"demo-ford-ranger", "Ford", "Ranger", "pickup", "manual", 5, 8200000},
-	{"demo-toyota-hilux", "Toyota", "Hilux", "pickup", "automatic", 5, 8900000},
-	{"demo-peugeot-208", "Peugeot", "208", "hatchback", "manual", 5, 3800000},
-	{"demo-chevrolet-onix", "Chevrolet", "Onix", "sedan", "manual", 5, 3700000},
-	{"demo-renault-sandero", "Renault", "Sandero", "hatchback", "manual", 5, 3400000},
-	{"demo-honda-civic", "Honda", "Civic", "sedan", "automatic", 5, 6100000},
-	{"demo-jeep-renegade", "Jeep", "Renegade", "suv", "automatic", 5, 6900000},
-	{"demo-fiat-cronos", "Fiat", "Cronos", "sedan", "manual", 5, 3600000},
-	{"demo-nissan-kicks", "Nissan", "Kicks", "suv", "automatic", 5, 6200000},
-	{"demo-renault-kangoo", "Renault", "Kangoo", "van", "manual", 7, 5400000},
-	{"demo-chevrolet-tracker", "Chevrolet", "Tracker", "suv", "automatic", 5, 6400000},
-	{"demo-peugeot-2008", "Peugeot", "2008", "suv", "automatic", 5, 6000000},
+	{"demo-toyota-corolla", "Toyota", "Corolla", "sedan", "automatic", "DE008CC", 5, 5200000},
+	{"demo-toyota-yaris", "Toyota", "Yaris", "hatchback", "manual", "DE009CC", 5, 3900000},
+	{"demo-vw-polo", "Volkswagen", "Polo", "hatchback", "manual", "DE010CC", 5, 4100000},
+	{"demo-vw-golf", "Volkswagen", "Golf", "hatchback", "automatic", "DE011CC", 5, 5600000},
+	{"demo-ford-ranger", "Ford", "Ranger", "pickup", "manual", "DE012CC", 5, 8200000},
+	{"demo-toyota-hilux", "Toyota", "Hilux", "pickup", "automatic", "DE013CC", 5, 8900000},
+	{"demo-peugeot-208", "Peugeot", "208", "hatchback", "manual", "DE014CC", 5, 3800000},
+	{"demo-chevrolet-onix", "Chevrolet", "Onix", "sedan", "manual", "DE015CC", 5, 3700000},
+	{"demo-renault-sandero", "Renault", "Sandero", "hatchback", "manual", "DE016CC", 5, 3400000},
+	{"demo-honda-civic", "Honda", "Civic", "sedan", "automatic", "DE017CC", 5, 6100000},
+	{"demo-jeep-renegade", "Jeep", "Renegade", "suv", "automatic", "DE018CC", 5, 6900000},
+	{"demo-fiat-cronos", "Fiat", "Cronos", "sedan", "manual", "DE019CC", 5, 3600000},
+	{"demo-nissan-kicks", "Nissan", "Kicks", "suv", "automatic", "DE020CC", 5, 6200000},
+	{"demo-renault-kangoo", "Renault", "Kangoo", "van", "manual", "DE021CC", 7, 5400000},
+	{"demo-chevrolet-tracker", "Chevrolet", "Tracker", "suv", "automatic", "DE022CC", 5, 6400000},
+	{"demo-peugeot-2008", "Peugeot", "2008", "suv", "automatic", "DE023CC", 5, 6000000},
 }
 
 // Rentals for the fictitious drivers (operator view) plus, for the driver of

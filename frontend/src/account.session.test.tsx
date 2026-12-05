@@ -28,6 +28,7 @@ let session: "valid" | "revoked";
 let detail: "ok" | "unauthorized";
 let calls: { path: string; init: RequestInit }[];
 beforeEach(() => {
+  account.role="client";
   session = "valid";
   detail = "ok";
   calls = [];
@@ -37,8 +38,10 @@ beforeEach(() => {
       calls.push({ path, init });
       const unauthorized = () =>
         Response.json({ code: "UNAUTHORIZED" }, { status: 401 });
+      if (path === "/v1/customers/"+account.id) return Response.json({id:account.id,name:"Ana",active:true,licenseValidUntil:""});
       if (path === "/v1/auth/me")
         return session === "valid" ? Response.json(account) : unauthorized();
+      if (path === "/v1/auth/refresh") return session === "valid" ? Response.json(account) : unauthorized();
       if (path === "/v1/auth/logout") {
         session = "revoked";
         return new Response(null, { status: 204 });
@@ -76,9 +79,7 @@ it("mantiene la sesión en catálogo, ficha, regreso, perfil y recarga", async (
   await user.click(
     (await screen.findAllByRole("link", { name: /Corolla/ }))[0],
   );
-  await screen.findByText(
-    "Para reservar necesitás una credencial de alquiler.",
-  );
+  await screen.findByRole("button",{name:/Consultar disponibilidad/});
   expect(within(accountNav()).getByText("Ana")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Volver a la flota" }));
   await screen.findAllByRole("link", { name: /Corolla/ });
@@ -89,9 +90,7 @@ it("mantiene la sesión en catálogo, ficha, regreso, perfil y recarga", async (
   // A full reload starts from an empty React state and asks /v1/auth/me again.
   view.unmount();
   mount("/catalogo/auto-001");
-  await screen.findByText(
-    "Para reservar necesitás una credencial de alquiler.",
-  );
+  await screen.findByRole("button",{name:/Consultar disponibilidad/});
   expect(
     screen.queryByRole("heading", { name: "Bienvenido de nuevo" }),
   ).toBeNull();
@@ -142,4 +141,16 @@ it("cierra la sesión y no vuelve a entrar con la cookie revocada", async () => 
   view.unmount();
   mount("/catalogo");
   await screen.findByRole("heading", { name: "Bienvenido de nuevo" });
+});
+
+it.each(["client","admin","employee"])("ofrece alquileres propios al rol %s",async role=>{
+ account.role=role;
+ mount("/catalogo");
+ await screen.findByRole("link",{name:"Alquilar Toyota Corolla"});
+ expect(within(accountNav()).getByRole("link",{name:"Mis alquileres"}).getAttribute("href")).toBe("/cuenta/mis-alquileres");
+});
+it("redirige un visitante al login al intentar alquilar",async()=>{
+ session="revoked";
+ mount("/cuenta/reservar");
+ await screen.findByRole("heading",{name:"Bienvenido de nuevo"});
 });

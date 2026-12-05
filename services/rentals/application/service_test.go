@@ -144,3 +144,43 @@ func TestCreateRechecksIdempotencyAfterValidation(t *testing.T) {
 		t.Fatal("first durable result must win", result, err)
 	}
 }
+
+func TestRegisteredAccountReservesWithoutRoleOrLicenseGate(t *testing.T) {
+	for _, role := range []string{"client", "employee", "admin"} {
+		t.Run(role, func(t *testing.T) {
+			input := request()
+			input.CustomerID = ""
+			account := domain.Actor{App: "account-one", CustomerID: "account-one", AccountID: "account-one", Role: role}
+			service := &Service{
+				Now:   func() time.Time { return time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC) },
+				NewID: func() string { return "reservation" },
+				Customers: testCustomers(func() (domain.Customer, error) {
+					return domain.Customer{ID: "account-one", Active: true, RegisteredAccount: true}, nil
+				}),
+				Fleet: testFleet(func() (domain.Quote, error) {
+					return domain.Quote{Active: true, DailyRateMinor: 100, Currency: "ARS"}, nil
+				}),
+				Repo: testRepository{lookup: func() (Result, bool, error) { return Result{}, false, nil }, execute: func(fn func(context.Context, UnitOfWork) (Result, error)) (Result, error) {
+					return fn(context.Background(), testUnit{reserve: func(r domain.Reservation) *domain.Problem {
+						if r.CustomerID != "account-one" || r.OwnerApp != "account-one" {
+							t.Fatal("forged identity")
+						}
+						return nil
+					}})
+				}},
+			}
+			result, err := service.Create(context.Background(), account, "key", input)
+			if err != nil || result.Reservation == nil {
+				t.Fatalf("reservation failed: %+v %v", result, err)
+			}
+			input.CustomerID = "someone-else"
+			result, err = service.Create(context.Background(), account, "forged", input)
+			if err != nil || result.Problem == nil || result.Problem.Code != "FORBIDDEN" {
+				t.Fatal("foreign customer accepted")
+			}
+			if (domain.Customer{Active: true, RegisteredAccount: true}).Eligible(domain.Period{StartsOn: "2030-01-02", EndsOn: "2030-01-05", Days: 3}) {
+				t.Fatal("pickup must require a license")
+			}
+		})
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -25,6 +26,8 @@ var (
 
 type Account struct {
 	ID        string `json:"id"`
+	DNI       string `json:"dni,omitempty"`
+	Phone     string `json:"phone,omitempty"`
 	FirstName string `json:"firstName"`
 	LastName  string `json:"lastName"`
 	Email     string `json:"email"`
@@ -35,7 +38,8 @@ type AccountStore interface {
 	InsertAccount(context.Context, Account, string) error
 	AccountByEmail(context.Context, string) (Account, string, error)
 	InsertSession(context.Context, string, []byte, time.Time) error
-	AccountBySession(context.Context, []byte) (Account, error)
+	AccountByID(context.Context, string) (Account, error)
+	RotateSession(context.Context, []byte, []byte) (Account, time.Time, error)
 	DeleteSession(context.Context, []byte) error
 }
 
@@ -52,23 +56,58 @@ func NormalizeEmail(value string) (string, bool) {
 }
 
 func validName(value string) bool {
-	return value != "" && utf8.RuneCountInString(value) <= 80 && strings.IndexFunc(value, unicode.IsControl) == -1
+	return utf8.RuneCountInString(value) >= 2 && utf8.RuneCountInString(value) <= 80 && strings.IndexFunc(value, unicode.IsControl) == -1
 }
 
-func (s Accounts) Register(ctx context.Context, first, last, email, password, confirmation string) error {
-	first, last = strings.TrimSpace(first), strings.TrimSpace(last)
-	email, valid := NormalizeEmail(email)
-	if !valid || !validName(first) || !validName(last) || len(password) > 1024 ||
-		utf8.RuneCountInString(password) < 12 || password != confirmation {
-		return ErrAccountInput
+type Registration struct {
+	FirstName    string `json:"firstName"`
+	LastName     string `json:"lastName"`
+	DNI          string `json:"dni"`
+	Phone        string `json:"phone"`
+	Email        string `json:"email"`
+	Password     string `json:"password"`
+	Confirmation string `json:"passwordConfirmation"`
+}
+
+type FieldIssue struct {
+	Field, Message string
+	Duplicate      bool
+}
+
+func (e *FieldIssue) Error() string { return e.Message }
+
+var dniPattern = regexp.MustCompile("^[0-9]{7,8}$")
+var phonePattern = regexp.MustCompile(`^\+?[0-9]{8,15}$`)
+
+func (s Accounts) Register(ctx context.Context, in Registration) (Account, error) {
+	email, valid := NormalizeEmail(in.Email)
+	a := Account{ID: uuid.NewString(), FirstName: strings.TrimSpace(in.FirstName), LastName: strings.TrimSpace(in.LastName), Email: email, Role: "client", DNI: strings.TrimSpace(in.DNI), Phone: strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(in.Phone))}
+	p := in.Password
+	switch {
+	case !validName(a.FirstName):
+		return Account{}, &FieldIssue{"firstName", "Ingresá un nombre de 2 a 80 caracteres.", false}
+	case !validName(a.LastName):
+		return Account{}, &FieldIssue{"lastName", "Ingresá un apellido de 2 a 80 caracteres.", false}
+	case !dniPattern.MatchString(a.DNI):
+		return Account{}, &FieldIssue{"dni", "Ingresá 7 u 8 dígitos.", false}
+	case !valid:
+		return Account{}, &FieldIssue{"email", "Ingresá un correo válido.", false}
+	case !phonePattern.MatchString(a.Phone):
+		return Account{}, &FieldIssue{"phone", "Ingresá entre 8 y 15 dígitos, con prefijo internacional opcional.", false}
+	case utf8.RuneCountInString(p) < 8 || len(p) > 1024 || strings.IndexFunc(p, unicode.IsUpper) < 0 || strings.IndexFunc(p, unicode.IsLower) < 0 || strings.IndexAny(p, "0123456789") < 0 || strings.IndexFunc(p, func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSymbol(r) }) < 0:
+		return Account{}, &FieldIssue{"password", "Usá al menos 8 caracteres, mayúscula, minúscula, número y símbolo.", false}
+	case p != in.Confirmation:
+		return Account{}, &FieldIssue{"passwordConfirmation", "Las contraseñas no coinciden.", false}
 	}
-	hash, err := hashPassword(password)
+	hash, err := hashPassword(p)
 	if err != nil {
-		return err
+		return Account{}, err
 	}
-	return s.Store.InsertAccount(ctx, Account{ID: uuid.NewString(), FirstName: first, LastName: last, Email: email, Role: "client"}, hash)
+	if err = s.Store.InsertAccount(ctx, a, hash); err != nil {
+		return Account{}, err
+	}
+	return a, nil
 }
-
 func (s Accounts) Login(ctx context.Context, email, password string) (Account, string, time.Time, error) {
 	email, valid := NormalizeEmail(email)
 	if !valid || password == "" || len(password) > 1024 {
@@ -85,14 +124,30 @@ func (s Accounts) Login(ctx context.Context, email, password string) (Account, s
 	if !verifyPassword(password, hash) || err != nil {
 		return Account{}, "", time.Time{}, ErrAccountAuth
 	}
+	return s.StartSession(ctx, account)
+}
+
+func newRefresh() (string, []byte) {
 	token := make([]byte, 32)
-	if _, err := rand.Read(token); err != nil {
+	rand.Read(token)
+	digest := sha256.Sum256(token)
+	return hex.EncodeToString(token), digest[:]
+}
+
+func (s Accounts) StartSession(ctx context.Context, account Account) (Account, string, time.Time, error) {
+	value, digest := newRefresh()
+	expires := time.Now().UTC().Add(s.TTL).Truncate(time.Second)
+	err := s.Store.InsertSession(ctx, account.ID, digest, expires)
+	return account, value, expires, err
+}
+
+func (s Accounts) Refresh(ctx context.Context, token string) (Account, string, time.Time, error) {
+	old, err := sessionDigest(token)
+	if err != nil {
 		return Account{}, "", time.Time{}, err
 	}
-	value := hex.EncodeToString(token)
-	digest := sha256.Sum256(token)
-	expires := time.Now().UTC().Add(s.TTL).Truncate(time.Second)
-	err = s.Store.InsertSession(ctx, account.ID, digest[:], expires)
+	value, digest := newRefresh()
+	account, expires, err := s.Store.RotateSession(ctx, old, digest)
 	return account, value, expires, err
 }
 
@@ -106,14 +161,6 @@ func sessionDigest(value string) ([]byte, error) {
 	}
 	digest := sha256.Sum256(token)
 	return digest[:], nil
-}
-
-func (s Accounts) Profile(ctx context.Context, token string) (Account, error) {
-	digest, err := sessionDigest(token)
-	if err != nil {
-		return Account{}, err
-	}
-	return s.Store.AccountBySession(ctx, digest)
 }
 
 func (s Accounts) Logout(ctx context.Context, token string) error {

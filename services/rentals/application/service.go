@@ -48,6 +48,9 @@ type Service struct {
 }
 
 func (s *Service) Create(ctx context.Context, actor domain.Actor, key string, input Create) (Result, error) {
+	if actor.AccountID != "" && input.CustomerID == "" {
+		input.CustomerID = actor.AccountID
+	}
 	if !actor.CanCreate(input.CustomerID) {
 		return Result{Problem: domain.Fail("FORBIDDEN", "No tiene permiso para reservar para ese cliente.")}, nil
 	}
@@ -92,7 +95,11 @@ func (s *Service) prepare(ctx context.Context, actor domain.Actor, input Create)
 	if err != nil {
 		return dependency(err)
 	}
-	if !customer.Eligible(period) {
+	eligible := customer.Eligible(period)
+	if actor.AccountID != "" && customer.RegisteredAccount {
+		eligible = customer.ID == actor.AccountID && customer.Active
+	}
+	if !eligible {
 		return Result{Problem: domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente no habilitado durante el período.")}, nil
 	}
 	quote, err := s.Fleet.Quote(ctx, input.VehicleID)

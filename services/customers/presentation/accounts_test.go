@@ -27,8 +27,11 @@ func (s blockingStore) AccountByEmail(ctx context.Context, _ string) (business.A
 	return business.Account{}, "", business.ErrAccountAuth
 }
 func (s blockingStore) InsertSession(context.Context, string, []byte, time.Time) error { return nil }
-func (s blockingStore) AccountBySession(context.Context, []byte) (business.Account, error) {
+func (s blockingStore) AccountByID(context.Context, string) (business.Account, error) {
 	return business.Account{}, business.ErrAccountAuth
+}
+func (s blockingStore) RotateSession(context.Context, []byte, []byte) (business.Account, time.Time, error) {
+	panic("unexpected rotation")
 }
 func (s blockingStore) DeleteSession(context.Context, []byte) error { return nil }
 
@@ -45,7 +48,7 @@ func login(h http.Handler, email string) *httptest.ResponseRecorder {
 // the caller's attempts.
 func TestBusyHashingIsNotReportedAsTooManyAttempts(t *testing.T) {
 	store := blockingStore{entered: make(chan struct{}), release: make(chan struct{})}
-	h := presentation.NewAccountHandler(business.Accounts{Store: store, TTL: time.Hour})
+	h := presentation.NewAccountHandler(business.Accounts{Store: store, TTL: time.Hour}, nil)
 	var wg sync.WaitGroup
 	for _, email := range []string{"uno@example.test", "dos@example.test"} {
 		wg.Add(1)

@@ -43,8 +43,8 @@ func main() {
 		search = fleet.NewSolr(url, platform.NewHTTPClient(2*time.Second))
 	}
 	service := fleet.NewService(repo, optionalCache, search)
-	handler := fleet.WithAccountCatalog(fleet.Handler(service), platform.Env("CUSTOMERS_URL", "http://customers:8080"))
-	if err = platform.Run(ctx, "fleet", handler, repo.Ready, platform.AccountCatalogRoute); err != nil {
+	handler := fleet.Handler(service)
+	if err = platform.Run(ctx, "fleet", handler, repo.Ready); err != nil {
 		slog.Error("fleet stopped")
 		os.Exit(1)
 	}

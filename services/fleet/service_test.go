@@ -65,7 +65,7 @@ func (c stubCache) Invalidate(ctx context.Context, id string, v int64) error {
 }
 
 func validInput(id string) Input {
-	return Input{VehicleID: id, Brand: "Demo", Model: "Modelo", Category: "sedan", Transmission: "manual", Seats: 5, DailyRateMinor: 5000000, Currency: "ARS"}
+	return Input{VehicleID: id, Plate: "AA123ZZ", Year: 2025, Brand: "Demo", Model: "Modelo", Category: "sedan", Transmission: "manual", Seats: 5, DailyRateMinor: 5000000, Currency: "ARS"}
 }
 func TestQuoteAlwaysUsesAuthoritativeRepository(t *testing.T) {
 	cachedReads := 0

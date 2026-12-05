@@ -122,7 +122,7 @@ func (s *seeder) applyCatalog(ctx context.Context) error {
 		return err
 	}
 	for _, v := range p.vehicles {
-		body := map[string]any{"vehicleId": v.ID, "brand": v.Brand, "model": v.Model, "category": v.Category, "transmission": v.Transmission, "seats": v.Seats, "dailyRateMinor": v.DailyRateMinor, "currency": "ARS", "active": true}
+		body := map[string]any{"vehicleId": v.ID, "plate": v.Plate, "year": 2024, "brand": v.Brand, "model": v.Model, "category": v.Category, "transmission": v.Transmission, "seats": v.Seats, "dailyRateMinor": v.DailyRateMinor, "currency": "ARS", "active": true}
 		status, code, err := s.call(ctx, "POST", "/v1/vehicles", s.admin, body, "", nil)
 		switch {
 		case err != nil:

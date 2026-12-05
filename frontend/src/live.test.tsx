@@ -1,5 +1,5 @@
 import { afterAll, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import process from "node:process";
@@ -53,6 +53,7 @@ it.runIf(enabled)(
       return data;
     };
     const vehicle = {
+      plate: "FT" + String(Math.floor(Math.random()*1000)).padStart(3,"0") + "UI", year: 2024,
       vehicleId: vehicleID,
       brand: "PruebaFrontend",
       model,
@@ -123,7 +124,7 @@ it.runIf(enabled)(
       await login();
       await user.click(
         await screen.findByRole("link", {
-          name: `Ver PruebaFrontend ${model}`,
+          name: `Alquilar PruebaFrontend ${model}`,
         }),
       );
       await screen.findByRole("button", { name: /Consultar disponibilidad/ });
@@ -149,7 +150,7 @@ it.runIf(enabled)(
         screen.getByRole("button", { name: /Confirmar reserva/ }),
       );
       await screen.findByRole("button", { name: /Recuperar resultado/ });
-      expect(reservationID).toBeTruthy();
+      await waitFor(()=>expect(reservationID).toBeTruthy());
       cleanup();
       render(
         <MemoryRouter initialEntries={["/reservar"]}>

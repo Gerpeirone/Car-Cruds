@@ -59,21 +59,22 @@ func (h *HTTP) read(ctx context.Context, base, path string, out any) error {
 }
 func (h *HTTP) Get(ctx context.Context, id string) (domain.Customer, error) {
 	var value struct {
-		ID      string `json:"id"`
-		Active  *bool  `json:"active"`
-		License string `json:"licenseValidUntil"`
+		RegisteredAccount bool   `json:"registeredAccount"`
+		ID                string `json:"id"`
+		Active            *bool  `json:"active"`
+		License           string `json:"licenseValidUntil"`
 	}
 	err := h.read(ctx, h.CustomersURL, "/v1/customers/"+url.PathEscape(id), &value)
 	if err != nil {
 		return domain.Customer{}, err
 	}
-	if value.ID != id || value.Active == nil || value.License == "" {
+	if value.ID != id || value.Active == nil || (value.License == "" && !value.RegisteredAccount) {
 		return domain.Customer{}, domain.Fail("DEPENDENCY_UNAVAILABLE", "Perfil de cliente incompleto.")
 	}
-	if _, err = time.Parse("2006-01-02", value.License); err != nil {
+	if _, err = time.Parse("2006-01-02", value.License); err != nil && !(value.RegisteredAccount && value.License == "") {
 		return domain.Customer{}, domain.Fail("DEPENDENCY_UNAVAILABLE", "Licencia de dependencia inválida.")
 	}
-	return domain.Customer{ID: value.ID, Active: *value.Active, LicenseValidUntil: value.License}, nil
+	return domain.Customer{ID: value.ID, Active: *value.Active, LicenseValidUntil: value.License, RegisteredAccount: value.RegisteredAccount}, nil
 }
 func (h *HTTP) Quote(ctx context.Context, id string) (domain.Quote, error) {
 	var value struct {

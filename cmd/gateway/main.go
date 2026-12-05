@@ -50,8 +50,20 @@ func proxy(target string) (http.Handler, error) {
 		return nil
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !platform.AccountRoute(r) && !platform.AccountCatalogRoute(r) {
-			r.Header.Del("Cookie")
+		access, _ := r.Cookie(platform.AccountCookie)
+		refresh, _ := r.Cookie(platform.RefreshCookie)
+		r.Header.Del("Cookie")
+		for _, header := range []string{"X-User-Id", "X-Role", "X-Customer-Id", "X-Forwarded-User"} {
+			r.Header.Del(header)
+		}
+		if access != nil && r.Header.Get("Authorization") == "" {
+			r.AddCookie(access)
+		}
+		if refresh != nil && platform.PublicAccountRoute(r) {
+			r.AddCookie(refresh)
+		}
+		if r.Method == http.MethodPost && r.URL.EscapedPath() == "/v1/vehicles" && !platform.RequireRole(w, r, "employee", "admin", "service") {
+			return
 		}
 		// ReverseProxy agrega encabezados del backend. Se retiran los valores
 		// locales para que la respuesta identifique una sola instancia atendida.
@@ -87,7 +99,7 @@ func handler() (http.Handler, func(context.Context) error, error) {
 		}{principal.Role, principal.CustomerID})
 	})
 	services := map[string]string{"customers": platform.Env("CUSTOMERS_URL", "http://customers:8080"), "fleet": platform.Env("FLEET_URL", "http://fleet-lb:8080"), "rentals": platform.Env("RENTALS_URL", "http://rentals:8080"), "employees": platform.Env("EMPLOYEES_URL", "http://employees:8080")}
-	routes := map[string]string{"/v1/customers": "customers", "/v1/vehicles": "fleet", "/v1/reservations": "rentals", "/v1/availability": "rentals", "/v1/maintenance": "rentals", "/v1/employees": "employees", "/v1/admin/employees": "employees"}
+	routes := map[string]string{"/v1/customers": "customers", "/v1/vehicles": "fleet", "/v1/reservations": "rentals", "/v1/me/reservations": "rentals", "/v1/availability": "rentals", "/v1/maintenance": "rentals", "/v1/employees": "employees", "/v1/admin/employees": "employees"}
 	accounts, err := proxy(services["customers"])
 	if err != nil {
 		return nil, nil, err
@@ -159,7 +171,7 @@ func main() {
 	defer cancel()
 	h, ready, err := handler()
 	if err == nil {
-		err = platform.Run(ctx, "gateway", h, ready, platform.AccountRoute, platform.AccountCatalogRoute)
+		err = platform.Run(ctx, "gateway", h, ready, platform.PublicAccountRoute)
 	}
 	if err != nil {
 		slog.Error("gateway_stopped", "error", err)

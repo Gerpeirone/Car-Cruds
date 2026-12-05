@@ -78,6 +78,8 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
         screen.getByLabelText("Modelo"),
         "Panel-" + vehicleID.slice(-8),
       );
+      await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
+      await user.type(screen.getByLabelText("Año"),"2024");
       await user.type(screen.getByLabelText("Categoría"), "sedan");
       await user.type(
         screen.getByLabelText("Tarifa diaria en pesos (ARS)"),

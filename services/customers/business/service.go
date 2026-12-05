@@ -9,6 +9,7 @@ import (
 
 type Customer struct {
 	ID, Name          string
+	RegisteredAccount bool
 	Active            bool
 	LicenseValidUntil string
 }

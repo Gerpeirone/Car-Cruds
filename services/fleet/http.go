@@ -11,7 +11,7 @@ import (
 func Handler(service *Service) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/vehicles", func(w http.ResponseWriter, r *http.Request) {
-		if !platform.RequireRole(w, r, "admin", "client", "service", "catalog") {
+		if !platform.RequireRole(w, r, "admin", "client", "service", "employee") {
 			return
 		}
 		q, err := readQuery(r)
@@ -28,7 +28,7 @@ func Handler(service *Service) http.Handler {
 		platform.WriteJSON(w, http.StatusOK, result)
 	})
 	mux.HandleFunc("GET /v1/vehicles/search", func(w http.ResponseWriter, r *http.Request) {
-		if !platform.RequireRole(w, r, "admin", "client", "service", "catalog") {
+		if !platform.RequireRole(w, r, "admin", "client", "service", "employee") {
 			return
 		}
 		q, err := readQuery(r)
@@ -44,7 +44,7 @@ func Handler(service *Service) http.Handler {
 		platform.WriteJSON(w, http.StatusOK, result)
 	})
 	mux.HandleFunc("GET /v1/vehicles/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if !platform.RequireRole(w, r, "admin", "client", "service", "catalog") {
+		if !platform.RequireRole(w, r, "admin", "client", "service", "employee") {
 			return
 		}
 		v, err := service.Get(r.Context(), r.PathValue("id"))
@@ -52,7 +52,7 @@ func Handler(service *Service) http.Handler {
 			respondError(w, err)
 			return
 		}
-		if !v.Active && platform.PrincipalFrom(r.Context()).Role == "catalog" {
+		if !v.Active && platform.PrincipalFrom(r.Context()).Role == "client" && platform.PrincipalFrom(r.Context()).App == platform.PrincipalFrom(r.Context()).CustomerID {
 			respondError(w, ErrNotFound)
 			return
 		}
@@ -71,7 +71,7 @@ func Handler(service *Service) http.Handler {
 		platform.WriteJSON(w, http.StatusOK, v)
 	})
 	mux.HandleFunc("POST /v1/vehicles", func(w http.ResponseWriter, r *http.Request) {
-		if !platform.RequireRole(w, r, "admin", "service") {
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
 		var input Input

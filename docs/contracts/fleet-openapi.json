@@ -58,7 +58,9 @@
                       "currency": "ARS",
                       "active": true,
                       "version": 1,
-                      "updatedAt": "2026-10-28T12:00:00Z"
+                      "updatedAt": "2026-10-28T12:00:00Z",
+                      "plate": "AA123BB",
+                      "year": 2024
                     }
                   ],
                   "page": 1,
@@ -245,6 +247,7 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "service"
         ],
         "responses": {
@@ -266,7 +269,9 @@
                   "currency": "ARS",
                   "active": true,
                   "version": 1,
-                  "updatedAt": "2026-10-28T12:00:00Z"
+                  "updatedAt": "2026-10-28T12:00:00Z",
+                  "plate": "AA123BB",
+                  "year": 2024
                 }
               }
             }
@@ -359,11 +364,18 @@
                 "seats": 5,
                 "dailyRateMinor": 5000000,
                 "currency": "ARS",
-                "active": true
+                "active": true,
+                "plate": "AA123BB",
+                "year": 2024
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AccountCookie": []
+          }
+        ]
       }
     },
     "/v1/vehicles/search": {
@@ -401,7 +413,9 @@
                       "currency": "ARS",
                       "active": true,
                       "version": 1,
-                      "updatedAt": "2026-10-28T12:00:00Z"
+                      "updatedAt": "2026-10-28T12:00:00Z",
+                      "plate": "AA123BB",
+                      "year": 2024
                     }
                   ],
                   "page": 1,
@@ -625,7 +639,9 @@
                   "currency": "ARS",
                   "active": true,
                   "version": 1,
-                  "updatedAt": "2026-10-28T12:00:00Z"
+                  "updatedAt": "2026-10-28T12:00:00Z",
+                  "plate": "AA123BB",
+                  "year": 2024
                 }
               }
             }
@@ -740,7 +756,9 @@
                   "currency": "ARS",
                   "active": true,
                   "version": 2,
-                  "updatedAt": "2026-10-28T12:00:00Z"
+                  "updatedAt": "2026-10-28T12:00:00Z",
+                  "plate": "AA123BB",
+                  "year": 2024
                 }
               }
             }
@@ -848,7 +866,9 @@
                 "dailyRateMinor": 5500000,
                 "currency": "ARS",
                 "active": true,
-                "version": 1
+                "version": 1,
+                "plate": "AA123BB",
+                "year": 2024
               }
             }
           }
@@ -1063,6 +1083,11 @@
         "in": "cookie",
         "name": "__Host-carcruds-account",
         "description": "Sesión personal para leer el catálogo de vehículos activos."
+      },
+      "AccountCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-carcruds-access"
       }
     },
     "schemas": {
@@ -1153,6 +1178,38 @@
             "type": "string",
             "description": "Fecha UTC del cambio de catálogo.",
             "format": "date-time"
+          },
+          "plate": {
+            "type": "string",
+            "pattern": "^([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})$"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1900,
+            "description": "Hasta el año actual más uno."
+          },
+          "mileage": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fuel": {
+            "type": "string",
+            "enum": [
+              "",
+              "nafta",
+              "diesel",
+              "gnc",
+              "hibrido",
+              "electrico"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1200
           }
         },
         "required": [
@@ -1179,7 +1236,9 @@
           "currency": "ARS",
           "active": true,
           "version": 1,
-          "updatedAt": "2026-10-28T12:00:00Z"
+          "updatedAt": "2026-10-28T12:00:00Z",
+          "plate": "AA123BB",
+          "year": 2024
         }
       },
       "CreateVehicle": {
@@ -1200,8 +1259,15 @@
           },
           "category": {
             "type": "string",
-            "description": "Categoría de dominio libre; máximo 64 bytes UTF-8, no vacía tras recortar espacios.",
-            "minLength": 1
+            "enum": [
+              "sedan",
+              "suv",
+              "hatchback",
+              "pickup",
+              "van",
+              "coupe",
+              "rural"
+            ]
           },
           "transmission": {
             "type": "string",
@@ -1243,6 +1309,38 @@
               0
             ],
             "default": 0
+          },
+          "plate": {
+            "type": "string",
+            "pattern": "^([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})$"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1900,
+            "description": "Hasta el año actual más uno."
+          },
+          "mileage": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fuel": {
+            "type": "string",
+            "enum": [
+              "",
+              "nafta",
+              "diesel",
+              "gnc",
+              "hibrido",
+              "electrico"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1200
           }
         },
         "required": [
@@ -1253,7 +1351,9 @@
           "transmission",
           "seats",
           "dailyRateMinor",
-          "currency"
+          "currency",
+          "plate",
+          "year"
         ],
         "additionalProperties": false,
         "example": {
@@ -1265,7 +1365,9 @@
           "seats": 5,
           "dailyRateMinor": 5000000,
           "currency": "ARS",
-          "active": true
+          "active": true,
+          "plate": "AA123BB",
+          "year": 2024
         }
       },
       "UpdateVehicle": {
@@ -1327,6 +1429,38 @@
             "description": "Versión leída antes del cambio; obligatoria para concurrencia optimista.",
             "format": "int64",
             "minimum": 1
+          },
+          "plate": {
+            "type": "string",
+            "pattern": "^([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})$"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1900,
+            "description": "Hasta el año actual más uno."
+          },
+          "mileage": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fuel": {
+            "type": "string",
+            "enum": [
+              "",
+              "nafta",
+              "diesel",
+              "gnc",
+              "hibrido",
+              "electrico"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1200
           }
         },
         "required": [
@@ -1350,7 +1484,9 @@
           "dailyRateMinor": 5500000,
           "currency": "ARS",
           "active": true,
-          "version": 1
+          "version": 1,
+          "plate": "AA123BB",
+          "year": 2024
         }
       },
       "VehiclePage": {

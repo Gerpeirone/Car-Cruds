@@ -19,7 +19,9 @@ import (
 
 type Principal struct {
 	App, Role, CustomerID string
-	expiresAt             time.Time
+	// AccountID is populated only by a verified user JWT.
+	AccountID string
+	expiresAt time.Time
 }
 type principalKey struct{}
 type requestIDKey struct{}
@@ -78,12 +80,22 @@ func TokensFromEnv() (map[string]Principal, error) {
 }
 
 func AuthMiddleware(next http.Handler, tokens map[string]Principal, cookieRoutes ...func(*http.Request) bool) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	protected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, accepts := range cookieRoutes {
 			if accepts(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
+		}
+		if cookie, err := r.Cookie(AccountCookie); err == nil && r.Header.Get("Authorization") == "" {
+			p, err := VerifyAccess(cookie.Value)
+			if err != nil {
+				Error(w, 401, "UNAUTHORIZED", "Sesión vencida o inválida")
+				return
+			}
+			*r = *r.WithContext(WithPrincipal(r.Context(), p))
+			next.ServeHTTP(w, r)
+			return
 		}
 		parts := strings.Fields(r.Header.Get("Authorization"))
 		if len(parts) != 2 || parts[0] != "Bearer" {
@@ -103,6 +115,9 @@ func AuthMiddleware(next http.Handler, tokens map[string]Principal, cookieRoutes
 		*r = *r.WithContext(WithPrincipal(r.Context(), principal))
 		next.ServeHTTP(w, r)
 	})
+	guard := http.NewCrossOriginProtection()
+	guard.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { Error(w, 403, "FORBIDDEN", "Origen no autorizado") }))
+	return guard.Handler(protected)
 }
 
 func RequireRole(w http.ResponseWriter, r *http.Request, roles ...string) bool {

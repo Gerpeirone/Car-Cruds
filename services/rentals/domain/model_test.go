@@ -53,3 +53,32 @@ func TestQuoteOverflowAndStateTransitions(t *testing.T) {
 		t.Fatal("active cancelled")
 	}
 }
+
+func TestAccountRentalsAcrossRoles(t *testing.T) {
+	for _, role := range []string{"client", "employee", "admin"} {
+		t.Run(role, func(t *testing.T) {
+			a := Actor{App: "account-one", CustomerID: "account-one", AccountID: "account-one", Role: role}
+			if !a.CanCreate("account-one") || a.CanCreate("account-two") {
+				t.Fatal("creation must belong to the account")
+			}
+			id, app, p := a.ListScope("")
+			if p != nil || id != "account-one" || app != "account-one" {
+				t.Fatal("own list must be scoped")
+			}
+			own := Reservation{OwnerApp: "account-one", CustomerID: "account-one"}
+			other := Reservation{OwnerApp: "account-two", CustomerID: "account-two"}
+			if !a.CanRead(own) {
+				t.Fatal("own read rejected")
+			}
+			if a.CanRead(other) {
+				t.Fatal("foreign read allowed")
+			}
+			if role == "admin" && !(Actor{App: "operator", Role: "admin"}).CanRead(other) {
+				t.Fatal("administrative read lost")
+			}
+		})
+	}
+	if (Actor{}).CanCreate("account-one") {
+		t.Fatal("anonymous creation")
+	}
+}

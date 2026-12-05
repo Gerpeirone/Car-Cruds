@@ -10,13 +10,16 @@ import (
 
 type Handler struct{ Service *business.Service }
 type Customer struct {
+	RegisteredAccount bool   `json:"registeredAccount,omitempty"`
 	ID                string `json:"id"`
 	Name              string `json:"name"`
 	Active            bool   `json:"active"`
 	LicenseValidUntil string `json:"licenseValidUntil"`
 }
 
-func dto(c business.Customer) Customer { return Customer{c.ID, c.Name, c.Active, c.LicenseValidUntil} }
+func dto(c business.Customer) Customer {
+	return Customer{ID: c.ID, Name: c.Name, Active: c.Active, LicenseValidUntil: c.LicenseValidUntil, RegisteredAccount: c.RegisteredAccount}
+}
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/v1/customers" && r.Method == http.MethodGet:
@@ -26,7 +29,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/v1/customers/") && r.Method == http.MethodGet:
 		r.Pattern = "GET /v1/customers/{id}"
 	}
-	if !platform.RequireRole(w, r, "admin", "client", "service") {
+	if !platform.RequireRole(w, r, "admin", "client", "employee", "service") {
 		return
 	}
 	switch {
@@ -67,7 +70,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/v1/customers/") && r.Method == "GET":
 		id := strings.TrimPrefix(r.URL.Path, "/v1/customers/")
 		p := platform.PrincipalFrom(r.Context())
-		if p.Role == "client" && p.CustomerID != id {
+		if (p.Role == "client" || p.Role == "employee") && p.CustomerID != id {
 			platform.Error(w, 404, "NOT_FOUND", "Cliente inexistente.")
 			return
 		}

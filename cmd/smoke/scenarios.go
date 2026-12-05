@@ -19,6 +19,8 @@ type employee struct {
 	Active      bool   `json:"active"`
 }
 type vehicle struct {
+	Plate          string `json:"plate"`
+	Year           int    `json:"year"`
 	ID             string `json:"vehicleId"`
 	Brand          string `json:"brand"`
 	Model          string `json:"model"`
@@ -200,7 +202,9 @@ func (h *harness) fleet(ctx context.Context) error {
 		return fmt.Errorf("se observaron %d réplicas distintas de Flota; se requieren dos", len(instances))
 	}
 	h.log("PASS balanceo: dos instancias distintas en doce respuestas del gateway")
-	h.vehicle = vehicle{ID: h.vehicleID, Brand: "Smoke-" + h.runID, Model: "Fixture de integración", Category: "smoke", Transmission: "manual", Seats: 5, DailyRateMinor: 123456, Currency: "ARS", Active: true}
+	u := uuid.New()
+	plate := fmt.Sprintf("%c%c%03d%c%c", 'A'+u[0]%26, 'A'+u[1]%26, (int(u[2])*256+int(u[3]))%1000, 'A'+u[4]%26, 'A'+u[5]%26)
+	h.vehicle = vehicle{Plate: plate, Year: 2024, ID: h.vehicleID, Brand: "Smoke-" + h.runID, Model: "Fixture de integración", Category: "sedan", Transmission: "manual", Seats: 5, DailyRateMinor: 123456, Currency: "ARS", Active: true}
 	h.vehicleIntent = true
 	var stored vehicle
 	createdAt := time.Now()

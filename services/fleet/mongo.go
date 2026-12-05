@@ -34,6 +34,11 @@ func OpenMongo(ctx context.Context, uri, database string) (*MongoRepository, err
 		_ = c.Disconnect(context.Background())
 		return nil, errors.New("MongoDB index creation failed")
 	}
+	_, err = repo.collection.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "plate", Value: 1}}, Options: options.Index().SetUnique(true).SetSparse(true)})
+	if err != nil {
+		_ = c.Disconnect(context.Background())
+		return nil, errors.New("MongoDB plate index creation failed")
+	}
 	return repo, nil
 }
 func (r *MongoRepository) Ready(ctx context.Context) error { return r.Client.Ping(ctx, nil) }
@@ -101,9 +106,20 @@ func (r *MongoRepository) Create(ctx context.Context, v Vehicle, e Event) (Vehic
 }
 func (r *MongoRepository) Update(ctx context.Context, v Vehicle, expected int64, e Event) (Vehicle, error) {
 	set := bson.M{"brand": v.Brand, "model": v.Model, "category": v.Category, "transmission": v.Transmission, "seats": v.Seats, "dailyRateMinor": v.DailyRateMinor, "currency": v.Currency, "active": v.Active, "version": v.Version, "updatedAt": v.UpdatedAt}
+	if v.Plate != "" {
+		set["plate"] = v.Plate
+		set["year"] = v.Year
+		set["mileage"] = v.Mileage
+		set["color"] = v.Color
+		set["fuel"] = v.Fuel
+		set["description"] = v.Description
+	}
 	filter := bson.M{"_id": v.VehicleID, "version": expected, fmt.Sprintf("outbox.%d", MaxPendingEvents-1): bson.M{"$exists": false}}
 	var d mongoDocument
 	err := r.collection.FindOneAndUpdate(ctx, filter, bson.M{"$set": set, "$push": bson.M{"outbox": e}}, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&d)
+	if mongo.IsDuplicateKeyError(err) {
+		return Vehicle{}, ErrConflict
+	}
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		var existing mongoDocument
 		err = r.collection.FindOne(ctx, bson.M{"_id": v.VehicleID}).Decode(&existing)
@@ -188,8 +204,8 @@ func (r *MongoRepository) Scan(ctx context.Context, visit func(Vehicle) error) e
 func SeedDemo(ctx context.Context, r Repository) error {
 	active := true
 	fixtures := []Input{
-		{VehicleID: "auto-001", Brand: "Marca Demo", Model: "Sedán Uno", Category: "sedan", Transmission: "manual", Seats: 5, DailyRateMinor: 5000000, Currency: "ARS", Active: &active},
-		{VehicleID: "auto-002", Brand: "Marca Demo", Model: "SUV Dos", Category: "suv", Transmission: "automatic", Seats: 5, DailyRateMinor: 6500000, Currency: "ARS", Active: &active},
+		{VehicleID: "auto-001", Plate: "DE001MO", Year: 2024, Brand: "Marca Demo", Model: "Sedán Uno", Category: "sedan", Transmission: "manual", Seats: 5, DailyRateMinor: 5000000, Currency: "ARS", Active: &active},
+		{VehicleID: "auto-002", Plate: "DE002MO", Year: 2024, Brand: "Marca Demo", Model: "SUV Dos", Category: "suv", Transmission: "automatic", Seats: 5, DailyRateMinor: 6500000, Currency: "ARS", Active: &active},
 	}
 	s := NewService(r, nil, nil)
 	for _, in := range fixtures {

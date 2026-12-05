@@ -140,11 +140,11 @@ export function Fleet() {
         data && (
           <>
             <div
-            className="operator-table-wrap"
-            tabIndex={0}
-            role="region"
-            aria-label="Tabla con desplazamiento horizontal"
-          >
+              className="operator-table-wrap"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabla con desplazamiento horizontal"
+            >
               <table className="operator-table">
                 <caption className="sr-only">Vehículos de la flota</caption>
                 <thead>
@@ -252,9 +252,21 @@ const initial = (): Draft => ({
   rate: "",
   active: true,
 });
-export function VehicleEditor() {
+export function VehicleEditor({
+  accountFlow = false,
+}: { accountFlow?: boolean } = {}) {
   const { id } = useParams();
   const creating = !id;
+  const [details, setDetails] = useState({
+    plate: "",
+    year: "",
+    mileage: "0",
+    color: "",
+    fuel: "",
+    description: "",
+  });
+  const detail = (key: keyof typeof details, value: string) =>
+    setDetails((current) => ({ ...current, [key]: value }));
   const navigate = useNavigate();
   const location = useLocation();
   const [createdID, setCreatedID] = useState<string>();
@@ -320,7 +332,14 @@ export function VehicleEditor() {
           dailyRateMinor: parseRate(form.rate),
           currency: "ARS",
           active: form.active,
-          ...(creating ? {} : { version: data?.version }),
+          ...(creating
+            ? {
+                ...details,
+                plate: details.plate.trim().toUpperCase(),
+                year: Number(details.year),
+                mileage: Number(details.mileage),
+              }
+            : { version: data?.version }),
         };
         const result = checked(
           await call<Vehicle>(
@@ -337,6 +356,19 @@ export function VehicleEditor() {
         if (result.vehicleId !== form.vehicleId)
           throw new ApiError(0, "INVALID_RESPONSE");
         if (creating) {
+          if (accountFlow) {
+            setSuccess("Vehículo registrado.");
+            setForm(initial());
+            setDetails({
+              plate: "",
+              year: "",
+              mileage: "0",
+              color: "",
+              fuel: "",
+              description: "",
+            });
+            return;
+          }
           setCreatedID(result.vehicleId);
           navigate(`/operador/flota/${result.vehicleId}`, {
             replace: true,
@@ -360,7 +392,7 @@ export function VehicleEditor() {
           ),
           isVehicle,
         );
-        if (creating)
+        if (creating && !accountFlow)
           navigate(`/operador/flota/${result.vehicleId}`, { replace: true });
         else reload();
         setSuccess(
@@ -381,7 +413,10 @@ export function VehicleEditor() {
     return <Busy />;
   return (
     <>
-      <Back to="/operador/flota" children="Volver a la flota" />
+      <Back
+        to={accountFlow ? "/catalogo" : "/operador/flota"}
+        children="Volver a la flota"
+      />
       <Heading
         title={
           creating ? "Un nuevo compañero de ruta." : "Cada detalle, al día."
@@ -400,6 +435,74 @@ export function VehicleEditor() {
               required
             />
           </label>
+          {creating && (
+            <>
+              <label>
+                Patente
+                <input
+                  value={details.plate}
+                  onChange={(e) =>
+                    detail("plate", e.target.value.toUpperCase())
+                  }
+                  pattern="([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})"
+                  placeholder="AA123BB"
+                  maxLength={7}
+                  required
+                />
+              </label>
+              <label>
+                Año
+                <input
+                  type="number"
+                  min={1900}
+                  max={new Date().getFullYear() + 1}
+                  value={details.year}
+                  onChange={(e) => detail("year", e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Kilometraje
+                <input
+                  type="number"
+                  min={0}
+                  value={details.mileage}
+                  onChange={(e) => detail("mileage", e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Color
+                <input
+                  value={details.color}
+                  onChange={(e) => detail("color", e.target.value)}
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                Combustible
+                <select
+                  value={details.fuel}
+                  onChange={(e) => detail("fuel", e.target.value)}
+                >
+                  <option value="">Sin especificar</option>
+                  {["nafta", "diesel", "gnc", "hibrido", "electrico"].map(
+                    (v) => (
+                      <option key={v}>{v}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <label>
+                Descripción
+                <input
+                  value={details.description}
+                  onChange={(e) => detail("description", e.target.value)}
+                  maxLength={300}
+                />
+              </label>
+            </>
+          )}
           <label>
             Marca
             <input
@@ -424,10 +527,29 @@ export function VehicleEditor() {
               value={form.category}
               maxLength={64}
               onChange={(e) => update("category", e.target.value)}
+              list="vehicle-categories"
+              pattern={
+                creating
+                  ? "sedan|suv|hatchback|pickup|van|coupe|rural"
+                  : undefined
+              }
               placeholder="Ej. sedan"
               required
             />
           </label>
+          <datalist id="vehicle-categories">
+            {[
+              "sedan",
+              "suv",
+              "hatchback",
+              "pickup",
+              "van",
+              "coupe",
+              "rural",
+            ].map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
           <label>
             Transmisión
             <select

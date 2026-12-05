@@ -19,6 +19,7 @@ type rateWindow struct {
 }
 
 type AccountHandler struct {
+	signer     *platform.AccessSigner
 	service    business.Accounts
 	hashSlots  chan struct{}
 	mu         sync.Mutex
@@ -27,8 +28,8 @@ type AccountHandler struct {
 	pruneAfter time.Time
 }
 
-func NewAccountHandler(service business.Accounts) *AccountHandler {
-	return &AccountHandler{service: service, hashSlots: make(chan struct{}, 2), accounts: make(map[[32]byte]rateWindow)}
+func NewAccountHandler(service business.Accounts, signer *platform.AccessSigner) *AccountHandler {
+	return &AccountHandler{signer: signer, service: service, hashSlots: make(chan struct{}, 2), accounts: make(map[[32]byte]rateWindow)}
 }
 
 func (h *AccountHandler) retryAfter(email string) time.Duration {
@@ -69,14 +70,6 @@ type accountInput struct {
 	Password string `json:"password"`
 }
 
-type registerInput struct {
-	FirstName            string `json:"firstName"`
-	LastName             string `json:"lastName"`
-	Email                string `json:"email"`
-	Password             string `json:"password"`
-	PasswordConfirmation string `json:"passwordConfirmation"`
-}
-
 func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !platform.AccountRoute(r) {
@@ -93,12 +86,12 @@ func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 16384)
 	}
 	var token string
-	if cookie, err := r.Cookie(platform.AccountCookie); err == nil {
+	if cookie, err := r.Cookie(platform.RefreshCookie); err == nil {
 		token = cookie.Value
 	}
 	switch r.URL.Path {
 	case "/v1/auth/register":
-		var input registerInput
+		var input business.Registration
 		if platform.Decode(w, r, &input) != nil {
 			accountError(w, business.ErrAccountInput)
 			return
@@ -107,11 +100,13 @@ func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer func() { <-h.hashSlots }()
-		if err := h.service.Register(r.Context(), input.FirstName, input.LastName, input.Email, input.Password, input.PasswordConfirmation); err != nil {
+		account, err := h.service.Register(r.Context(), input)
+		if err != nil {
 			accountError(w, err)
 			return
 		}
-		platform.WriteJSON(w, 202, map[string]string{"status": "accepted"})
+		account, refresh, expires, err := h.service.StartSession(r.Context(), account)
+		h.finish(w, r, 201, account, token, refresh, expires, err)
 	case "/v1/auth/login":
 		var input accountInput
 		if platform.Decode(w, r, &input) != nil {
@@ -123,27 +118,30 @@ func (h *AccountHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		defer func() { <-h.hashSlots }()
 		account, nextToken, expires, err := h.service.Login(r.Context(), input.Email, input.Password)
-		if err != nil {
-			accountError(w, err)
-			return
-		}
-		// Replace the prior browser session after authenticating.
-		if err := h.service.Logout(r.Context(), token); err != nil {
-			_ = h.service.Logout(r.Context(), nextToken)
-			accountError(w, err)
-			return
-		}
-		setAccountCookie(w, nextToken, expires, 0)
-		platform.WriteJSON(w, 200, account)
+		h.finish(w, r, 200, account, token, nextToken, expires, err)
+	case "/v1/auth/refresh":
+		account, next, expires, err := h.service.Refresh(r.Context(), token)
+		h.finish(w, r, 200, account, "", next, expires, err)
 	case "/v1/auth/logout":
 		if err := h.service.Logout(r.Context(), token); err != nil {
 			accountError(w, err)
 			return
 		}
-		setAccountCookie(w, "", time.Unix(0, 0), -1)
+		setAccountCookie(w, platform.AccountCookie, "", time.Unix(0, 0), -1)
+		setAccountCookie(w, platform.RefreshCookie, "", time.Unix(0, 0), -1)
 		w.WriteHeader(204)
 	case "/v1/auth/me":
-		account, err := h.service.Profile(r.Context(), token)
+		cookie, err := r.Cookie(platform.AccountCookie)
+		if err != nil {
+			accountError(w, business.ErrAccountAuth)
+			return
+		}
+		principal, err := platform.VerifyAccess(cookie.Value)
+		if err != nil {
+			accountError(w, business.ErrAccountAuth)
+			return
+		}
+		account, err := h.service.Store.AccountByID(r.Context(), principal.App)
 		if err != nil {
 			accountError(w, err)
 			return
@@ -172,18 +170,50 @@ func (h *AccountHandler) acquire(w http.ResponseWriter, email string) bool {
 	return false
 }
 
-func setAccountCookie(w http.ResponseWriter, value string, expires time.Time, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: platform.AccountCookie, Value: value, Path: "/", Expires: expires,
+func (h *AccountHandler) finish(w http.ResponseWriter, r *http.Request, status int, account business.Account, previous, refresh string, expires time.Time, err error) {
+	if err != nil {
+		accountError(w, err)
+		return
+	}
+	access, until, err := h.signer.Issue(account.ID, account.Role)
+	if err == nil && previous != "" {
+		err = h.service.Logout(r.Context(), previous)
+	}
+	if err != nil {
+		_ = h.service.Logout(r.Context(), refresh)
+		accountError(w, err)
+		return
+	}
+	setAccountCookie(w, platform.AccountCookie, access, until, 0)
+	setAccountCookie(w, platform.RefreshCookie, refresh, expires, 0)
+	platform.WriteJSON(w, status, account)
+}
+
+func setAccountCookie(w http.ResponseWriter, name, value string, expires time.Time, maxAge int) {
+	path := "/"
+	if name == platform.RefreshCookie {
+		path = "/v1/auth/"
+	}
+	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: path, Expires: expires,
 		MaxAge: maxAge, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
 func accountError(w http.ResponseWriter, err error) {
+	var field *business.FieldIssue
+	if errors.As(err, &field) {
+		status := 400
+		if field.Duplicate {
+			status = 409
+		}
+		platform.WriteJSON(w, status, map[string]string{"code": "INVALID_ACCOUNT_INPUT", "field": field.Field, "message": field.Message})
+		return
+	}
 	switch {
 	case errors.Is(err, business.ErrAccountInput):
 		platform.Error(w, 400, "INVALID_ACCOUNT_INPUT", "Revisá el correo, los campos y la confirmación de contraseña.")
 	case errors.Is(err, business.ErrAccountAuth):
 		platform.Error(w, 401, "UNAUTHORIZED", "Credenciales inválidas o sesión vencida.")
 	default:
-		platform.Error(w, 503, "SERVICE_UNAVAILABLE", "El acceso no está disponible en este momento.")
+		platform.Error(w, 500, "INTERNAL_ERROR", "No se pudo completar la operación.")
 	}
 }

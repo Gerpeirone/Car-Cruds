@@ -39,10 +39,14 @@ func main() {
 	if err != nil || ttl < time.Minute || ttl > 7*24*time.Hour {
 		log.Fatal("CUSTOMER_SESSION_TTL debe estar entre 1m y 168h.")
 	}
+	signer, err := platform.NewAccessSigner()
+	if err != nil {
+		log.Fatal(err)
+	}
 	mux := http.NewServeMux()
-	mux.Handle("/v1/auth/", presentation.NewAccountHandler(business.Accounts{Store: repo, TTL: ttl}))
+	mux.Handle("/v1/auth/", presentation.NewAccountHandler(business.Accounts{Store: repo, TTL: ttl}, signer))
 	mux.Handle("/", &presentation.Handler{Service: service})
-	if err = platform.Run(ctx, "customers", mux, pool.Ping, platform.AccountRoute); err != nil {
+	if err = platform.Run(ctx, "customers", mux, pool.Ping, platform.PublicAccountRoute); err != nil {
 		log.Fatal("El servidor de Clientes finalizó con error.")
 	}
 }

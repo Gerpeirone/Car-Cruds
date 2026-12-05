@@ -257,7 +257,7 @@ function Measure-FleetWithdrawal {
 function New-TestVehicle {
     param([string] $Id, [string] $Brand)
     $script:Fixtures.Add($Id)
-    $input = @{ vehicleId = $Id; brand = $Brand; model = 'Demostracion'; category = 'resiliencia'; transmission = 'manual'; seats = 4; dailyRateMinor = 5000000; currency = 'ARS'; active = $true }
+    $input = @{ vehicleId = $Id; brand = $Brand; model = 'Demostracion'; plate = ('RE{0:000}{1}{2}' -f (Get-Random -Maximum 1000),[char](Get-Random -Minimum 65 -Maximum 91),[char](Get-Random -Minimum 65 -Maximum 91)); year = 2024; category = 'sedan'; transmission = 'manual'; seats = 4; dailyRateMinor = 5000000; currency = 'ARS'; active = $true }
     $result = Invoke-OwnApi -Method POST -Path '/v1/vehicles' -Body $input
     Assert-Condition ($result.Status -eq 201 -and $result.Json['vehicleId'] -eq $Id -and $result.Json['active'] -eq $true -and $result.Json['version'] -eq 1) 'FIXTURE_CREATION_FAILED'
     # quote consulta Mongo directamente, sin usar la caché de fichas.

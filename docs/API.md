@@ -187,3 +187,16 @@ go test ./docs ./cmd/apidocs
 ```
 
 En Linux: `python3 -m venv tmp/api-docs-venv` y utilizar `tmp/api-docs-venv/bin/python`. CI ejecuta la misma validación: estructura OpenAPI 3.0, referencias locales, ejemplos compatibles con esquemas, identificadores de operación únicos, correspondencia de métodos/rutas con los handlers y con esta guía, y hashes de los recursos de Swagger. La validación documental no sustituye pruebas con almacenamiento, integración externa ni aceptación de los consumidores.
+
+## Renovación de cuentas
+
+POST /v1/auth/refresh consume la cookie refresh y devuelve perfil y cookies rotadas. Operación documentada como `POST /v1/auth/refresh` en Clientes.
+
+## Alquileres de la cuenta autenticada
+
+- `POST /v1/me/reservations` crea una reserva para sub del JWT. El cuerpo omite customerId.
+- `GET /v1/me/reservations` consulta únicamente las reservas de esa cuenta.
+- `GET /v1/me/reservations/{id}` consulta una reserva propia.
+- `DELETE /v1/me/reservations/{id}` cancela una reserva propia según las transiciones vigentes.
+
+Estas rutas aceptan client, employee y admin con sesión JWT. Las credenciales de aplicación conservan las rutas administrativas originales. En la superficie propia, un administrador también queda limitado a sus reservas. La habilitación de licencia se exige al retiro, mientras que toda cuenta activa puede reservar inmediatamente después del registro.
