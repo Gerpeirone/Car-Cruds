@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Plus, Search, ArrowRight } from "lucide-react";
-import { dateLabel, validID } from "../domain";
+import { validID } from "../domain";
 import type { Customer } from "../domain";
 import {
   Action,
@@ -83,14 +83,12 @@ export function Customers() {
           <Link to={"/operador/clientes/" + encodeURIComponent(result.id)}>
             {result.name} · Gestionar perfil
           </Link>{" "}
-          · {result.id} · {result.active ? "Activo" : "Inactivo"} · Licencia
-          hasta {dateLabel(result.licenseValidUntil)}
+          · {result.id} · {result.active ? "Activo" : "Inactivo"}
         </Success>
       )}
       <p className="operator-hint field-hint">
         Se muestran hasta 50 perfiles por página. La consulta por ID permite
-        buscar otros registros. Abrí un perfil para gestionar su estado y
-        licencia.
+        buscar otros registros. Abrí un perfil para gestionar su nombre y estado.
       </p>
       {loading ? (
         <Busy />
@@ -110,7 +108,6 @@ export function Customers() {
                 <tr>
                   <th>Cliente</th>
                   <th>Estado</th>
-                  <th>Licencia válida hasta</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -128,7 +125,6 @@ export function Customers() {
                         {c.active ? "Activo" : "Inactivo"}
                       </span>
                     </td>
-                    <td>{dateLabel(c.licenseValidUntil)}</td>
                     <td>
                       <Link
                         to={"/operador/clientes/" + encodeURIComponent(c.id)}
@@ -176,7 +172,6 @@ function useID() {
 export function CustomerCreate() {
   const [id, setId] = useState(() => `cli-${crypto.randomUUID().slice(0, 8)}`);
   const [name, setName] = useState("");
-  const [license, setLicense] = useState("");
   const [active, setActive] = useState(true);
   const [saved, setSaved] = useState<Customer | null>(null);
   const [error, setError] = useState<unknown>();
@@ -200,7 +195,6 @@ export function CustomerCreate() {
               body: JSON.stringify({
                 id,
                 name: name.trim(),
-                licenseValidUntil: license,
                 active,
               }),
             }),
@@ -255,15 +249,6 @@ export function CustomerCreate() {
               required
             />
           </label>
-          <label>
-            Licencia válida hasta
-            <input
-              type="date"
-              value={license}
-              onChange={(e) => setLicense(e.target.value)}
-              required
-            />
-          </label>
           <label className="operator-checkbox">
             <input
               type="checkbox"
@@ -273,19 +258,12 @@ export function CustomerCreate() {
             Cliente activo
           </label>
         </div>
-        <p className="field-hint">
-          Registrar la fecha de licencia no garantiza su vigencia. Alquileres
-          vuelve a verificar la habilitación para el período solicitado y al
-          retirar.
-        </p>
         {!!error && <Issue error={error} />}{" "}
         {saved && (
           <Success>
             <strong>Perfil disponible: {saved.name}</strong>
             <p>
-              Identificador: {saved.id} · {saved.active ? "Activo" : "Inactivo"}{" "}
-              · Licencia hasta {dateLabel(saved.licenseValidUntil)}. Revisá los
-              datos antes de operar.
+              Identificador: {saved.id} · {saved.active ? "Activo" : "Inactivo"}. Revisá los datos antes de operar.
             </p>
           </Success>
         )}
@@ -337,7 +315,6 @@ export function CustomerEditor() {
     const body = {
       name: String(fields.get("name")).trim(),
       active: fields.has("active"),
-      licenseValidUntil: String(fields.get("license")),
       version: data.version,
     };
     setIssue(undefined);
@@ -348,7 +325,7 @@ export function CustomerEditor() {
           method: "PUT",
           body: JSON.stringify(body),
         });
-        setSuccess("Perfil y licencia actualizados.");
+        setSuccess("Perfil actualizado.");
         reload();
       } catch (err) {
         setIssue(err);
@@ -380,14 +357,6 @@ export function CustomerEditor() {
                 required
               />
             </label>
-            <label>
-              Licencia válida hasta
-              <input
-                name="license"
-                type="date"
-                defaultValue={data.licenseValidUntil}
-              />
-            </label>
             <label className="operator-checkbox">
               <input
                 name="active"
@@ -396,14 +365,10 @@ export function CustomerEditor() {
               />
               Cliente activo
             </label>
-            <p className="field-hint">
-              Una licencia pendiente permite reservar con cuenta personal. Para
-              el retiro debe cubrir todo el alquiler.
-            </p>
             {!!issue && <Issue error={issue} />}{" "}
             {success && <Success>{success}</Success>}
             <Action type="submit" busy={command.busy}>
-              Guardar perfil y licencia
+              Guardar perfil
             </Action>
             <Action type="button" className="secondary" onClick={reload}>
               Actualizar perfil

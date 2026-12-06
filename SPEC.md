@@ -16,6 +16,8 @@ La [revisión actual](docs/REVISION-E2-2026-11-08.md) verifica dependencias real
 
 Este documento establece el alcance funcional y las reglas del sistema de alquiler de vehículos. La revisión incorpora el feedback docente comunicado por el grupo: Load Balancer, microservicio de Empleados y definición de épicas, historias, requerimientos y patrones antes de programar. El backend propio se implementó y se verificó localmente; esta especificación mantiene el alcance completo y distingue los acuerdos externos pendientes. La evidencia y sus límites se registran en [ESTADO-IMPLEMENTACION](docs/ESTADO-IMPLEMENTACION.md).
 
+> **Cambio de alcance — 06/12/2026:** por decisión explícita del responsable del proyecto se retira la gestión y validación de licencias de conducir de RN-02 y RF-03. La habilitación depende del estado activo del cliente. Esta revisión no afirma una nueva aprobación docente. Véase [ADR-023](docs/adr/ADR-023-retirada-licencias.md).
+
 ## 1. Problema y objetivo
 
 Una concesionaria administra una flota para alquiler. Necesita asignar autos a clientes, preservar el precio acordado y controlar reserva, retiro y devolución. Dos clientes no pueden reservar el mismo auto durante períodos superpuestos. Un auto aún no devuelto tampoco puede entregarse a otro cliente.
@@ -70,7 +72,7 @@ Estas convenciones se aplican en Alquileres y sus pruebas; la aprobación acadé
 | Identificador | Regla | Criterio de aceptación |
 | --- | --- | --- |
 | RN-01 | Período válido | Inicio anterior al fin, fechas válidas y duración entre 1 y 30 días; datos inválidos se rechazan sin reservar |
-| RN-02 | Cliente habilitado | La reserva requiere un cliente existente, activo y con licencia registrada vigente durante el período; si está bloqueado, se rechaza |
+| RN-02 | Cliente habilitado | La reserva requiere un cliente existente y activo; si está inactivo, se rechaza. El retiro revalida su estado activo |
 | RN-03 | Exclusión de períodos | Para un auto, dos reservas que ocupan agenda no pueden satisfacer `inicioA < finB` y `inicioB < finA` simultáneamente |
 | RN-04 | Concurrencia | Frente a dos solicitudes válidas que compiten simultáneamente por un período libre del mismo auto, se confirma una sola reserva y la otra recibe conflicto |
 | RN-05 | Idempotencia | Misma aplicación, clave y solicitud devuelve la respuesta original; una carga distinta con la misma clave se rechaza |

@@ -1,0 +1,147 @@
+{
+  "baseURL": "http://localhost:64592",
+  "at": "2026-12-06T23:02:25.094Z",
+  "results": [
+    {
+      "name": "Registro validado, sesión, perfil, cierre y nuevo ingreso",
+      "status": "PASS",
+      "detail": {
+        "accountId": "47769ca5-b075-4e99-9b03-bb36d15d0718"
+      }
+    },
+    {
+      "name": "ADMIN crea, edita y vuelve a consultar todos los campos de vehículo",
+      "status": "PASS",
+      "detail": {
+        "vehicleId": "auto-e2cfd8f0",
+        "version": 2
+      }
+    },
+    {
+      "name": "Cuenta recién registrada reserva y completa retiro y devolución sin datos adicionales",
+      "status": "PASS",
+      "detail": {
+        "accountId": "47769ca5-b075-4e99-9b03-bb36d15d0718",
+        "reservationId": "e49893c8-ba5f-4adf-8581-4c3c47d94c16",
+        "status": "COMPLETED",
+        "profileFields": [
+          "version",
+          "id",
+          "name",
+          "active"
+        ]
+      }
+    },
+    {
+      "name": "EMPLOYEE registra cliente y actualiza perfil con persistencia",
+      "status": "PASS",
+      "detail": {
+        "customerId": "cli-9b621cda",
+        "version": 4,
+        "inactiveReservationRejected": 422
+      }
+    },
+    {
+      "name": "EMPLOYEE crea reserva, recupera respuesta perdida, lista, entrega y devolución",
+      "status": "PASS",
+      "detail": {
+        "reservationId": "8f237ade-cdaa-4962-9885-4041a4beb1a1",
+        "status": "COMPLETED",
+        "sameIdAfterRetry": true,
+        "inactivePickupRejected": 422
+      }
+    },
+    {
+      "name": "EMPLOYEE recupera mantenimiento tras pérdida de respuesta y consulta agenda persistida",
+      "status": "PASS",
+      "detail": {
+        "maintenanceId": "7c4b76c8-d861-5c18-83c0-ddc790bb4680",
+        "sameIdAfterRetry": true
+      }
+    },
+    {
+      "name": "CUSTOMER busca, filtra, ordena y recorre el catálogo real",
+      "status": "PASS",
+      "detail": {
+        "indexedVehicle": "auto-e2cfd8f0"
+      }
+    },
+    {
+      "name": "ADMIN gestiona cuentas y roles desde Personal",
+      "status": "PASS",
+      "detail": {
+        "accountId": "47769ca5-b075-4e99-9b03-bb36d15d0718",
+        "restoredRole": "client"
+      }
+    },
+    {
+      "name": "ADMIN crea, consulta y modifica un empleado",
+      "status": "PASS",
+      "detail": {
+        "employeeId": "5f1fb2f5-cefb-4e30-900e-8d7eb6e419e6"
+      }
+    },
+    {
+      "name": "Hospital guarda vínculo e intención local y permite consultar la solicitud",
+      "status": "PASS",
+      "detail": {
+        "unconfiguredStatus": 503,
+        "requestId": "31660b8f-bd20-4e14-bec3-d1cfc38e406b",
+        "externalStatus": "Sin proveedor configurado; envío externo pendiente"
+      }
+    },
+    {
+      "name": "Gimnasio permite informe por período e historial de evidencia recibida",
+      "status": "PASS",
+      "detail": {
+        "period": "2026-11",
+        "source": "Informe e historial del backend real; ausencia de evidencia mostrada como dato faltante"
+      }
+    },
+    {
+      "name": "ADMIN baja lógica de empleado y vehículo, preservando historia",
+      "status": "PASS",
+      "detail": {
+        "employeeActive": false,
+        "vehicleActive": false
+      }
+    }
+  ],
+  "scope": "Retirada de licencias de conducir autorizada por el responsable del proyecto",
+  "historicalColumn": {
+    "nonNullRowsBefore": 18,
+    "nonNullRowsAfter": 18,
+    "fingerprintBefore": "7f4ecc3541738fc12a9817c1ac989855",
+    "fingerprintAfter": "7f4ecc3541738fc12a9817c1ac989855",
+    "method": "MD5 de id y valor histórico ordenados por id; consulta de solo lectura antes y después de migración y pruebas"
+  },
+  "checks": {
+    "go": "go test ./... aprobado; Clientes y Alquileres con PostgreSQL real en esquemas aislados",
+    "frontend": "78 tests aprobados y 2 opt-in aprobados por separado contra servicios reales",
+    "contracts": {
+      "operations": 53,
+      "examples": 288,
+      "result": "PASS"
+    },
+    "roles": {
+      "admin": "PASS",
+      "employee": "PASS",
+      "client": "PASS"
+    },
+    "composeBuild": [
+      "customers",
+      "rentals",
+      "web"
+    ],
+    "localURL": "http://localhost:64592",
+    "uiShape": {
+      "headers": [
+        "Cliente",
+        "Estado",
+        "Acciones"
+      ],
+      "dateInputsOnCustomerCreate": 0,
+      "result": "PASS"
+    }
+  }
+}

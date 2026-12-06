@@ -271,7 +271,7 @@ function Dashboard() {
     {
       to: "/operador/clientes",
       title: "Personas, antes que kilómetros.",
-      text: "Registrá conductores y consultá sus datos y licencia.",
+      text: "Registrá conductores y consultá su nombre y estado.",
       icon: Users,
       label: "Consultar clientes",
     },

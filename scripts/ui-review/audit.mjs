@@ -159,19 +159,51 @@ try {
     },
   );
   await scenario(
-    "EMPLOYEE registra cliente y actualiza licencia con persistencia",
+    "Cuenta recién registrada reserva y completa retiro y devolución sin datos adicionales",
+    async () => {
+      const p = registered.page;
+      const profile = await (await registered.ctx.request.get("/v1/customers/" + registered.id)).json();
+      assert.deepEqual(Object.keys(profile).sort(), ["active", "id", "name", "version"]);
+      await p.goto("/catalogo/" + vehicle.vehicleId);
+      await p.getByLabel("Fecha de retiro").fill(date(0));
+      await p.getByLabel("Fecha de devolución").fill(date(1));
+      await p.getByRole("button", {name:/Consultar disponibilidad/}).click();
+      await p.getByRole("button", {name:/Revisar mi reserva/}).click();
+      const reservation = await submit(p, "POST", "/v1/me/reservations", () =>
+        p.getByRole("button", {name:/Confirmar reserva/}).click());
+      assert.equal(reservation.customerId, registered.id);
+      await p.waitForURL("**/cuenta/reservas/" + reservation.id);
+      const op = employee.page;
+      await op.goto("/operador/reservas?id=" + reservation.id);
+      for (const [button, action, state] of [
+        ["Registrar retiro", "pickup", "ACTIVE"],
+        ["Registrar devolución", "return", "COMPLETED"],
+      ]) {
+        await op.getByRole("button", {name:button,exact:true}).click();
+        const updated = await submit(op, "POST", "/v1/reservations/" + reservation.id + "/" + action, () =>
+          op.getByRole("dialog").getByRole("button", {name:"Confirmar operación",exact:true}).click());
+        assert.equal(updated.status,state);
+      }
+      await p.reload();
+      await p.getByText("Finalizada", {exact:true}).waitFor();
+      return {accountId:registered.id,reservationId:reservation.id,status:"COMPLETED",profileFields:Object.keys(profile)};
+    },
+  );
+  await scenario(
+    "EMPLOYEE registra cliente y actualiza perfil con persistencia",
     async () => {
       const p = employee.page;
       await p.goto("/operador/clientes");
+      await p.locator("th").first().waitFor();
+      assert.deepEqual(await p.locator("th").allTextContents(), ["Cliente", "Estado", "Acciones"]);
       await p
         .getByRole("link", { name: "Registrar cliente", exact: true })
         .click();
       await p
         .getByLabel("Nombre completo", { exact: true })
         .fill("Conductor " + suffix);
-      await p
-        .getByLabel("Licencia válida hasta", { exact: true })
-        .fill("2029-12-31");
+      assert.equal(await p.getByText(/Licencia válida hasta/).count(), 0);
+      assert.equal(await p.locator('input[type="date"]').count(), 0);
       driver = await submit(p, "POST", "/v1/customers", () =>
         p
           .getByRole("button", { name: "Registrar cliente", exact: true })
@@ -179,12 +211,12 @@ try {
       );
       await p.goto("/operador/clientes/" + driver.id);
       await p
-        .getByLabel("Licencia válida hasta", { exact: true })
-        .fill("2030-12-31");
+        .getByLabel("Nombre completo", { exact: true })
+        .fill("Conductor actualizado " + suffix);
       driver = await submit(p, "PUT", "/v1/customers/" + driver.id, () =>
         p
           .getByRole("button", {
-            name: "Guardar perfil y licencia",
+            name: "Guardar perfil",
             exact: true,
           })
           .click(),
@@ -192,11 +224,27 @@ try {
       await p.reload();
       assert.equal(
         await p
-          .getByLabel("Licencia válida hasta", { exact: true })
+          .getByLabel("Nombre completo", { exact: true })
           .inputValue(),
-        "2030-12-31",
+        "Conductor actualizado " + suffix,
       );
-      return { customerId: driver.id, version: driver.version };
+      assert.deepEqual(Object.keys(driver).sort(), ["active","id","name","version"]);
+      await p.getByLabel("Cliente activo", {exact:true}).uncheck();
+      driver = await submit(p,"PUT","/v1/customers/"+driver.id, () =>
+        p.getByRole("button",{name:"Guardar perfil",exact:true}).click());
+      assert.equal(driver.active,false);
+      await p.reload();
+      assert.equal(await p.getByLabel("Cliente activo",{exact:true}).isChecked(),false);
+      const rejected = await employee.ctx.request.post("/v1/reservations", {
+        headers:{"Idempotency-Key":randomUUID()},
+        data:{customerId:driver.id,vehicleId:vehicle.vehicleId,startsOn:date(0),endsOn:date(2),expectedTotalMinor:vehicle.dailyRateMinor*2},
+      });
+      assert.equal(rejected.status(),422);
+      assert.equal((await rejected.json()).code,"CUSTOMER_NOT_ELIGIBLE");
+      await p.getByLabel("Cliente activo", {exact:true}).check();
+      driver = await submit(p,"PUT","/v1/customers/"+driver.id, () =>
+        p.getByRole("button",{name:"Guardar perfil",exact:true}).click());
+      return { customerId: driver.id, version: driver.version, inactiveReservationRejected:422 };
     },
   );
   await scenario(
@@ -260,6 +308,23 @@ try {
       await p.waitForURL("**/operador/reservas?id=" + reservation.id);
       await p.goto("/operador/reservas?customerId=" + driver.id);
       await p.getByRole("link", { name: reservation.id, exact: true }).click();
+      const editor = await employee.ctx.newPage();
+      await editor.goto("/operador/clientes/"+driver.id);
+      await editor.getByLabel("Cliente activo",{exact:true}).uncheck();
+      driver = await submit(editor,"PUT","/v1/customers/"+driver.id, () =>
+        editor.getByRole("button",{name:"Guardar perfil",exact:true}).click());
+      await p.getByRole("button",{name:"Registrar retiro",exact:true}).click();
+      const [denied] = await Promise.all([
+        p.waitForResponse(r => new URL(r.url()).pathname === "/v1/reservations/"+reservation.id+"/pickup" && r.request().method()==="POST"),
+        p.getByRole("dialog").getByRole("button",{name:"Confirmar operación",exact:true}).click(),
+      ]);
+      assert.equal(denied.status(),422);
+      await p.getByText(/perfil de cliente está inactivo/).waitFor();
+      await editor.reload();
+      await editor.getByLabel("Cliente activo",{exact:true}).check();
+      driver = await submit(editor,"PUT","/v1/customers/"+driver.id, () =>
+        editor.getByRole("button",{name:"Guardar perfil",exact:true}).click());
+      await editor.close();
       for (const [button, action, state] of [
         ["Registrar retiro", "pickup", "ACTIVE"],
         ["Registrar devolución", "return", "COMPLETED"],
@@ -283,6 +348,7 @@ try {
         reservationId: reservation.id,
         status: "COMPLETED",
         sameIdAfterRetry: true,
+        inactivePickupRejected: 422,
       };
     },
   );

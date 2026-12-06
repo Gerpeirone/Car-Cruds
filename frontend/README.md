@@ -61,7 +61,7 @@ $env:FRONTEND_TEST_CUSTOMER_ID = "cli-001"
 npm test -- src/live.test.tsx
 ```
 
-Esta prueba solo admite loopback. Crea un vehículo ficticio exclusivo, usa el cliente habilitado configurado, provoca una respuesta perdida después del commit, recupera la misma reserva y la cancela. En la limpieza desactiva su propio vehículo y conserva la reserva final; no borra datos ajenos. Se requiere el conjunto real saludable y licencia vigente del perfil. No ejecutarla contra un proveedor externo ni con datos de producción.
+Esta prueba solo admite loopback. Crea un vehículo ficticio exclusivo, usa el cliente habilitado configurado, provoca una respuesta perdida después del commit, recupera la misma reserva y la cancela. En la limpieza desactiva su propio vehículo y conserva la reserva final; no borra datos ajenos. Se requiere el conjunto real saludable y perfil activo. No ejecutarla contra un proveedor externo ni con datos de producción.
 
 ## Estructura y límites
 

@@ -126,9 +126,6 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
         screen.getByLabelText("Nombre completo"),
         "Cliente prueba operador",
       );
-      fireEvent.change(screen.getByLabelText("Licencia válida hasta"), {
-        target: { value: "2030-12-31" },
-      });
       await user.click(
         screen.getByRole("button", { name: /Registrar cliente/ }),
       );

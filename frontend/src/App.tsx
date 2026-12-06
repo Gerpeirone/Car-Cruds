@@ -86,8 +86,7 @@ const isCustomer = (v: Customer) =>
   v &&
   validID(v.id) &&
   typeof v.name === "string" &&
-  typeof v.active === "boolean" &&
-  typeof v.licenseValidUntil === "string";
+  typeof v.active === "boolean";
 const isVehicle = (v: Vehicle) =>
   v &&
   validID(v.vehicleId) &&
@@ -339,7 +338,6 @@ function PersonalCatalog({
           id: account.id,
           name: account.firstName,
           active: false,
-          licenseValidUntil: "",
         },
         call,
         quote,

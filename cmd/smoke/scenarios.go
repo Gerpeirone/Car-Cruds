@@ -296,7 +296,7 @@ func (h *harness) rentals(ctx context.Context) error {
 	}
 	today := time.Now().In(branch)
 	start, end := today.Format("2006-01-02"), today.AddDate(0, 0, 1).Format("2006-01-02")
-	if _, err := h.request(ctx, "crear_cliente_smoke", "POST", "/v1/customers", h.admin, map[string]any{"id": h.customerID, "name": "smoke-conductor-" + h.runID, "active": true, "licenseValidUntil": today.AddDate(1, 0, 0).Format("2006-01-02")}, "", 201, nil); err != nil {
+	if _, err := h.request(ctx, "crear_cliente_smoke", "POST", "/v1/customers", h.admin, map[string]any{"id": h.customerID, "name": "smoke-conductor-" + h.runID, "active": true}, "", 201, nil); err != nil {
 		return err
 	}
 	input := reservationInput{h.vehicleID, h.customerID, start, end, h.vehicle.DailyRateMinor}

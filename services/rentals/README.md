@@ -25,7 +25,7 @@ El dominio en `domain/` no importa HTTP, PostgreSQL ni plataforma. `application/
 | `POST /v1/reservations/{id}/return` | Registrar devolución; repetir COMPLETED | admin, service |
 | `POST /v1/maintenance` | Bloquear vehicleId, startsOn y endsOn contra la agenda | admin, service |
 
-Los períodos son [inicio, fin), de 1 a 30 días calendario. El inicio debe ser igual o posterior al día actual en America/Buenos_Aires. Se cobra en centavos ARS; la licencia debe cubrir hasta el último día ocupado. La consulta de disponibilidad no retiene un vehículo.
+Los períodos son [inicio, fin), de 1 a 30 días calendario. El inicio debe ser igual o posterior al día actual en America/Buenos_Aires. Se cobra en centavos ARS; el cliente debe estar activo para reservar y retirar. La consulta de disponibilidad no retiene un vehículo.
 
 Clientes responde `GET /v1/customers/{id}`; la tarifa se obtiene por `GET /v1/vehicles/{id}/quote`, mediante el balanceador y sin caché de Flota. Cada llamada tiene un límite de 1 segundo, dentro del presupuesto total de 5 segundos. Una dependencia inválida o indisponible produce 503 sin confirmar ni consumir la clave.
 

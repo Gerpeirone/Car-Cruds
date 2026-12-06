@@ -28,7 +28,7 @@ type fakeGateway struct {
 
 func newFake() *fakeGateway {
 	return &fakeGateway{
-		customers:    map[string]remoteCustomer{"cli-001": {ID: "cli-001", Name: "Cliente demo", Active: true, LicenseValidUntil: "2030-12-31"}},
+		customers:    map[string]remoteCustomer{"cli-001": {ID: "cli-001", Name: "Cliente demo", Active: true}},
 		employees:    []remoteEmployee{{ID: "employee-001", DisplayName: "Persona ficticia de demostración Uno", Active: true}},
 		vehicles:     map[string]remoteVehicle{"auto-001": {VehicleID: "auto-001", Brand: "Marca Demo", Model: "Sedán Uno", Active: true, Version: 1}},
 		reservations: []remoteReservation{{ID: "res-previa", Status: "RESERVED", VehicleID: "auto-001", CustomerID: "cli-001"}},
@@ -61,7 +61,7 @@ func (f *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			write(409, map[string]string{"code": "CONFLICT"})
 			return
 		}
-		f.customers[id] = remoteCustomer{ID: id, Name: body["name"].(string), Active: body["active"].(bool), LicenseValidUntil: body["licenseValidUntil"].(string)}
+		f.customers[id] = remoteCustomer{ID: id, Name: body["name"].(string), Active: body["active"].(bool)}
 		write(201, f.customers[id])
 	case r.Method == "GET" && strings.HasPrefix(path, "/v1/customers/"):
 		write(200, f.customers[strings.TrimPrefix(path, "/v1/customers/")])

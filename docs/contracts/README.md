@@ -2,11 +2,11 @@
 
 ## Referencia completa y visor Swagger
 
-La [guía de endpoints](../API.md) documenta las **34 operaciones HTTP implementadas** al 28 de octubre de 2026, incluidos Clientes, Flota y disponibilidad/métricas. Cada contrato explica parámetros, cuerpos, permisos, respuestas y ejemplos ficticios. Ejecutar `go run ./cmd/apidocs` desde la raíz y abrir [Swagger UI](http://127.0.0.1:8090/api/); no requiere servicios activos ni credenciales y permite seleccionar las seis API propias vigentes. El visor de lectura incluye recursos locales; los contratos históricos y los del proveedor se conservan separados.
+La [guía de endpoints](../API.md) documenta las **53 operaciones HTTP auditadas** al 6 de diciembre de 2026, incluidos Clientes, Flota y disponibilidad/métricas. Cada contrato explica parámetros, cuerpos, permisos, respuestas y ejemplos ficticios. Ejecutar `go run ./cmd/apidocs` desde la raíz y abrir [Swagger UI](http://127.0.0.1:8090/api/); no requiere servicios activos ni credenciales y permite seleccionar las seis API propias vigentes. El visor de lectura incluye recursos locales; los contratos históricos y los del proveedor se conservan separados.
 
 | Contrato agregado | Cobertura |
 | --- | --- |
-| [customers-openapi.json](customers-openapi.json) | 3 operaciones de registro, lista y consulta de clientes |
+| [customers-openapi.json](customers-openapi.json) | 11 operaciones de clientes, autenticación y administración de cuentas; contrato 0.4.0 sin campos de licencia |
 | [fleet-openapi.json](fleet-openapi.json) | 7 operaciones de catálogo, búsqueda, ficha, tarifa, escritura versionada y reindexación |
 | [operations-openapi.json](operations-openapi.json) | 2 operaciones técnicas comunes: disponibilidad de instancia y métricas |
 

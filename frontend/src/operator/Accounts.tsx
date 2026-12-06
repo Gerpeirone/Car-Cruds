@@ -89,7 +89,7 @@ export function Accounts() {
                       {a.firstName} {a.lastName}
                       <small>{a.email}</small>
                       <Link to={"/operador/clientes/" + a.id}>
-                        Gestionar licencia
+                        Gestionar perfil
                       </Link>
                     </td>
                     <td>

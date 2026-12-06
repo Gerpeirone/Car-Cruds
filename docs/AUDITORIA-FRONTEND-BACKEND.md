@@ -1,5 +1,7 @@
 # Auditoría frontend y backend de Car-Cruds
 
+> **Cambio de alcance — 06/12/2026:** se retiró la gestión de licencias por decisión explícita del responsable. La matriz refleja perfiles y estado activo/inactivo. [Implementación y nuevas pruebas](RETIRADA-LICENCIAS.md); [evidencia actual](evidence/retirada-licencias-2026-12-06.json). Los JSON anteriores conservan sus observaciones históricas y no describen la regla vigente de habilitación.
+
 ## Estado de la revisión final
 
 La corrección de esta revisión se registró en daf9604.
@@ -39,7 +41,7 @@ incluyen las realizadas en 0fe7c5a y la continuidad por usuario de esta revisió
 | F13 | Devolución de vehículo | Completa y verificada | No | B04, roles.mjs |
 | F14 | Alta, edición y baja lógica de flota | Completa y verificada | Sí | B02/B11 y prueba de compatibilidad histórica |
 | F15 | Alta, consulta y paginación de clientes | Completa y verificada | Sí | B03 y pruebas de PostgreSQL |
-| F16 | Actualización de perfil, estado y licencia | Completa y verificada | Sí | B03 y control optimista en PostgreSQL |
+| F16 | Actualización de perfil y estado | Completa y verificada | Sí | B03 y control optimista en PostgreSQL |
 | F17 | Programación y consulta de mantenimiento | Completa y verificada | Sí | B05 y R02/R05 |
 | F18 | Recuperación idempotente y continuidad por usuario | Completa y verificada | Sí | B04/B05 y R01/R02/R03/R05 |
 | F19 | Alta, consulta, modificación y baja de empleados | Completa y verificada | No | B08/B11 y PostgreSQL real de Empleados |
@@ -122,7 +124,7 @@ Las correcciones de código se registraron en 0fe7c5a.
 Se revisaron los handlers HTTP de Clientes, Flota, Alquileres y Empleados, el
 enrutamiento del Gateway, los seis contratos OpenAPI y las rutas y acciones React.
 El inventario anterior contenía 49 operaciones. Se incorporaron cuatro operaciones
-para completar perfiles y licencias, consulta de mantenimiento y gestión de roles.
+para completar perfiles y estados, consulta de mantenimiento y gestión de roles.
 El verificador documental comprueba las 53 operaciones contra el código.
 
 El cliente web utiliza la sesión personal y el mismo API Gateway. Las cuentas
@@ -132,9 +134,9 @@ Las credenciales de aplicación conservan su uso técnico.
 
 ## Correcciones
 
-- Clientes dispone de actualización de nombre, estado y licencia. Una versión
+- Clientes dispone de actualización de nombre y estado. Una versión
   persistida evita sobrescribir cambios concurrentes. La migración conserva los
-  perfiles existentes y admite licencia pendiente en cuentas registradas.
+  perfiles existentes sin sobrescribir datos históricos.
 - Clientes y cuentas tienen navegación por páginas. Cada perfil permite abrir
   sus reservas desde el panel.
 - Reservas operativas permite crear para un conductor, consultar disponibilidad,
@@ -176,7 +178,7 @@ una pantalla independiente.
 | Listar perfiles de clientes | Clientes | GET /v1/customers | Customers / CustomerCreate / CustomerEditor · /operador/clientes | ADMIN / EMPLOYEE / service técnico | Lista truncada en 200 perfiles | Páginas de 50 y navegación | Implementada | B03. PostgreSQL con versión y conflicto |
 | Registrar un cliente conductor | Clientes | POST /v1/customers | Customers / CustomerCreate / CustomerEditor · /operador/clientes | ADMIN / EMPLOYEE | Disponible | Recorrido conservado | Implementada | B03. PostgreSQL con versión y conflicto |
 | Consultar un perfil y su habilitación | Clientes | GET /v1/customers/{id} | Customers / CustomerCreate / CustomerEditor · /operador/clientes | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B03. PostgreSQL con versión y conflicto |
-| Actualizar perfil y licencia | Clientes | PUT /v1/customers/{id} | Customers / CustomerCreate / CustomerEditor · /operador/clientes | ADMIN / EMPLOYEE | Licencia sin operación de actualización | PUT con control optimista y editor web | Implementada | B03. PostgreSQL con versión y conflicto |
+| Actualizar perfil y estado | Clientes | PUT /v1/customers/{id} | Customers / CustomerCreate / CustomerEditor · /operador/clientes | ADMIN / EMPLOYEE | Perfil sin operación de actualización | PUT con control optimista y editor web | Implementada | B03. PostgreSQL con versión y conflicto |
 | Registrar una cuenta personal | Clientes | POST /v1/auth/register | AccountPortal · /registro, /iniciar-sesion, /perfil | Público | Disponible | Recorrido conservado | Implementada | B01 y roles.mjs. Sesión y cierre en navegador |
 | Iniciar sesión personal | Clientes | POST /v1/auth/login | AccountPortal · /registro, /iniciar-sesion, /perfil | Público | Disponible | Recorrido conservado | Implementada | B01 y roles.mjs. Sesión y cierre en navegador |
 | Cerrar sesión personal | Clientes | POST /v1/auth/logout | AccountPortal · /registro, /iniciar-sesion, /perfil | CUSTOMER / EMPLOYEE / ADMIN | Disponible | Recorrido conservado | Implementada | B01 y roles.mjs. Sesión y cierre en navegador |
@@ -261,7 +263,7 @@ de navegador. Se aprobaron B01 a B11, las comprobaciones de roles.mjs y 76 prueb
 del frontend, incluidas las dos integraciones optativas con servicios reales.
 
 La suite Go y go vet aprobaron. Las pruebas con PostgreSQL real verificaron
-actualización de licencia y versión, conflictos, protección del último ADMIN,
+actualización de estado y versión, conflictos, protección del último ADMIN,
 reintentos concurrentes de mantenimiento y rechazo de superposiciones. La prueba
 de Flota verificó actualización explícita de metadatos en registros históricos y
 conservación del comportamiento de consumidores anteriores.
@@ -274,7 +276,7 @@ inspeccionaron en 1440 y 390 píxeles, con desborde horizontal cero.
 | --- | --- |
 | B01 | Registro, sesión, perfil, cierre e ingreso por correo y contraseña |
 | B02 | Alta, edición y recarga del vehículo con todos sus campos |
-| B03 | Registro del conductor y actualización persistida de licencia |
+| B03 | Registro del conductor y actualización persistida del perfil |
 | B04 | Reserva operativa, pérdida de respuesta, recuperación con el mismo ID, listado, retiro y devolución |
 | B05 | Mantenimiento con respuesta perdida, recuperación con el mismo ID y consulta de agenda |
 | B06 | Búsqueda indexada, filtros, ordenamiento y navegación del catálogo |

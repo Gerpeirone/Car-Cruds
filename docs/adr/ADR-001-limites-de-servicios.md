@@ -1,5 +1,7 @@
 # ADR-001 — Límites de los servicios
 
+> **Revisión 06/12/2026:** las referencias a gestión o validación de licencias son históricas y quedan reemplazadas por [ADR-023](ADR-023-retirada-licencias.md). Las restantes decisiones conservan su estado.
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D1: límites de los servicios |

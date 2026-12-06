@@ -2,6 +2,7 @@ package business
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -13,7 +14,7 @@ func (r *recorder) List(context.Context, int) ([]Customer, error)      { return 
 func TestCustomerValidationBeforePersistence(t *testing.T) {
 	r := &recorder{items: map[string]Customer{}}
 	s := &Service{Repo: r}
-	for _, c := range []Customer{{ID: "bad/id", Name: "Cliente", LicenseValidUntil: "2030-12-31"}, {ID: "cli", Name: " ", LicenseValidUntil: "2030-12-31"}, {ID: "cli", Name: "Cliente", LicenseValidUntil: "2030-02-30"}} {
+	for _, c := range []Customer{{ID: "bad/id", Name: "Cliente"}, {ID: "cli", Name: " "}, {ID: "cli", Name: strings.Repeat("a", 201)}} {
 		if _, err := s.Create(context.Background(), c); err == nil {
 			t.Fatal("invalid profile accepted")
 		}
@@ -21,7 +22,7 @@ func TestCustomerValidationBeforePersistence(t *testing.T) {
 	if len(r.items) != 0 {
 		t.Fatal("invalid profiles reached persistence")
 	}
-	c, err := s.Create(context.Background(), Customer{ID: "cli", Name: " Cliente ", Active: true, LicenseValidUntil: "2030-12-31"})
+	c, err := s.Create(context.Background(), Customer{ID: "cli", Name: " Cliente ", Active: true})
 	if err != nil || c.Name != "Cliente" || !r.items["cli"].Active {
 		t.Fatal(c, err)
 	}

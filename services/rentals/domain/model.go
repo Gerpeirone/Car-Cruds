@@ -59,16 +59,8 @@ func (p Period) Overlaps(other Period) bool {
 }
 
 type Customer struct {
-	ID                string
-	RegisteredAccount bool
-	Active            bool
-	LicenseValidUntil string
-}
-
-func (c Customer) Eligible(period Period) bool {
-	// The last occupied day is endsOn - one calendar day.
-	last := parseDate(period.EndsOn).AddDate(0, 0, -1).Format("2006-01-02")
-	return c.Active && !parseDate(c.LicenseValidUntil).IsZero() && c.LicenseValidUntil >= last
+	ID     string
+	Active bool
 }
 
 type Quote struct {

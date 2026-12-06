@@ -6,7 +6,7 @@
 
 | Tipo | Registros |
 | --- | --- |
-| Clientes (conductores) | `demo-cli-habilitada` (activa y habilitada), `demo-cli-inactiva`, `demo-cli-licencia-vencida`, `demo-cli-alquiler-activo`, `demo-cli-reserva-futura` y `demo-cli-sin-reservas`. Tienen nombres ficticios, estado y vencimiento de licencia, que son los campos del dominio |
+| Clientes (conductores) | `demo-cli-habilitada` (activa y habilitada), `demo-cli-inactiva`, `demo-cli-alquiler-activo`, `demo-cli-reserva-futura` y `demo-cli-sin-reservas`. Tienen nombres ficticios, estado activo/inactivo, que son los campos del dominio |
 | Empleados | Diez empleados «Demo · …» con su función en el nombre (atención al cliente, taller, administración, logística, ventas, mecánica, reservas, preparación de vehículos, recursos humanos y seguridad): nueve activos y uno de baja. Empleados solo registra nombre visible y estado, así que la función no se guarda en otro campo. El ID lo asigna Empleados. `employee-001` y `employee-002` (Gimnasio y Hospital) no se tocan |
 | Vehículos | Dieciséis autos `demo-*` de diez marcas: Corolla, Yaris, Polo, Golf, Ranger, Hilux, 208, Onix, Sandero, Civic, Renegade, Cronos, Kicks, Kangoo, Tracker y 2008. Tienen marca, modelo, categoría, transmisión, plazas y tarifa, que son los campos de Flota. Flota no tiene año, patente ni imagen, así que no se inventan |
 | Reservas | Una futura para `demo-cli-reserva-futura` y un alquiler activo (reserva de hoy más retiro) para `demo-cli-alquiler-activo`. Para el conductor de la credencial de alquiler (`AUTH_CLIENT_CUSTOMER_ID`, `cli-001` por defecto) crea otra futura y otro activo con su propia credencial, para que **Mis alquileres** tenga contenido. El total lo cotiza Alquileres |

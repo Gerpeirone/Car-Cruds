@@ -5,9 +5,9 @@ package main
 // never touches pre-existing ones such as cli-001, auto-001 or employee-001.
 
 type customer struct {
-	ID, Name, License string
-	Active            bool
-	Scenario          string
+	ID, Name string
+	Active   bool
+	Scenario string
 }
 
 type employee struct {
@@ -32,12 +32,11 @@ type reservation struct {
 }
 
 var customers = []customer{
-	{"demo-cli-habilitada", "Lucía Fernández", "2029-06-30", true, "activa y habilitada"},
-	{"demo-cli-inactiva", "Martín Gómez", "2028-11-15", false, "inactiva"},
-	{"demo-cli-licencia-vencida", "Sofía Ramírez", "2025-03-31", true, "licencia vencida"},
-	{"demo-cli-alquiler-activo", "Diego Herrera", "2030-01-31", true, "con alquiler activo"},
-	{"demo-cli-reserva-futura", "Valentina Ruiz", "2029-09-30", true, "con reserva futura"},
-	{"demo-cli-sin-reservas", "Tomás Acosta", "2031-05-31", true, "sin reservas"},
+	{"demo-cli-habilitada", "Lucía Fernández", true, "activa y habilitada"},
+	{"demo-cli-inactiva", "Martín Gómez", false, "inactiva"},
+	{"demo-cli-alquiler-activo", "Diego Herrera", true, "con alquiler activo"},
+	{"demo-cli-reserva-futura", "Valentina Ruiz", true, "con reserva futura"},
+	{"demo-cli-sin-reservas", "Tomás Acosta", true, "sin reservas"},
 }
 
 var employees = []employee{

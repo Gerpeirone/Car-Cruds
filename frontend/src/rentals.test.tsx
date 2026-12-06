@@ -9,7 +9,6 @@ const customer = {
   id: "cli-001",
   name: "Conductor de prueba",
   active: true,
-  licenseValidUntil: "2099-12-31",
 };
 const vehicle = {
   vehicleId: "demo-toyota-corolla",

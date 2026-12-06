@@ -137,7 +137,7 @@ flowchart TB
 
 | Servicio | Datos propios | Garantía principal |
 | --- | --- | --- |
-| Clientes | Perfil, licencia/estado, inbox e historial | Habilitación e historial deduplicado |
+| Clientes | Perfil y estado, inbox e historial | Habilitación e historial deduplicado |
 | Flota | Ficha, tarifa, versión y eventos pendientes | Documento/outbox atómicos |
 | Alquileres | Agenda, reserva, precio, idempotencia y outbox | Exclusión de períodos y un alquiler activo por auto |
 | Empleados | Empleados, membresías, vínculos de pacientes, intenciones y evidencia de turnos | Baja lógica, lista mínima y trazabilidad |
@@ -152,9 +152,9 @@ Los ejecutables en `cmd/` comparten Go y `net/http`. Las aplicaciones HTTP escuc
 
 | Servicio | Operaciones y entidades | Validaciones, permisos y dependencias | Verificación |
 | --- | --- | --- | --- |
-| Clientes | `/v1/customers`, `/v1/customers/{id}`. Cliente, licencia, inbox e historial. | La capa de negocio valida el cliente y la licencia. El adaptador HTTP verifica rol y ámbito de cliente. PostgreSQL conserva perfiles e historial. RabbitMQ entrega el evento de devolución. | [Unitarios](../services/customers/business/service_test.go) y [persistencia e inbox](../services/customers/data/postgres_integration_test.go). |
+| Clientes | `/v1/customers`, `/v1/customers/{id}`. Cliente, estado, inbox e historial. | La capa de negocio valida el identificador, nombre y estado del cliente. El adaptador HTTP verifica rol y ámbito de cliente. PostgreSQL conserva perfiles e historial. RabbitMQ entrega el evento de devolución. | [Unitarios](../services/customers/business/service_test.go) y [persistencia e inbox](../services/customers/data/postgres_integration_test.go). |
 | Flota | `/v1/vehicles`, `/v1/vehicles/search`, ficha, tarifa y reindexación. Vehículo con versión y eventos embebidos. | Escrituras de operador validan ficha, moneda, tarifa y versión. MongoDB es fuente. Redis acelera fichas. Solr permite búsqueda y RabbitMQ alimenta el indexador. Cuando falla el índice, la búsqueda informa indisponibilidad. | [Pruebas de MongoDB](../services/fleet/mongo_integration_test.go), [Solr](../services/fleet/solr_integration_test.go) y [Redis](../services/fleet/redis_eviction_integration_test.go). |
-| Alquileres | `/v1/reservations`, `/v1/availability`, retiro, devolución y mantenimiento. Reserva, agenda e idempotencia. | Valida fechas, licencia, importe esperado y transiciones. Cliente limitado a sus reservas y operador a acciones autorizadas. Consulta Clientes y Flota con credencial interna. PostgreSQL excluye solapamientos y confirma devolución y outbox juntos. | [Pruebas del núcleo](../services/rentals/application/service_test.go) y [concurrencia en PostgreSQL](../services/rentals/adapters/postgres/repository_integration_test.go). |
+| Alquileres | `/v1/reservations`, `/v1/availability`, retiro, devolución y mantenimiento. Reserva, agenda e idempotencia. | Valida fechas, estado activo del cliente, importe esperado y transiciones. Cliente limitado a sus reservas y operador a acciones autorizadas. Consulta Clientes y Flota con credencial interna. PostgreSQL excluye solapamientos y confirma devolución y outbox juntos. | [Pruebas del núcleo](../services/rentals/application/service_test.go) y [concurrencia en PostgreSQL](../services/rentals/adapters/postgres/repository_integration_test.go). |
 | Empleados | `/v1/employees`, administración, membresías y `/v1/employees/clinic/*`. Empleado, fotografía mensual, vínculo e intención de turno. | Valida empleado activo para nuevas acciones clínicas, versiones de evidencia y permisos por rol. PostgreSQL es la fuente local. El adaptador usa `X-API-Key` al consultar el Hospital. Conserva incertidumbre ante respuestas técnicas. | [Contrato de Gimnasio sobre PostgreSQL](../services/employees/adapters/postgres/gym_http_test.go), [adaptador Hospital](../services/employees/adapters/clinic/client_test.go) y [contrato del proveedor](../integration/cliniccontract/contract_test.go). |
 
 ### Seguridad y diagnóstico de una solicitud
@@ -214,7 +214,7 @@ Los ejecutables están en `cmd/` y utilizan Go 1.26.1/`net/http`. La infraestruc
 1. Gateway autentica; Alquileres autoriza el ámbito del cliente.
 2. Se resuelve la clave idempotente por aplicación/operación antes de volver a validar: misma intención recupera la respuesta original, una distinta produce conflicto.
 3. Se consulta conductor a Clientes y tarifa vigente a Flota por el LB, omitiendo Redis/Solr.
-4. Se validan fechas, duración, licencia e importe esperado.
+4. Se validan fechas, duración, estado activo del cliente e importe esperado.
 5. Una transacción PostgreSQL registra agenda exclusiva, reserva, precio congelado y respuesta idempotente.
 6. Al devolver, otra transacción registra `COMPLETED` y `RentalCompleted` en outbox. El publicador confirma entrega antes de marcarlo publicado; Clientes registra inbox/historial antes del ACK.
 

@@ -25,7 +25,7 @@ func TestDependencyTimeoutAndInvalidBody(t *testing.T) {
 	if time.Since(start) > 1600*time.Millisecond {
 		t.Fatal("one-second call budget exceeded")
 	}
-	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"id":"cli-001","active":true}`)) }))
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"id":"cli-001"}`)) }))
 	defer bad.Close()
 	h.CustomersURL = bad.URL
 	if _, err := h.Get(context.Background(), "cli-001"); err == nil {
@@ -34,17 +34,20 @@ func TestDependencyTimeoutAndInvalidBody(t *testing.T) {
 }
 
 func TestCustomerResponseRequiresOneBoundedObjectAndAllowsAdditionalFields(t *testing.T) {
-	const valid = `{"id":"cli-001","name":"Nombre adicional legítimo","active":true,"licenseValidUntil":"2030-12-31"}`
+	const valid = `{"id":"cli-001","name":"Nombre adicional legítimo","active":true}`
 	const limit = 1 << 20
 	for _, test := range []struct {
 		name, body string
 		accept     bool
 	}{
 		{"additional-fields", valid, true},
+		{"minimal-profile", `{"id":"cli-001","active":true}`, true},
+		{"missing-state", `{"id":"cli-001"}`, false},
+		{"foreign-id", `{"id":"someone-else","active":true}`, false},
 		{"whitespace", valid + " \n\t", true},
 		{"exact-limit", valid + strings.Repeat(" ", limit-len(valid)), true},
 		{"one-byte-over-limit", valid + strings.Repeat(" ", limit+1-len(valid)), false},
-		{"large-valid-extra-field", `{"id":"cli-001","active":true,"licenseValidUntil":"2030-12-31","name":"` + strings.Repeat("a", limit) + `"}`, false},
+		{"large-valid-extra-field", `{"id":"cli-001","active":true,"name":"` + strings.Repeat("a", limit) + `"}`, false},
 		{"trailing-garbage", valid + " invalid", false},
 		{"second-object", valid + ` {"id":"another"}`, false},
 		{"second-null", valid + " null", false},

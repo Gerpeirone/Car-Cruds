@@ -31,7 +31,7 @@ POST /v1/vehicles admite admin y service. Flota verifica permisos también en so
 
 Se validan kilometraje no negativo, tarifa positiva en centavos de ARS, plazas entre 1 y 9, categorías y transmisiones permitidas, combustible y longitud de textos. La pantalla /flota/alta reutiliza VehicleEditor y bloquea clientes.
 
-Toda cuenta activa puede reservar inmediatamente después del registro, con independencia de su rol. Clientes crea el perfil de reserva en la misma transacción del alta y completa perfiles de cuentas anteriores mediante migración. La licencia sigue siendo necesaria para el retiro del vehículo. El frontend consulta ese perfil y utiliza /cuenta y /v1/me/reservations para operaciones propias. Las credenciales de aplicación existentes siguen disponibles para integraciones y herramientas.
+Toda cuenta activa puede reservar inmediatamente después del registro, con independencia de su rol. Clientes crea el perfil de reserva en la misma transacción del alta y completa perfiles de cuentas anteriores mediante migración. El retiro revalida el estado activo del cliente. El frontend consulta ese perfil y utiliza /cuenta y /v1/me/reservations para operaciones propias. Las credenciales de aplicación existentes siguen disponibles para integraciones y herramientas.
 
 ## Ejecución y variables
 
@@ -72,7 +72,7 @@ El access JWT emitido mantiene validez hasta exp después de revocar el refresh.
 
 Las cuentas históricas conservan sus hashes y pueden ingresar sin DNI o teléfono. El equipo debe completar esos datos. Las sesiones anteriores requieren login nuevamente. El modelo vigente carece de carga de archivos de vehículos.
 
-La creación de cuenta y su sesión son operaciones persistentes consecutivas. Si falla la sesión después del alta, la cuenta puede iniciar sesión con login. La asignación de roles y habilitación de licencias requieren intervención administrativa verificable.
+La creación de cuenta y su sesión son operaciones persistentes consecutivas. Si falla la sesión después del alta, la cuenta puede iniciar sesión con login. La asignación de roles y los cambios del estado activo/inactivo requieren intervención administrativa verificable.
 
 ## Archivos principales
 
@@ -105,7 +105,7 @@ La ampliación permite reservar con client, employee y admin. El botón Alquilar
 
 El gateway conserva la validación JWT y enruta /v1/me/reservations a Alquileres. El servicio obtiene AccountID únicamente de la verificación JWT y restringe estas operaciones al propietario incluso cuando es administrador. El frontend omite customerId en la creación y el listado. Un identificador ajeno recibe 403 o 404 según la operación. Las operaciones administrativas conservan sus rutas y roles anteriores.
 
-La migración 004_account_rentals.sql admite licencia pendiente y completa perfiles de cuentas existentes sin sobrescribir los anteriores. El alta crea cuenta y perfil en una única transacción. La reserva personal comprueba cuenta activa, fechas, precio y disponibilidad. El retiro continúa exigiendo licencia vigente. Se conservan la clave idempotente, la exclusión transaccional de períodos superpuestos y la publicación de eventos.
+La migración 004_account_rentals.sql completa perfiles de cuentas existentes sin sobrescribir los anteriores. La migración 006 conserva la columna histórica retirada sin consumo por la aplicación. El alta crea cuenta y perfil en una única transacción. La reserva personal comprueba cuenta activa, fechas, precio y disponibilidad. El retiro revalida el estado activo del cliente. Se conservan la clave idempotente, la exclusión transaccional de períodos superpuestos y la publicación de eventos.
 
 La prueba scripts/ui-review/own-rentals.mjs crea cuentas ficticias y verifica alquiler real para los tres roles, listado propio, rechazo del visitante, suplantación de identidad, acceso ajeno, idempotencia, superposición y permisos administrativos. Requiere un origen HTTPS de loopback y ACCOUNT_TEST_POSTGRES_CONTAINER del laboratorio aislado.
 
@@ -115,7 +115,7 @@ Se verificaron 71 pruebas unitarias del frontend y las 2 integraciones optativas
 
 Chrome sobre HTTPS aprobó el recorrido de alquiler para los tres roles, rechazo de visitantes, identidad obtenida del JWT, listado propio, suplantación de customerId, lectura y cancelación ajenas, reintento idempotente y períodos superpuestos. El recorrido existente de autenticación y vehículos también aprobó. El build TypeScript/Vite y 49 operaciones OpenAPI con 275 ejemplos aprobaron.
 
-Se usó un laboratorio Docker aislado con puertos dinámicos porque los puertos del laboratorio anterior estaban ocupados. Los binarios Linux se compilaron localmente usando la superposición temporal ya documentada. El bloqueo de perfiles administrativamente inactivos continúa vigente y la licencia se comprueba al retirar el vehículo.
+Se usó un laboratorio Docker aislado con puertos dinámicos porque los puertos del laboratorio anterior estaban ocupados. Los binarios Linux se compilaron localmente usando la superposición temporal ya documentada. El bloqueo de perfiles administrativamente inactivos continúa vigente y se revalida al retirar el vehículo.
 
 ### Archivos de esta ampliación
 
@@ -163,7 +163,7 @@ El menú y las tarjetas conservan el diseño del panel y se ajustan al rol.
 
 Los servicios aplican estas autorizaciones también a las solicitudes directas.
 Las rutas personales mantienen el alcance de la cuenta incluso para administradores
-y empleados. La licencia vigente sigue siendo necesaria para el retiro.
+y empleados. El retiro revalida el estado activo del cliente.
 Cerrar sesión revoca el refresh y elimina las cookies mediante /v1/auth/logout.
 Las credenciales de aplicación continúan disponibles en el backend para integraciones
 y pruebas técnicas. El frontend utiliza exclusivamente la sesión personal.

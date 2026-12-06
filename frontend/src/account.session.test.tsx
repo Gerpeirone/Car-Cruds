@@ -38,7 +38,7 @@ beforeEach(() => {
       calls.push({ path, init });
       const unauthorized = () =>
         Response.json({ code: "UNAUTHORIZED" }, { status: 401 });
-      if (path === "/v1/customers/"+account.id) return Response.json({id:account.id,name:"Ana",active:true,licenseValidUntil:""});
+      if (path === "/v1/customers/"+account.id) return Response.json({id:account.id,name:"Ana",active:true});
       if (path === "/v1/auth/me")
         return session === "valid" ? Response.json(account) : unauthorized();
       if (path === "/v1/auth/refresh") return session === "valid" ? Response.json(account) : unauthorized();

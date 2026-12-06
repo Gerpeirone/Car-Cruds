@@ -54,7 +54,7 @@ describe("operación pendiente de reserva", () => {
     expect(readPending("cli-001")).toEqual(operation);
     expect(readPending("cli-other")).toBeNull();
     expect(sessionStorage.getItem("carcruds.pending.v1:cli-001")).not.toMatch(
-      /token|credential|license|name/,
+      /token|credential|name/,
     );
     clearPending("cli-001");
     expect(readPending("cli-001")).toBeNull();

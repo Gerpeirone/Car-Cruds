@@ -172,8 +172,7 @@ export const isCustomer = (v: Customer) =>
   !!v &&
   validID(v.id) &&
   typeof v.name === "string" &&
-  typeof v.active === "boolean" &&
-  typeof v.licenseValidUntil === "string";
+  typeof v.active === "boolean";
 export const isVehicle = (v: Vehicle) =>
   !!v &&
   validID(v.vehicleId) &&

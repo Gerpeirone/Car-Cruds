@@ -30,7 +30,7 @@ func (r *Repository) InsertAccount(ctx context.Context, a business.Account, hash
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO customers(id,name,active,license_valid_until) VALUES($1,$2,true,NULL)`, a.ID, a.FirstName+" "+a.LastName)
+	_, err = tx.Exec(ctx, `INSERT INTO customers(id,name,active) VALUES($1,$2,true)`, a.ID, a.FirstName+" "+a.LastName)
 	if err != nil {
 		return err
 	}

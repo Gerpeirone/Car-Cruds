@@ -3,7 +3,6 @@ export interface Customer {
   id: string;
   name: string;
   active: boolean;
-  licenseValidUntil: string;
 }
 export interface Vehicle {
   plate?: string;

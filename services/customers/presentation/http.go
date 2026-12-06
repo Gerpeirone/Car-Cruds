@@ -11,16 +11,14 @@ import (
 
 type Handler struct{ Service *business.Service }
 type Customer struct {
-	Version           int64  `json:"version"`
-	RegisteredAccount bool   `json:"registeredAccount,omitempty"`
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Active            bool   `json:"active"`
-	LicenseValidUntil string `json:"licenseValidUntil"`
+	Version int64  `json:"version"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Active  bool   `json:"active"`
 }
 
 func dto(c business.Customer) Customer {
-	return Customer{Version: c.Version, ID: c.ID, Name: c.Name, Active: c.Active, LicenseValidUntil: c.LicenseValidUntil, RegisteredAccount: c.RegisteredAccount}
+	return Customer{Version: c.Version, ID: c.ID, Name: c.Name, Active: c.Active}
 }
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
@@ -62,16 +60,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var input struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
-			Active  *bool  `json:"active"`
-			License string `json:"licenseValidUntil"`
+			ID     string `json:"id"`
+			Name   string `json:"name"`
+			Active *bool  `json:"active"`
 		}
 		if err := platform.Decode(w, r, &input); err != nil || input.Active == nil {
 			platform.Error(w, 400, "INVALID_INPUT", "Objeto JSON completo requerido.")
 			return
 		}
-		c, err := h.Service.Create(r.Context(), business.Customer{ID: input.ID, Name: input.Name, Active: *input.Active, LicenseValidUntil: input.License})
+		c, err := h.Service.Create(r.Context(), business.Customer{ID: input.ID, Name: input.Name, Active: *input.Active})
 		if err != nil {
 			respondError(w, err)
 			return
@@ -86,14 +83,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Name    string `json:"name"`
 			Active  *bool  `json:"active"`
-			License string `json:"licenseValidUntil"`
 			Version int64  `json:"version"`
 		}
 		if err := platform.Decode(w, r, &input); err != nil || input.Active == nil {
 			platform.Error(w, 400, "INVALID_INPUT", "Datos completos requeridos.")
 			return
 		}
-		c, err := h.Service.Update(r.Context(), business.Customer{ID: strings.TrimPrefix(r.URL.Path, "/v1/customers/"), Name: input.Name, Active: *input.Active, LicenseValidUntil: input.License, Version: input.Version})
+		c, err := h.Service.Update(r.Context(), business.Customer{ID: strings.TrimPrefix(r.URL.Path, "/v1/customers/"), Name: input.Name, Active: *input.Active, Version: input.Version})
 		if err != nil {
 			respondError(w, err)
 			return

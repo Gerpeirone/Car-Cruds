@@ -97,12 +97,8 @@ func (s *Service) prepare(ctx context.Context, actor domain.Actor, input Create)
 	if err != nil {
 		return dependency(err)
 	}
-	eligible := customer.Eligible(period)
-	if actor.AccountID != "" && customer.RegisteredAccount {
-		eligible = customer.ID == actor.AccountID && customer.Active
-	}
-	if !eligible {
-		return Result{Problem: domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente no habilitado durante el período.")}, nil
+	if !customer.Active {
+		return Result{Problem: domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente inactivo.")}, nil
 	}
 	quote, err := s.Fleet.Quote(ctx, input.VehicleID)
 	if err != nil {
@@ -218,8 +214,8 @@ func (s *Service) Pickup(ctx context.Context, actor domain.Actor, id string) (do
 	if err != nil {
 		return r, domain.Fail("DEPENDENCY_UNAVAILABLE", "No se pudo revalidar al conductor.")
 	}
-	if !c.Eligible(r.Period) {
-		return r, domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Conductor no habilitado.")
+	if !c.Active {
+		return r, domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente inactivo.")
 	}
 	return s.Repo.Transition(ctx, actor, id, domain.Active)
 }

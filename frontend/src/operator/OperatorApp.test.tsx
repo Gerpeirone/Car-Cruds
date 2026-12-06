@@ -28,7 +28,6 @@ const customer = {
   id: "cli-001",
   name: "Cliente de prueba",
   active: true,
-  licenseValidUntil: "2099-12-31",
 };
 let role = "admin";
 let status = "RESERVED";
@@ -267,9 +266,6 @@ it("registra un cliente y no expone edición inexistente", async () => {
     await screen.findByLabelText("Nombre completo"),
     "Conductor nuevo",
   );
-  fireEvent.change(screen.getByLabelText("Licencia válida hasta"), {
-    target: { value: "2030-12-31" },
-  });
   await user.click(screen.getByRole("button", { name: /Registrar cliente/ }));
   await screen.findByText(/Perfil disponible/);
   expect(writes[0]).toMatchObject({
@@ -277,7 +273,6 @@ it("registra un cliente y no expone edición inexistente", async () => {
     body: {
       name: "Conductor nuevo",
       active: true,
-      licenseValidUntil: "2030-12-31",
     },
   });
   expect(
@@ -345,22 +340,21 @@ it("mantenimiento incierto sobrevive al nuevo acceso y no repite POST", async ()
   ).not.toContain("secret");
 });
 
-it("actualiza la licencia usando la versión del perfil", async () => {
+it("actualiza el estado usando la versión del perfil", async () => {
   const user = userEvent.setup();
   mount("/operador/clientes/cli-001");
   await login(user);
-  const license = await screen.findByLabelText("Licencia válida hasta");
-  fireEvent.change(license, { target: { value: "2029-12-31" } });
+  const active = await screen.findByLabelText("Cliente activo");
+  await user.click(active);
   await user.click(
-    screen.getByRole("button", { name: "Guardar perfil y licencia" }),
+    screen.getByRole("button", { name: "Guardar perfil" }),
   );
   expect(writes).toContainEqual({
     path: "/v1/customers/cli-001",
     method: "PUT",
     body: {
       name: customer.name,
-      active: true,
-      licenseValidUntil: "2029-12-31",
+      active: false,
       version: 1,
     },
   });

@@ -4,15 +4,12 @@ import (
 	"context"
 	"regexp"
 	"strings"
-	"time"
 )
 
 type Customer struct {
-	ID, Name          string
-	Version           int64
-	RegisteredAccount bool
-	Active            bool
-	LicenseValidUntil string
+	ID, Name string
+	Version  int64
+	Active   bool
 }
 type Problem struct{ Code, Message string }
 
@@ -30,11 +27,10 @@ var Identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 func (s *Service) Create(ctx context.Context, c Customer) (Customer, error) {
 	c.Name = strings.TrimSpace(c.Name)
-	date, err := time.Parse("2006-01-02", c.LicenseValidUntil)
-	if !Identifier.MatchString(c.ID) || len(c.Name) < 1 || len(c.Name) > 200 || err != nil || date.Format("2006-01-02") != c.LicenseValidUntil {
-		return Customer{}, &Problem{"INVALID_INPUT", "Identificador, nombre y fecha de licencia válidos requeridos."}
+	if !Identifier.MatchString(c.ID) || len(c.Name) < 1 || len(c.Name) > 200 {
+		return Customer{}, &Problem{"INVALID_INPUT", "Identificador y nombre válidos requeridos."}
 	}
-	if err = s.Repo.Create(ctx, c); err != nil {
+	if err := s.Repo.Create(ctx, c); err != nil {
 		return Customer{}, err
 	}
 	return c, nil
@@ -54,9 +50,8 @@ func (s *Service) List(ctx context.Context, page int) ([]Customer, error) {
 
 func (s *Service) Update(ctx context.Context, c Customer) (Customer, error) {
 	c.Name = strings.TrimSpace(c.Name)
-	date, err := time.Parse("2006-01-02", c.LicenseValidUntil)
-	if !Identifier.MatchString(c.ID) || len(c.Name) < 1 || len(c.Name) > 200 || c.Version < 1 || (c.LicenseValidUntil != "" && (err != nil || date.Format("2006-01-02") != c.LicenseValidUntil)) {
-		return Customer{}, &Problem{"INVALID_INPUT", "Nombre, versión y licencia válidos requeridos."}
+	if !Identifier.MatchString(c.ID) || len(c.Name) < 1 || len(c.Name) > 200 || c.Version < 1 {
+		return Customer{}, &Problem{"INVALID_INPUT", "Nombre y versión válidos requeridos."}
 	}
 	return s.Repo.Update(ctx, c)
 }

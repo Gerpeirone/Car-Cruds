@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Car Cruds — Alquileres: API propia implementada",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Contrato del backend propio al 13 de octubre de 2026. Describe las operaciones implementadas en services/rentals y conserva separado openapi-v1.json, correspondiente al mock histórico. Reservas, agenda e idempotencia se almacenan en PostgreSQL propio; las verificaciones de cliente y tarifa consultan Clientes y Flota por HTTP. El presupuesto de operación es de hasta 5 segundos y cada llamada de dependencia usa hasta 1 segundo dentro del tiempo restante. Las fechas son días calendario de la sucursal America/Buenos_Aires; el período [startsOn, endsOn) dura entre 1 y 30 días. Los importes son enteros int64 en centavos de ARS. Los ejemplos son ilustrativos y sus fechas deben ajustarse al día de ejecución. Esta descripción de la API no acredita publicación externa, aceptación de la entrega ni compatibilidad con clínica o gimnasio. Referencias: [SPEC](../../SPEC.md), [D4](../adr/ADR-004-consistencia-concurrencia.md), [D5](../adr/ADR-016-comunicacion-v2.md)."
   },
   "x-contract-status": "implemented-own-api",
@@ -282,7 +282,7 @@
         ],
         "operationId": "createRentalReservation",
         "summary": "Confirmar una reserva idempotente",
-        "description": "Roles admin y service pueden reservar para cualquier cliente; client solo para su CustomerID autenticado. El cliente debe estar activo y su licencia cubrir al menos el último día ocupado (endsOn − 1 día). El vehículo debe estar activo y el importe esperado coincidir con tarifa diaria × días. La aplicación de origen queda asociada internamente a la reserva y no se recibe como dato del cuerpo. Agenda y respuesta idempotente se confirman en una transacción local. Una exclusión PostgreSQL impide reservas o mantenimientos solapados, también entre instancias. La clave se delimita por aplicación autenticada + operación de creación + Idempotency-Key. Misma clave y los mismos valores de los cinco campos, aunque cambien el orden JSON o los espacios, recuperan el estado HTTP y la respuesta originales antes de revalidar fechas, cliente o tarifa. Una reserva cancelada, retirada o devuelta conserva la respuesta original RESERVED de su creación; GET obtiene su estado actual. Otra carga con la misma clave produce 409 IDEMPOTENCY_KEY_REUSED. Se conservan también los rechazos de negocio registrados (fechas inválidas, recurso inexistente, precio, agenda o habilitación); para corregir la intención se usa una clave nueva. Errores de autenticación, permisos, formato, clave y tipo de contenido se resuelven antes de registrar la intención. Una falla técnica antes del commit no consume la clave. Ante respuesta perdida o 503, reintentar la misma intención con la misma clave para recuperar un posible commit. La retención es durable, atraviesa reinicios y actualmente no tiene purga automática.",
+        "description": "Roles admin, employee y service pueden reservar para cualquier cliente; client solo para su CustomerID autenticado. El cliente debe existir y estar activo. El vehículo debe estar activo y el importe esperado coincidir con tarifa diaria × días. La aplicación de origen queda asociada internamente a la reserva y no se recibe como dato del cuerpo. Agenda y respuesta idempotente se confirman en una transacción local. Una exclusión PostgreSQL impide reservas o mantenimientos solapados, también entre instancias. La clave se delimita por aplicación autenticada + operación de creación + Idempotency-Key. Misma clave y los mismos valores de los cinco campos, aunque cambien el orden JSON o los espacios, recuperan el estado HTTP y la respuesta originales antes de revalidar fechas, cliente o tarifa. Una reserva cancelada, retirada o devuelta conserva la respuesta original RESERVED de su creación; GET obtiene su estado actual. Otra carga con la misma clave produce 409 IDEMPOTENCY_KEY_REUSED. Se conservan también los rechazos de negocio registrados (fechas inválidas, recurso inexistente, precio, agenda o habilitación); para corregir la intención se usa una clave nueva. Errores de autenticación, permisos, formato, clave y tipo de contenido se resuelven antes de registrar la intención. Una falla técnica antes del commit no consume la clave. Ante respuesta perdida o 503, reintentar la misma intención con la misma clave para recuperar un posible commit. La retención es durable, atraviesa reinicios y actualmente no tiene purga automática.",
         "x-roles": [
           "admin",
           "employee",
@@ -442,7 +442,7 @@
             }
           },
           "422": {
-            "description": "CUSTOMER_NOT_ELIGIBLE: cliente inactivo o licencia insuficiente para el período.",
+            "description": "CUSTOMER_NOT_ELIGIBLE: cliente inactivo.",
             "content": {
               "application/json": {
                 "schema": {
@@ -637,7 +637,7 @@
         ],
         "operationId": "pickUpRentalVehicle",
         "summary": "Registrar el retiro del vehículo",
-        "description": "Solo admin y service. Requiere RESERVED y que el día de America/Buenos_Aires esté dentro de [startsOn, endsOn); vuelve a validar habilitación y licencia del cliente. La transición a ACTIVE impide un segundo alquiler activo para ese vehículo, incluso si un alquiler anterior venció su período previsto. Repetir sobre ACTIVE devuelve 200 con el estado actual sin repetir la transición. CANCELLED o COMPLETED producen 409 INVALID_STATE. No requiere cuerpo ni Idempotency-Key.",
+        "description": "Solo admin, employee y service. Requiere RESERVED y que el día de America/Buenos_Aires esté dentro de [startsOn, endsOn); vuelve a validar estado activo del cliente. La transición a ACTIVE impide un segundo alquiler activo para ese vehículo, incluso si un alquiler anterior venció su período previsto. Repetir sobre ACTIVE devuelve 200 con el estado actual sin repetir la transición. CANCELLED o COMPLETED producen 409 INVALID_STATE. No requiere cuerpo ni Idempotency-Key.",
         "x-roles": [
           "admin",
           "employee",
@@ -1350,7 +1350,7 @@
             }
           },
           "422": {
-            "description": "CUSTOMER_NOT_ELIGIBLE: cliente inactivo o licencia insuficiente para el período.",
+            "description": "CUSTOMER_NOT_ELIGIBLE: cliente inactivo.",
             "content": {
               "application/json": {
                 "schema": {

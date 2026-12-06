@@ -55,3 +55,5 @@ D4 no integra el listado específico de ADR de entrega 2, pero es obligatoria en
 El mock y contrato históricos se conservan. Los acuerdos externos del gimnasio de Pablo y hospital de Octi están pendientes en [INTEGRACIONES](../INTEGRACIONES.md); las referencias a Clínica identifican ese hospital.
 
 - [ADR-022 Autenticación JWT](ADR-022-autenticacion-jwt.md).
+
+[ADR-023 — Retirada de licencias](ADR-023-retirada-licencias.md) revisa el alcance de Clientes y Alquileres y conserva datos históricos. Sustituye únicamente las menciones de licencia de ADR-001/003/014/015.

@@ -50,10 +50,10 @@ Contrato: [customers-openapi.json](contracts/customers-openapi.json). Implementa
 | Método y ruta | Finalidad y entradas | Resultado y permisos |
 | --- | --- | --- |
 | `GET /v1/customers` | Lista operativa con page desde 1 | `200`, objeto `items` con hasta 50 perfiles por página, ordenados por `id`, incluidos inactivos. `admin`, `employee`, `service` |
-| `POST /v1/customers` | Alta con `id`, `name`, `active` explícito y `licenseValidUntil` | `201`, perfil registrado. `admin`, `employee`. `400` por datos inválidos; `409 CONFLICT` por identificador existente |
-| `GET /v1/customers/{id}` | Consulta de perfil por identificador | `200`, perfil con actividad y licencia. `admin`/`employee`/`service` para cualquiera; `client` solo su perfil. Ajeno o inexistente: `404` |
+| `POST /v1/customers` | Alta con `id`, `name` y `active` explícito | `201`, perfil registrado. `admin`, `employee`. `400` por datos inválidos; `409 CONFLICT` por identificador existente |
+| `GET /v1/customers/{id}` | Consulta de perfil por identificador | `200`, perfil con nombre, actividad y versión. `admin`/`employee`/`service` para cualquiera; `client` solo su perfil. Ajeno o inexistente: `404` |
 
-El alta registra la licencia, sin garantizar que esté vigente: Alquileres valida la elegibilidad durante la reserva y el retiro. No hay endpoints implementados para modificar/eliminar clientes ni para leer su historial; la proyección de alquileres completados se actualiza por mensajería.
+El alta requiere nombre y estado explícito. ADMIN y EMPLOYEE pueden actualizar el nombre y estado mediante PUT con control optimista de versión. Alquileres exige cliente activo al reservar y retirar. No hay eliminación física ni consulta directa de la proyección de historial; los alquileres se consultan desde Reservas y la proyección se actualiza por mensajería.
 
 ## 4. Flota — 7 operaciones
 
@@ -200,13 +200,13 @@ POST /v1/auth/refresh consume la cookie refresh y devuelve perfil y cookies rota
 - `GET /v1/me/reservations/{id}` consulta una reserva propia.
 - `DELETE /v1/me/reservations/{id}` cancela una reserva propia según las transiciones vigentes.
 
-Estas rutas aceptan client, employee y admin con sesión JWT. Las credenciales de aplicación conservan las rutas administrativas originales. En la superficie propia, un administrador también queda limitado a sus reservas. La habilitación de licencia se exige al retiro, mientras que toda cuenta activa puede reservar inmediatamente después del registro.
+Estas rutas aceptan client, employee y admin con sesión JWT. Las credenciales de aplicación conservan las rutas administrativas originales. En la superficie propia, un administrador también queda limitado a sus reservas. Toda cuenta activa puede reservar inmediatamente después del registro. El retiro revalida el estado activo del cliente.
 
 ## Operaciones de gestión completadas en la auditoría
 
 | Método y ruta | Interfaz | Autorización y consistencia |
 | --- | --- | --- |
-| `PUT /v1/customers/{id}` | Clientes → Gestionar perfil | ADMIN y EMPLOYEE. Estado, nombre y licencia. Control optimista mediante version. |
+| `PUT /v1/customers/{id}` | Clientes → Gestionar perfil | ADMIN y EMPLOYEE. Estado y nombre. Control optimista mediante version. |
 | `GET /v1/maintenance` | Mantenimiento → Agenda | ADMIN, EMPLOYEE y service. vehicleId obligatorio, page desde 1, páginas de 50 períodos. |
 | `GET /v1/admin/accounts` | Personal → Cuentas y roles | ADMIN. Paginación de 50 cuentas por page. |
 | `PUT /v1/admin/accounts/{id}` | Personal → Cuentas y roles | ADMIN. expectedRole, transacción serializada y protección del último administrador. |

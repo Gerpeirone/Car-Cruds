@@ -116,7 +116,7 @@ const messages: Record<string, string> = {
   INVALID_STATE:
     "El estado de la reserva cambió y ya no permite esta acción. Consultá su estado actual.",
   CUSTOMER_NOT_ELIGIBLE:
-    "El conductor no está habilitado para este alquiler. Consultá el estado de tu perfil con el equipo.",
+    "Tu perfil de cliente está inactivo. Consultá su estado con el equipo.",
   SEARCH_UNAVAILABLE:
     "La búsqueda está temporalmente fuera de servicio. Podés reintentar o consultar el catálogo sin texto.",
   NETWORK_ERROR:

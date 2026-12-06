@@ -21,7 +21,7 @@ func (d *fixtureDeps) Get(context.Context, string) (domain.Customer, error) {
 	if d.unavailable {
 		return domain.Customer{}, errors.New("offline")
 	}
-	return domain.Customer{ID: "cli-001", Active: true, LicenseValidUntil: "2099-12-31"}, nil
+	return domain.Customer{ID: "cli-001", Active: true}, nil
 }
 func (d *fixtureDeps) Quote(context.Context, string) (domain.Quote, error) {
 	if d.unavailable {
