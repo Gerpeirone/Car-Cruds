@@ -1,0 +1,114 @@
+{
+  "baseURL": "http://localhost:64592",
+  "at": "2026-12-06T15:25:22.299Z",
+  "results": [
+    {
+      "name": "Registro validado, sesión, perfil, cierre y nuevo ingreso",
+      "status": "PASS",
+      "detail": {
+        "accountId": "7ceca182-0f65-4184-afea-32ce3b2b822e"
+      }
+    },
+    {
+      "name": "ADMIN crea, edita y vuelve a consultar todos los campos de vehículo",
+      "status": "PASS",
+      "detail": {
+        "vehicleId": "auto-47cb02c5",
+        "version": 2
+      }
+    },
+    {
+      "name": "EMPLOYEE registra cliente y actualiza licencia con persistencia",
+      "status": "PASS",
+      "detail": {
+        "customerId": "cli-5a5e5d69",
+        "version": 2
+      }
+    },
+    {
+      "name": "EMPLOYEE crea reserva, recupera respuesta perdida, lista, entrega y devolución",
+      "status": "PASS",
+      "detail": {
+        "reservationId": "d430d2d1-d176-4642-b3a2-0460ad1d6eb0",
+        "status": "COMPLETED",
+        "sameIdAfterRetry": true
+      }
+    },
+    {
+      "name": "EMPLOYEE recupera mantenimiento tras pérdida de respuesta y consulta agenda persistida",
+      "status": "PASS",
+      "detail": {
+        "maintenanceId": "c3f92c70-e086-5830-b291-0e7c81792bc1",
+        "sameIdAfterRetry": true
+      }
+    },
+    {
+      "name": "CUSTOMER busca, filtra, ordena y recorre el catálogo real",
+      "status": "PASS",
+      "detail": {
+        "indexedVehicle": "auto-47cb02c5"
+      }
+    },
+    {
+      "name": "ADMIN gestiona cuentas y roles desde Personal",
+      "status": "PASS",
+      "detail": {
+        "accountId": "7ceca182-0f65-4184-afea-32ce3b2b822e",
+        "restoredRole": "client"
+      }
+    },
+    {
+      "name": "ADMIN crea, consulta y modifica un empleado",
+      "status": "PASS",
+      "detail": {
+        "employeeId": "42728fe3-b1d9-417e-8721-671f87db1bf3"
+      }
+    },
+    {
+      "name": "Hospital guarda vínculo e intención local y permite consultar la solicitud",
+      "status": "PASS",
+      "detail": {
+        "unconfiguredStatus": 503,
+        "requestId": "2ecf10f2-db0d-4ba9-9ed5-318a9662a36e",
+        "externalStatus": "Sin proveedor configurado; envío externo pendiente"
+      }
+    },
+    {
+      "name": "Gimnasio permite informe por período e historial de evidencia recibida",
+      "status": "PASS",
+      "detail": {
+        "period": "2026-11",
+        "source": "Informe e historial del backend real; ausencia de evidencia mostrada como dato faltante"
+      }
+    },
+    {
+      "name": "ADMIN baja lógica de empleado y vehículo, preservando historia",
+      "status": "PASS",
+      "detail": {
+        "employeeActive": false,
+        "vehicleActive": false
+      }
+    }
+  ],
+  "additionalChecks": {
+    "roleBrowser": "roles.mjs PASS para ADMIN, EMPLOYEE y CUSTOMER; alquiler propio, aislamiento, escrituras de flota y mantenimiento protegidos",
+    "frontend": "76 pruebas aprobadas, incluidas dos con servicios reales",
+    "backend": "Suite Go y go vet aprobados; PostgreSQL real para perfiles, roles, concurrencia e idempotencia",
+    "contracts": "53 operaciones, 288 ejemplos y cobertura contra handlers aprobados",
+    "legacyVehicles": "Prueba de actualización explícita y conservación de consumidores anteriores aprobada",
+    "layout": {
+      "viewports": [
+        1440,
+        390
+      ],
+      "routes": [
+        "/operador/reservas/nueva",
+        "/operador/mantenimiento",
+        "/operador/cuentas"
+      ],
+      "horizontalOverflow": 0
+    },
+    "fixtures": "Bajas lógicas de los vehículos y empleados adicionales creados durante la auditoría; historia conservada",
+    "externalHospital": "Pendiente. CLINIC_BASE_URL y CLINIC_API_KEY sin configurar. La prueba local verifica 503 visible y solicitud persistida."
+  }
+}
