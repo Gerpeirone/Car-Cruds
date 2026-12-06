@@ -1,5 +1,120 @@
 # Auditoría frontend y backend de Car-Cruds
 
+## Estado de la revisión final
+
+La corrección de esta revisión se registró en daf9604.
+
+**Auditoría abierta.** Quedan tres recorridos del Hospital implementados en código
+cuya validación completa requiere el proveedor real. La revisión conserva la
+evidencia de 6b2c349 y comprueba las brechas pendientes mediante
+[la evidencia de cierre](evidence/auditoria-cierre-2026-12-06.json).
+
+| Indicador | Cantidad |
+| --- | --- |
+| Operaciones HTTP auditadas | 53 |
+| Recorridos de negocio humanos inventariados | 26 |
+| Recorridos completos y verificados | 23 |
+| Recorridos corregidos desde el inicio de la auditoría | 10 |
+| Recorridos corregidos en esta revisión | 1 |
+| Recorridos implementados con validación externa pendiente | 3 |
+
+Cada recorrido agrupa una función de usuario que puede utilizar varias operaciones
+HTTP. La matriz de 53 operaciones continúa más adelante. Las diez correcciones
+incluyen las realizadas en 0fe7c5a y la continuidad por usuario de esta revisión.
+
+| ID | Funcionalidad | Estado final | Corregida durante la auditoría | Evidencia |
+| --- | --- | --- | --- | --- |
+| F01 | Registro de cuenta | Completa y verificada | No | B01 |
+| F02 | Ingreso, renovación y cierre de sesión | Completa y verificada | No | B01, account.session.test.tsx |
+| F03 | Autorización por roles y rechazo de API directa | Completa y verificada | No | roles.mjs y R04/R07 |
+| F04 | Catálogo y ficha de vehículos | Completa y verificada | No | B02/B06 |
+| F05 | Búsqueda, filtros, ordenamiento y paginación | Completa y verificada | No | B06 |
+| F06 | Disponibilidad y cotización | Completa y verificada | No | B04, roles.mjs |
+| F07 | Creación de reserva propia para los tres roles | Completa y verificada | No | roles.mjs |
+| F08 | Listado y consulta de alquileres propios | Completa y verificada | Sí | roles.mjs, live.test.tsx |
+| F09 | Cancelación de reservas propias | Completa y verificada | No | roles.mjs |
+| F10 | Reserva operativa para un conductor | Completa y verificada | Sí | B04 |
+| F11 | Consulta operativa por cliente y código | Completa y verificada | Sí | B04 |
+| F12 | Entrega de vehículo | Completa y verificada | No | B04, roles.mjs |
+| F13 | Devolución de vehículo | Completa y verificada | No | B04, roles.mjs |
+| F14 | Alta, edición y baja lógica de flota | Completa y verificada | Sí | B02/B11 y prueba de compatibilidad histórica |
+| F15 | Alta, consulta y paginación de clientes | Completa y verificada | Sí | B03 y pruebas de PostgreSQL |
+| F16 | Actualización de perfil, estado y licencia | Completa y verificada | Sí | B03 y control optimista en PostgreSQL |
+| F17 | Programación y consulta de mantenimiento | Completa y verificada | Sí | B05 y R02/R05 |
+| F18 | Recuperación idempotente y continuidad por usuario | Completa y verificada | Sí | B04/B05 y R01/R02/R03/R05 |
+| F19 | Alta, consulta, modificación y baja de empleados | Completa y verificada | No | B08/B11 y PostgreSQL real de Empleados |
+| F20 | Administración de cuentas y roles | Completa y verificada | Sí | B07 y protección del último ADMIN |
+| F21 | Vinculación e intención local de turno | Completa y verificada | Sí | B09 |
+| F22 | Envío, confirmación y conciliación con Hospital | Pendiente de prueba con proveedor | No | Pendiente de URL, clave y paciente autorizado |
+| F23 | Catálogo real de médicos | Pendiente de prueba con proveedor | No | Pendiente de conexión autorizada al Hospital |
+| F24 | Facturación real del Hospital | Pendiente de prueba con proveedor | No | Pendiente de conexión autorizada al Hospital |
+| F25 | Informe clínico y seguimiento local | Completa y verificada | No | B09 y pruebas de adaptador/PostgreSQL |
+| F26 | Informe, evidencia e historial de Gimnasio | Completa y verificada | No | B10 y R06 con callback HTTP y PostgreSQL reales |
+
+### Corrección de continuidad de operaciones
+
+Las claves de reservas operativas y mantenimiento en sessionStorage incluyen el
+identificador de la cuenta autenticada. Una nueva sesión de otro operador
+conserva las referencias originales y utiliza su propio espacio de recuperación.
+El operador original recupera el mismo identificador persistido al volver a
+ingresar. Los permisos y la identidad continúan siendo verificados por el backend.
+
+Las referencias de versiones anteriores sin usuario se mantienen disponibles
+para revisión de reservas o agenda desde la web. Se retiran de la pestaña
+únicamente tras una acción explícita de revisión. Una referencia que ya pertenece
+a la cuenta tiene prioridad sobre esas referencias anteriores.
+
+### Verificaciones nuevas
+
+| Evidencia | Resultado |
+| --- | --- |
+| R01 | EMPLOYEE genera una reserva con respuesta perdida. ADMIN ingresa en la misma pestaña y conserva la referencia del otro usuario sin recuperarla |
+| R02 | ADMIN genera un mantenimiento con respuesta perdida. EMPLOYEE ingresa sin apropiarse de esa recuperación |
+| R03 | EMPLOYEE vuelve a ingresar, recupera el mismo ID de reserva y la cancela desde la web |
+| R04 | Siete operaciones de API administrativa devuelven 403 para EMPLOYEE |
+| R05 | ADMIN recupera el mismo ID de mantenimiento y consulta la agenda persistida |
+| R06 | El contrato del Gimnasio recibe dos versiones por HTTP. ADMIN consulta el historial real y lo conserva tras recargar. La repetición no vuelve a aplicar gastos y ADMIN recibe 403 al intentar actuar como emisor |
+| R07 | CUSTOMER recibe acceso denegado en el panel y 403 en siete operaciones de gestión por API. Mantiene consulta de sus alquileres propios |
+| R08 | Seis llamadas directas de EMPLOYEE y CUSTOMER con X-Role, X-User-Id, X-Customer-Id y X-Forwarded-User administrativos falsificados recibieron 403. La sesión conservó su identidad real |
+
+R06 utiliza un emisor de laboratorio con la credencial técnica del contrato
+existente y PostgreSQL real. El navegador ADMIN recibe los datos desde el Gateway.
+Esta prueba comprueba la recepción, persistencia y visualización locales del
+intercambio. La operación conjunta contra el sistema externo del equipo Gimnasio
+conserva la evidencia histórica y requiere coordinación externa para repetirla.
+
+Se aprobaron 20 pruebas seleccionadas del operador, que incluyen cuatro casos
+nuevos de aislamiento y compatibilidad con referencias anteriores. También
+aprobaron 27 pruebas de Personal, integraciones y sesión. Las pruebas de Empleados
+con PostgreSQL real verificaron persistencia, recepción HTTP del Gimnasio,
+versiones, duplicados, concurrencia, intención clínica y recuperación del
+adaptador. Las 76 pruebas históricas y sus dos integraciones reales continúan
+identificadas en la evidencia anterior.
+
+### Construcción limpia y entorno
+
+La construcción canónica de las ocho imágenes de aplicación finalizó con código
+0 usando --pull y --no-cache. El frontend definitivo se construyó de nuevo con
+esos mismos indicadores tras corregir el tipado de las pruebas nuevas. Docker Hub
+respondió durante esta revisión. Los hashes de los registros locales se conservan
+en la evidencia. Los registros completos están en output/clean-compose-build.log
+y output/clean-compose-web-final.log, fuera del repositorio.
+
+La instancia cc-own-rentals conserva sus recursos y bases existentes. Se actualizó
+el contenedor web del mismo proyecto. No se crearon instancias adicionales ni se
+eliminaron volúmenes o bases de datos. La URL de prueba es
+http://localhost:64592/iniciar-sesion.
+
+### Pendientes que mantienen abierta la auditoría
+
+F22, F23 y F24 requieren CLINIC_BASE_URL, CLINIC_API_KEY y pacientes de prueba
+autorizados para confirmar el recorrido con el Hospital. Las variables siguen
+sin configurar en el archivo local y el contenedor. Los adaptadores y pantallas
+están implementados y sus pruebas locales pasan. El error 503 visible y la
+persistencia de la intención no acreditan una confirmación del proveedor.
+
+La integración a main queda reservada a la revisión y aprobación del usuario.
+
 ## Alcance y método
 
 Auditoría iniciada desde d5f25f1 sobre feature/auth-security-improvements.
@@ -48,7 +163,7 @@ de los tres roles. La evidencia registrada se detalla al final del documento.
 Una operación automática puede sostener una funcionalidad visible sin requerir
 una pantalla independiente.
 
-| Funcionalidad | Microservicio responsable | Endpoint | Pantalla o componente | Roles autorizados | Estado anterior | Corrección realizada | Estado final | Evidencia de pruebas |
+| Funcionalidad | Microservicio responsable | Endpoint | Pantalla del frontend | Roles autorizados | Estado inicial | Corrección realizada | Estado final | Evidencia de pruebas |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Vincular empleado activo y paciente verificado | Empleados / Hospital | POST /v1/employees/clinic/patient-links | Clinic / ClinicRequestView / ClinicBilling · /operador/hospital | ADMIN | Disponible | Conservado. selector de empleados permite avanzar por páginas | Persistencia local verificada | B09 y pruebas PostgreSQL de Empleados |
 | Guardar intención durable y referencia local estable | Empleados / Hospital | POST /v1/employees/clinic/requests | Clinic / ClinicRequestView / ClinicBilling · /operador/hospital | ADMIN | Disponible | Recorrido conservado | Persistencia local verificada | B09 y pruebas PostgreSQL de Empleados |
@@ -78,8 +193,8 @@ una pantalla independiente.
 | Estado laboral de un empleado conocido | Empleados | GET /v1/employees/{id}/status | Consulta compartida o diagnóstico de integración. estado laboral visible en Staff | ADMIN / Gimnasio / service técnico | Disponible | Recorrido conservado | Integración automática / técnica | Pruebas HTTP de Empleados. B08 para estado laboral |
 | Informar integraciones todavía no configuradas | Empleados | GET /v1/employees/integrations | Consulta compartida o diagnóstico de integración. estado laboral visible en Staff | ADMIN / service técnico | Disponible | Recorrido conservado | Integración automática / técnica | Pruebas HTTP de Empleados. B08 para estado laboral |
 | Recibir evidencia del gimnasio en Car Cruds | Empleados | POST /v1/employees/membership-evidence | Recepción automática del emisor Gimnasio | Gimnasio | Disponible | Recorrido conservado | Integración máquina a máquina. exenta de formulario | Pruebas HTTP y PostgreSQL de Empleados. productor externo pendiente |
-| Informe interno de membresías, uso y gastos | Empleados | GET /v1/employees/reports/memberships | Memberships / MembershipHistory · /operador/gimnasio | ADMIN / service técnico | Disponible | Recorrido conservado | Implementada | B10. Integrations.test.tsx y pruebas de recepción |
-| Historial de evidencia de membresía de un empleado | Empleados | GET /v1/employees/{id}/membership-evidence | Memberships / MembershipHistory · /operador/gimnasio | ADMIN | Disponible | Recorrido conservado | Implementada | B10. Integrations.test.tsx y pruebas de recepción |
+| Informe interno de membresías, uso y gastos | Empleados | GET /v1/employees/reports/memberships | Memberships / MembershipHistory · /operador/gimnasio | ADMIN / service técnico | Disponible | Recorrido conservado | Implementada | B10, R06, Integrations.test.tsx y recepción con PostgreSQL real |
+| Historial de evidencia de membresía de un empleado | Empleados | GET /v1/employees/{id}/membership-evidence | Memberships / MembershipHistory · /operador/gimnasio | ADMIN | Disponible | Recorrido conservado | Implementada | B10, R06, Integrations.test.tsx y recepción con PostgreSQL real |
 | Listar el catálogo fuente | Flota | GET /v1/vehicles | Fleet / VehicleEditor y Catalog / VehicleDetail | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B02, B06, B11. MongoDB y pruebas de versión |
 | Registrar un vehículo y su cambio de catálogo | Flota | POST /v1/vehicles | Fleet / VehicleEditor y Catalog / VehicleDetail | ADMIN / service técnico | Disponible | Recorrido conservado | Implementada | B02, B06, B11. MongoDB y pruebas de versión |
 | Buscar vehículos en el índice Solr | Flota | GET /v1/vehicles/search | Fleet / VehicleEditor y Catalog / VehicleDetail | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B02, B06, B11. MongoDB y pruebas de versión |
@@ -91,14 +206,14 @@ una pantalla independiente.
 | Leer métricas Prometheus de una instancia | Plataforma / Gateway | GET /internal/metrics | Infraestructura o sesión interna | ADMIN / service técnico | Disponible | Recorrido conservado | Técnica, exenta de pantalla | Suite Go de plataforma y gateway |
 | Consultar el acceso autenticado | Plataforma / Gateway | GET /v1/session | Infraestructura o sesión interna | ADMIN / CUSTOMER / Gimnasio / service técnico | Disponible | Recorrido conservado | Técnica, exenta de pantalla | Suite Go de plataforma y gateway |
 | Consultar disponibilidad y precio | Alquileres | GET /v1/availability | VehicleDetail y ReservationCreate | CUSTOMER / EMPLOYEE / ADMIN / service técnico | Disponible | Recorrido conservado | Implementada | B04, B06 y roles.mjs |
-| Listar las reservas del conductor | Alquileres | GET /v1/reservations | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Listado solo disponible por API | Listado paginado por conductor, enlazado desde Clientes | Implementada | B04. idempotencia, consulta, retiro y devolución reales |
-| Confirmar una reserva idempotente | Alquileres | POST /v1/reservations | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Creación operativa sin formulario | Formulario con cliente, vehículo, disponibilidad, importe y recuperación | Implementada | B04. idempotencia, consulta, retiro y devolución reales |
-| Consultar el estado actual de una reserva | Alquileres | GET /v1/reservations/{id} | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B04. idempotencia, consulta, retiro y devolución reales |
-| Cancelar una reserva pendiente de retiro | Alquileres | DELETE /v1/reservations/{id} | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B04. idempotencia, consulta, retiro y devolución reales |
-| Registrar el retiro del vehículo | Alquileres | POST /v1/reservations/{id}/pickup | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / service técnico | Disponible | Recorrido conservado | Implementada | B04. idempotencia, consulta, retiro y devolución reales |
-| Registrar la devolución del vehículo | Alquileres | POST /v1/reservations/{id}/return | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / service técnico | Disponible | Recorrido conservado | Implementada | B04. idempotencia, consulta, retiro y devolución reales |
-| Bloquear un período por mantenimiento | Alquileres | POST /v1/maintenance | Maintenance · /operador/mantenimiento | ADMIN / EMPLOYEE / service técnico | Sin consulta y sin recuperación después de respuesta perdida | Agenda paginada y reenvío idempotente con clave estable | Implementada | B05. concurrencia real PostgreSQL |
-| Consultar agenda de mantenimiento | Alquileres | GET /v1/maintenance | Maintenance · /operador/mantenimiento | ADMIN / EMPLOYEE / service técnico | Sin consulta y sin recuperación después de respuesta perdida | Agenda paginada y reenvío idempotente con clave estable | Implementada | B05. concurrencia real PostgreSQL |
+| Listar las reservas del conductor | Alquileres | GET /v1/reservations | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Listado solo disponible por API | Listado paginado por conductor, enlazado desde Clientes | Implementada | B04, R01/R03, idempotencia, consulta, retiro y devolución reales |
+| Confirmar una reserva idempotente | Alquileres | POST /v1/reservations | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Creación operativa sin formulario | Formulario con cliente, vehículo, disponibilidad, importe y recuperación | Implementada | B04, R01/R03, idempotencia, consulta, retiro y devolución reales |
+| Consultar el estado actual de una reserva | Alquileres | GET /v1/reservations/{id} | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B04, R01/R03, idempotencia, consulta, retiro y devolución reales |
+| Cancelar una reserva pendiente de retiro | Alquileres | DELETE /v1/reservations/{id} | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / CUSTOMER / service técnico | Disponible | Recorrido conservado | Implementada | B04, R01/R03, idempotencia, consulta, retiro y devolución reales |
+| Registrar el retiro del vehículo | Alquileres | POST /v1/reservations/{id}/pickup | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / service técnico | Disponible | Recorrido conservado | Implementada | B04, R01/R03, idempotencia, consulta, retiro y devolución reales |
+| Registrar la devolución del vehículo | Alquileres | POST /v1/reservations/{id}/return | Reservations, ReservationList y ReservationCreate · /operador/reservas | ADMIN / EMPLOYEE / service técnico | Disponible | Recorrido conservado | Implementada | B04, R01/R03, idempotencia, consulta, retiro y devolución reales |
+| Bloquear un período por mantenimiento | Alquileres | POST /v1/maintenance | Maintenance · /operador/mantenimiento | ADMIN / EMPLOYEE / service técnico | Sin consulta y sin recuperación después de respuesta perdida | Agenda paginada y reenvío idempotente con clave estable | Implementada | B05, R02/R05 y concurrencia real PostgreSQL |
+| Consultar agenda de mantenimiento | Alquileres | GET /v1/maintenance | Maintenance · /operador/mantenimiento | ADMIN / EMPLOYEE / service técnico | Sin consulta y sin recuperación después de respuesta perdida | Agenda paginada y reenvío idempotente con clave estable | Implementada | B05, R02/R05 y concurrencia real PostgreSQL |
 | Operación de alquiler propio | Alquileres | GET /v1/me/reservations | MyRentals, Checkout, Lookup y ReservationDetail · /cuenta | CUSTOMER / EMPLOYEE / ADMIN | Disponible | Recorrido conservado | Implementada | roles.mjs para ADMIN, EMPLOYEE y CUSTOMER. live.test.tsx |
 | Operación de alquiler propio | Alquileres | POST /v1/me/reservations | MyRentals, Checkout, Lookup y ReservationDetail · /cuenta | CUSTOMER / EMPLOYEE / ADMIN | Disponible | Recorrido conservado | Implementada | roles.mjs para ADMIN, EMPLOYEE y CUSTOMER. live.test.tsx |
 | Operación de alquiler propio | Alquileres | GET /v1/me/reservations/{id} | MyRentals, Checkout, Lookup y ReservationDetail · /cuenta | CUSTOMER / EMPLOYEE / ADMIN | Disponible | Acceso directo a consulta desde navegación de Cuenta | Implementada | roles.mjs para ADMIN, EMPLOYEE y CUSTOMER. live.test.tsx |
@@ -197,3 +312,25 @@ ROLES_TEST_URL permite seleccionar un origen de loopback. audit.mjs genera el
 informe local en output/audit-browser.json. Las pruebas crean datos ficticios
 identificables, conservan la historia y utilizan bajas lógicas para sus vehículos
 y empleados. No eliminan volúmenes ni bases existentes.
+
+
+## Archivos modificados en la revisión final
+
+| Archivo | Motivo |
+| --- | --- |
+| frontend/src/AccountPortal.tsx | Transmite identidad autenticada y reinicia el panel al cambiar de cuenta |
+| frontend/src/App.tsx | Conserva la identidad en el contexto del editor de flota |
+| frontend/src/operator/OperatorApp.tsx | Propaga accountID al contexto operativo |
+| frontend/src/operator/shared.tsx | Declara la identidad de la cuenta en OperatorContext |
+| frontend/src/operator/Booking.tsx | Separa reservas pendientes por cuenta y conserva referencias anteriores para revisión |
+| frontend/src/operator/Rentals.tsx | Separa mantenimiento pendiente por cuenta y conserva referencias anteriores para revisión |
+| frontend/src/operator/OperatorApp.test.tsx | Agrega cuatro regresiones de aislamiento y compatibilidad |
+| frontend/src/operator/Staff.test.tsx | Completa la identidad de las sesiones de prueba |
+| frontend/src/operator/Integrations.test.tsx | Completa la identidad de las sesiones de prueba |
+| scripts/ui-review/recovery.mjs | Verifica recuperación entre usuarios, permisos y recepción/visualización de evidencia del gimnasio |
+| docs/evidence/auditoria-cierre-2026-12-06.json | Registra pruebas nuevas, construcción limpia, métricas y pendientes |
+| docs/AUDITORIA-FRONTEND-BACKEND.md | Actualiza el estado, la matriz, el inventario y las limitaciones |
+
+La corrección se registró en daf9604 sobre feature/auth-security-improvements.
+La actualización documental y la evidencia se publican en el siguiente commit de esa rama.
+El cierre permanece pendiente de las pruebas del Hospital indicadas en F22 a F24.
