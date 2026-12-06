@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -45,7 +51,7 @@ beforeEach(() => {
           method: init.method,
           body: init.body ? JSON.parse(String(init.body)) : undefined,
         });
-      if (path === "/v1/session") return Response.json({ role });
+      if (path === "/v1/auth/me") return Response.json({ role });
       if (path.startsWith("/v1/vehicles?"))
         return Response.json({
           items: [savedVehicle],
@@ -112,36 +118,42 @@ function mount(path = "/operador") {
     </MemoryRouter>,
   );
 }
-async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(
-    screen.getByLabelText("Credencial del operador"),
-    "admin-fixture-not-a-real-secret",
-  );
-  await user.click(screen.getByRole("button", { name: /Entrar al panel/ }));
+async function login(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("navigation", { name: "Navegación del operador" });
 }
-it.each(["client", "service", "gym"])(
-  "rechaza acceso de rol %s sin abrir el panel",
-  async (value) => {
-    role = value;
-    const user = userEvent.setup();
-    mount();
-    await login(user);
-    await screen.findByText(/Este acceso no tiene permiso/);
-    expect(
-      screen.queryByRole("navigation", { name: "Navegación del operador" }),
-    ).toBeNull();
-    expect(writes).toHaveLength(0);
-  },
-);
-it("acceso administrativo usa la sesión y no guarda credenciales", async () => {
+it("cliente no puede abrir el panel", async () => {
+  role = "client";
+  mount();
+  await screen.findByRole("heading", { name: "Acceso denegado" });
+  expect(
+    screen.queryByRole("navigation", { name: "Navegación del operador" }),
+  ).toBeNull();
+});
+it("empleado conserva operaciones y solo consulta la flota", async () => {
+  role = "employee";
   const user = userEvent.setup();
   mount();
   await login(user);
-  await screen.findByRole("heading", { name: "Todo en su lugar." });
-  expect(sessionStorage.length).toBe(0);
-  expect(localStorage.length).toBe(0);
-  await user.click(screen.getByRole("button", { name: "Cerrar acceso" }));
-  await screen.findByLabelText("Credencial del operador");
+  expect(screen.queryByRole("link", { name: "Hospital" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Personal" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Flota" }));
+  await screen.findByText("Toyota Corolla");
+  expect(screen.queryByRole("link", { name: /Registrar vehículo/ })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Editar/ })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /Actualizar índice/ }),
+  ).toBeNull();
+});
+it.each([
+  "/operador/flota/nuevo",
+  "/operador/flota/auto-001",
+  "/operador/personal",
+  "/operador/hospital",
+  "/operador/gimnasio",
+])("empleado no abre %s por URL", async (path) => {
+  role = "employee";
+  mount(path);
+  await screen.findByRole("heading", { name: "Acceso denegado" });
 });
 it("convierte pesos a centavos exactamente y valida límites", () => {
   expect(parseRate("12345,67")).toBe(1234567);
@@ -156,9 +168,12 @@ it("crea un vehículo con tarifa en centavos", async () => {
   await screen.findByLabelText("Marca");
   await user.type(screen.getByLabelText("Marca"), "Fiat");
   await user.type(screen.getByLabelText("Modelo"), "Cronos");
-  await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
-      await user.type(screen.getByLabelText("Año"),"2024");
-      await user.type(screen.getByLabelText("Categoría"), "sedan");
+  await user.type(
+    screen.getByLabelText("Patente"),
+    "UI" + String(Math.floor(Math.random() * 1000)).padStart(3, "0") + "AR",
+  );
+  await user.type(screen.getByLabelText("Año"), "2024");
+  await user.type(screen.getByLabelText("Categoría"), "sedan");
   await user.type(
     screen.getByLabelText("Tarifa diaria en pesos (ARS)"),
     "54321,09",
@@ -195,9 +210,12 @@ it("espera la ficha después del alta antes de permitir editar la tarifa", async
   await login(user);
   await user.type(await screen.findByLabelText("Marca"), "Fiat");
   await user.type(screen.getByLabelText("Modelo"), "Cronos");
-  await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
-      await user.type(screen.getByLabelText("Año"),"2024");
-      await user.type(screen.getByLabelText("Categoría"), "sedan");
+  await user.type(
+    screen.getByLabelText("Patente"),
+    "UI" + String(Math.floor(Math.random() * 1000)).padStart(3, "0") + "AR",
+  );
+  await user.type(screen.getByLabelText("Año"), "2024");
+  await user.type(screen.getByLabelText("Categoría"), "sedan");
   await user.type(
     screen.getByLabelText("Tarifa diaria en pesos (ARS)"),
     "12345,00",

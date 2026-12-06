@@ -44,7 +44,7 @@ beforeEach(() => {
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       if (init.method && init.method !== "GET")
         writes.push({ path, method: init.method, body });
-      if (path === "/v1/session") return Response.json({ role: "admin" });
+      if (path === "/v1/auth/me") return Response.json({ role: "admin" });
       if (path.startsWith("/v1/admin/employees?"))
         return Response.json({
           items: [saved],
@@ -196,12 +196,8 @@ function mount(path: string) {
     </MemoryRouter>,
   );
 }
-async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(
-    screen.getByLabelText("Credencial del operador"),
-    "admin-fixture-not-a-real-secret",
-  );
-  await user.click(screen.getByRole("button", { name: /Entrar al panel/ }));
+async function login(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("navigation", { name: "Navegación del operador" });
 }
 async function confirmClinic(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: /Revisar solicitud/ }));

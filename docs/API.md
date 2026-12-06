@@ -42,15 +42,15 @@ Todos los ejemplos usan personas, vehículos e identificadores ficticios. Sus va
 | `POST /v1/auth/logout` | Invalida la sesión en PostgreSQL, expira la cookie y devuelve 204. Enviar `Content-Type: application/json`. |
 | `GET /v1/auth/me` | Devuelve el perfil asociado a la cookie vigente o 401. |
 
-El contrato está en [customers-openapi.json](contracts/customers-openapi.json). Las cuentas personales pueden consultar el catálogo y fichas activas. El acceso de conductor y de operador usa sus credenciales existentes. [Modelo, seguridad y operación](../services/customers/README.md#cuentas-personales)
+El contrato está en [customers-openapi.json](contracts/customers-openapi.json). Las cuentas personales pueden consultar el catálogo y fichas activas. ADMIN y EMPLOYEE acceden a /operador con su sesión personal. Los tres roles pueden reservar mediante /v1/me/reservations. [Modelo, seguridad y operación](../services/customers/README.md#cuentas-personales)
 
 Contrato: [customers-openapi.json](contracts/customers-openapi.json). Implementación: `services/customers/presentation/http.go`.
 
 | Método y ruta | Finalidad y entradas | Resultado y permisos |
 | --- | --- | --- |
-| `GET /v1/customers` | Lista administrativa sin filtros ni paginación | `200`, objeto `items` con hasta 200 perfiles ordenados por `id`, incluidos inactivos. `admin`, `service` |
-| `POST /v1/customers` | Alta con `id`, `name`, `active` explícito y `licenseValidUntil` | `201`, perfil registrado. `admin`. `400` por datos inválidos; `409 CONFLICT` por identificador existente |
-| `GET /v1/customers/{id}` | Consulta de perfil por identificador | `200`, perfil con actividad y licencia. `admin`/`service` para cualquiera; `client` solo su perfil. Ajeno o inexistente: `404` |
+| `GET /v1/customers` | Lista administrativa sin filtros ni paginación | `200`, objeto `items` con hasta 200 perfiles ordenados por `id`, incluidos inactivos. `admin`, `employee`, `service` |
+| `POST /v1/customers` | Alta con `id`, `name`, `active` explícito y `licenseValidUntil` | `201`, perfil registrado. `admin`, `employee`. `400` por datos inválidos; `409 CONFLICT` por identificador existente |
+| `GET /v1/customers/{id}` | Consulta de perfil por identificador | `200`, perfil con actividad y licencia. `admin`/`employee`/`service` para cualquiera; `client` solo su perfil. Ajeno o inexistente: `404` |
 
 El alta registra la licencia, sin garantizar que esté vigente: Alquileres valida la elegibilidad durante la reserva y el retiro. No hay endpoints implementados para modificar/eliminar clientes ni para leer su historial; la proyección de alquileres completados se actualiza por mensajería.
 
@@ -78,14 +78,14 @@ Contrato: [rentals-openapi.json](contracts/rentals-openapi.json). Implementació
 
 | Método y ruta | Finalidad y entradas | Resultado y permisos |
 | --- | --- | --- |
-| `GET /v1/availability` | `vehicleId`, `startsOn`, `endsOn`, obligatorios y no repetidos; calcula disponibilidad y precio | `200`, disponibilidad, días, tarifa y total. `admin`, `client`, `service`. No bloquea el vehículo |
-| `POST /v1/reservations` | JSON de vehículo, cliente, fechas y `expectedTotalMinor`; encabezado `Idempotency-Key` obligatorio | `201`, reserva `RESERVED`; misma clave/cuerpo recupera la respuesta persistida. `admin`, `client`, `service` con control de cliente |
-| `GET /v1/reservations` | «Mis alquileres»: reservas del conductor, paginadas (`page`, `pageSize` ≤ 50), inicio más reciente primero | `200`, `items`/`total`. `client` solo las propias (identidad derivada de la credencial; otro `customerId`: `403`); `admin`/`service` con `customerId` obligatorio (sin él, `400 INVALID_INPUT`). El cliente web siempre envía el conductor de la sesión |
-| `GET /v1/reservations/{id}` | Consulta de reserva por identificador | `200`, reserva y precio congelado. `admin`/`service`; `client` para su recurso. Ajena para client: `404` |
+| `GET /v1/availability` | `vehicleId`, `startsOn`, `endsOn`, obligatorios y no repetidos; calcula disponibilidad y precio | `200`, disponibilidad, días, tarifa y total. `admin`, `employee`, `client`, `service`. No bloquea el vehículo |
+| `POST /v1/reservations` | JSON de vehículo, cliente, fechas y `expectedTotalMinor`; encabezado `Idempotency-Key` obligatorio | `201`, reserva `RESERVED`; misma clave/cuerpo recupera la respuesta persistida. `admin`, `employee`, `client`, `service` con control de cliente |
+| `GET /v1/reservations` | «Mis alquileres»: reservas del conductor, paginadas (`page`, `pageSize` ≤ 50), inicio más reciente primero | `200`, `items`/`total`. `client` solo las propias (identidad derivada de la credencial; otro `customerId`: `403`); `admin`/`employee`/`service` con `customerId` obligatorio (sin él, `400 INVALID_INPUT`). El cliente web utiliza /v1/me/reservations y deriva la identidad de la sesión |
+| `GET /v1/reservations/{id}` | Consulta de reserva por identificador | `200`, reserva y precio congelado. `admin`/`employee`/`service`; `client` para su recurso. Ajena para client: `404` |
 | `DELETE /v1/reservations/{id}` | Cancela una reserva sin retiro; sin cuerpo | `200`, `CANCELLED`; repetir devuelve el mismo estado. Permisos del recurso; estado incompatible: `409 INVALID_STATE` |
-| `POST /v1/reservations/{id}/pickup` | Registra retiro; vuelve a comprobar conductor y alquiler activo del auto | `200`, `ACTIVE`; repetición válida no duplica retiro. `admin`, `service` |
-| `POST /v1/reservations/{id}/return` | Registra devolución y evento de alquiler completado; sin cuerpo | `200`, `COMPLETED`; repetir no duplica devolución ni evento. `admin`, `service` |
-| `POST /v1/maintenance` | Bloqueo con `vehicleId`, `startsOn`, `endsOn`; comparte exclusión de agenda | `201`, bloqueo creado. `admin`, `service`. No admite encabezado de idempotencia ni consulta/eliminación HTTP del bloqueo |
+| `POST /v1/reservations/{id}/pickup` | Registra retiro; vuelve a comprobar conductor y alquiler activo del auto | `200`, `ACTIVE`; repetición válida no duplica retiro. `admin`, `employee`, `service` |
+| `POST /v1/reservations/{id}/return` | Registra devolución y evento de alquiler completado; sin cuerpo | `200`, `COMPLETED`; repetir no duplica devolución ni evento. `admin`, `employee`, `service` |
+| `POST /v1/maintenance` | Bloqueo con `vehicleId`, `startsOn`, `endsOn`; comparte exclusión de agenda | `201`, bloqueo creado. `admin`, `employee`, `service`. No admite encabezado de idempotencia ni consulta/eliminación HTTP del bloqueo |
 
 La creación exige una clave de 1 a 128 caracteres ASCII visibles, sin espacios y en una sola aparición. Reutilizarla con otra solicitud devuelve `409 IDEMPOTENCY_KEY_REUSED`. El total esperado debe coincidir con la tarifa fuente; si cambió, `409 PRICE_CHANGED`. Un período ocupado produce `409 VEHICLE_UNAVAILABLE`; un conductor no habilitado produce `422 CUSTOMER_NOT_ELIGIBLE`. La disponibilidad puede devolver `available=false` con razón de negocio; una dependencia caída produce `503`.
 

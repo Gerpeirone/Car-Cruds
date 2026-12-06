@@ -50,7 +50,7 @@ let postCalls: { body: string; key: string }[];
 let status: Reservation["status"];
 let failure: "none" | "lost" | "price" = "none";
 let requests: string[];
-function mount(path = "/acceso") {
+function mount(path = "/catalogo") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -66,6 +66,14 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (path: string, init: RequestInit = {}) => {
       requests.push(path);
+      if (path === "/v1/auth/me" || path === "/v1/auth/login")
+        return Response.json({
+          id: "cli-001",
+          firstName: "Ana",
+          role: "client",
+        });
+      if (path === "/v1/auth/logout")
+        return new Response(null, { status: 204 });
       if (path === "/v1/customers/cli-001") return Response.json(customer);
       if (path === "/v1/customers/cli-other")
         return Response.json({ code: "NOT_FOUND" }, { status: 404 });
@@ -82,7 +90,7 @@ beforeEach(() => {
       if (path === "/v1/vehicles/auto-001") return Response.json(vehicle);
       if (path.startsWith("/v1/availability?"))
         return Response.json(availability);
-      if (path === "/v1/reservations") {
+      if (path === "/v1/me/reservations") {
         postCalls.push({
           body: String(init.body),
           key: (init.headers as Record<string, string>)["Idempotency-Key"],
@@ -93,7 +101,7 @@ beforeEach(() => {
           return Response.json({ code: "PRICE_CHANGED" }, { status: 409 });
         return Response.json({ ...reservation, status }, { status: 201 });
       }
-      if (path === "/v1/reservations/res-fixture-001") {
+      if (path === "/v1/me/reservations/res-fixture-001") {
         if (init.method === "DELETE") status = "CANCELLED";
         return Response.json({ ...reservation, status });
       }
@@ -115,10 +123,8 @@ it.each(["ACTIVE", "COMPLETED"] as const)(
     ).toBeNull();
   },
 );
-async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Identificador de cliente"), "cli-001");
-  await user.type(screen.getByLabelText("Credencial de acceso"), token);
-  await user.click(screen.getByRole("button", { name: /Empezar mi viaje/ }));
+async function login(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("navigation", { name: "Cuenta" });
 }
 async function toCheckout(user: ReturnType<typeof userEvent.setup>) {
   await login(user);
@@ -140,23 +146,6 @@ async function toCheckout(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
-it("distingue una referencia de error 401 de un código de reserva", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-    Response.json({ code: "UNAUTHORIZED" }, {
-      status: 401,
-      headers: { "X-Request-ID": "support-fixture-001" },
-    }),
-  ));
-  const user = userEvent.setup();
-  mount();
-  await login(user);
-  await screen.findByRole("button", { name: /Copiar referencia de soporte/ });
-  expect(screen.getByText(/Esta referencia identifica el error/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Empezar mi viaje/ })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "CÓDIGO DE RESERVA" })).toBeNull();
-  expect(postCalls).toHaveLength(0);
-});
-
 it("completa acceso, disponibilidad, creación y cancelación con confirmación explícita", async () => {
   const user = userEvent.setup();
   mount();
@@ -168,7 +157,6 @@ it("completa acceso, disponibilidad, creación y cancelación con confirmación 
   expect(postCalls).toHaveLength(1);
   expect(JSON.parse(postCalls[0].body)).toEqual({
     vehicleId: "auto-001",
-    customerId: "cli-001",
     startsOn: "2030-01-02",
     endsOn: "2030-01-05",
     expectedTotalMinor: 15000000,
@@ -193,9 +181,7 @@ it("recupera una respuesta perdida tras recarga con exactamente el mismo cuerpo 
   );
   view.unmount();
   mount("/reservar");
-  expect(
-    screen.getByRole("heading", { name: /Tu próximo viaje/ }),
-  ).toBeTruthy();
+
   await login(user);
   await user.click(
     await screen.findByRole("button", { name: /Recuperar resultado/ }),
@@ -250,18 +236,6 @@ it("no convierte una reserva ajena en datos visibles", async () => {
   await screen.findByText(/No encontramos ese recurso/);
   expect(screen.queryByText("res-fixture-001")).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancelar reserva" })).toBeNull();
-});
-it("cerrar el acceso elimina perfil y token sin guardarlos en el navegador", async () => {
-  const user = userEvent.setup();
-  mount();
-  await login(user);
-  await screen.findByRole("link", { name: "Alquilar Toyota Corolla" });
-  await user.click(screen.getByRole("button", { name: "Cerrar acceso" }));
-  await screen.findByRole("button", { name: /Empezar mi viaje/ });
-  expect(screen.queryByText(customer.name)).toBeNull();
-  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(
-    token,
-  );
 });
 it("no envía POST si el navegador impide guardar la recuperación", async () => {
   const user = userEvent.setup();
@@ -335,5 +309,7 @@ it("descarta respuestas de una búsqueda anterior que llega tarde", async () => 
       Response.json({ items: [vehicle], page: 1, pageSize: 6, total: 1 }),
     ),
   );
-  expect(screen.queryByRole("link", { name: "Alquilar Toyota Corolla" })).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: "Alquilar Toyota Corolla" }),
+  ).toBeNull();
 });

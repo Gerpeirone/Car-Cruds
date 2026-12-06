@@ -19,7 +19,8 @@ func Handler(service *Service) http.Handler {
 			respondError(w, err)
 			return
 		}
-		q.IncludeInactive = r.URL.Query().Get("includeInactive") == "true" && platform.PrincipalFrom(r.Context()).Role == "admin"
+		role := platform.PrincipalFrom(r.Context()).Role
+		q.IncludeInactive = r.URL.Query().Get("includeInactive") == "true" && (role == "admin" || role == "employee")
 		result, err := service.List(r.Context(), q)
 		if err != nil {
 			respondError(w, err)
@@ -71,7 +72,7 @@ func Handler(service *Service) http.Handler {
 		platform.WriteJSON(w, http.StatusOK, v)
 	})
 	mux.HandleFunc("POST /v1/vehicles", func(w http.ResponseWriter, r *http.Request) {
-		if !platform.RequireRole(w, r, "admin", "employee", "service") {
+		if !platform.RequireRole(w, r, "admin", "service") {
 			return
 		}
 		var input Input

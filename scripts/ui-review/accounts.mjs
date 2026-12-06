@@ -273,13 +273,14 @@ try {
   step("cierre de sesión y cookie revocada");
   if (process.env.ACCOUNT_TEST_POSTGRES_CONTAINER) {
     assert.match(accountID,/^[a-f0-9-]{36}$/);
-    execFileSync("docker",["exec",process.env.ACCOUNT_TEST_POSTGRES_CONTAINER,"psql","-U","postgres","-d","customers","-c","UPDATE customer_accounts SET role='employee' WHERE id='"+accountID+"'"],{stdio:"pipe"});
+    execFileSync("docker",["exec",process.env.ACCOUNT_TEST_POSTGRES_CONTAINER,"psql","-U","postgres","-d","customers","-c","UPDATE customer_accounts SET role='admin' WHERE id='"+accountID+"'"],{stdio:"pipe"});
     await page.goto(new URL("/iniciar-sesion",base).href);
     await page.getByLabel("Correo electrónico").fill(email);
     await page.getByLabel("Contraseña",{exact:true}).fill(password);
     await page.getByRole("button",{name:"Iniciar sesión"}).click();
-    await page.waitForURL("**/panel");
-    await page.getByRole("navigation",{name:"Cuenta"}).getByRole("link",{name:"Registrar vehículo",exact:true}).click();
+    await page.waitForURL("**/operador");
+    await page.getByRole("navigation",{name:"Navegación del operador"}).getByRole("link",{name:"Flota",exact:true}).click();
+    await page.getByRole("link",{name:"Registrar vehículo",exact:true}).click();
     const model="Prueba "+randomUUID().slice(0,8);
     await page.getByLabel("Marca",{exact:true}).fill("Prueba");
     await page.getByLabel("Modelo",{exact:true}).fill(model);
@@ -300,8 +301,8 @@ try {
       await new Promise(resolve=>setTimeout(resolve,500));
     }
     assert.ok(indexed,"el alta debe llegar a Solr mediante RabbitMQ");
-    await page.getByRole("navigation",{name:"Cuenta"}).getByRole("button",{name:"Cerrar sesión"}).click();
-    step("alta de empleado, patente duplicada e indexación real");
+    await page.getByRole("button",{name:"Cerrar sesión"}).click();
+    step("alta de administrador, patente duplicada e indexación real");
   }
   console.log(`PASS: ${steps.join(" · ")}`);
 } finally {

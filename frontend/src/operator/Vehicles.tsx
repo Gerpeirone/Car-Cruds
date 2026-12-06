@@ -35,7 +35,7 @@ const isPage = (p: VehiclePage) =>
 export function Fleet() {
   const [params, setParams] = useSearchParams();
   const [brand, setBrand] = useState(params.get("brand") || "");
-  const { call } = useOperator();
+  const { call, role } = useOperator();
   const command = useCommand();
   const [reindex, setReindex] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -77,10 +77,12 @@ export function Fleet() {
   return (
     <>
       <Heading title="La flota, a punto.">
-        <Link className="button" to="/operador/flota/nuevo">
-          <Plus size={17} />
-          Registrar vehículo
-        </Link>
+        {role === "admin" && (
+          <Link className="button" to="/operador/flota/nuevo">
+            <Plus size={17} />
+            Registrar vehículo
+          </Link>
+        )}
       </Heading>
       <form
         className="operator-toolbar"
@@ -112,14 +114,16 @@ export function Fleet() {
             <option value="price_desc">Mayor tarifa</option>
           </select>
         </label>
-        <Action
-          type="button"
-          className="secondary"
-          busy={command.busy}
-          onClick={() => void rebuild()}
-        >
-          Actualizar índice
-        </Action>
+        {role === "admin" && (
+          <Action
+            type="button"
+            className="secondary"
+            busy={command.busy}
+            onClick={() => void rebuild()}
+          >
+            Actualizar índice
+          </Action>
+        )}
       </form>
       <p className="field-hint operator-hint">
         Incluye vehículos activos e inactivos. Desactivar un auto conserva sus
@@ -153,9 +157,11 @@ export function Fleet() {
                     <th>Características</th>
                     <th>Tarifa diaria</th>
                     <th>Estado</th>
-                    <th>
-                      <span className="sr-only">Acciones</span>
-                    </th>
+                    {role === "admin" && (
+                      <th>
+                        <span className="sr-only">Acciones</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -184,14 +190,16 @@ export function Fleet() {
                           {v.active ? "Activo" : "Inactivo"}
                         </span>
                       </td>
-                      <td>
-                        <Link
-                          className="text-button"
-                          to={`/operador/flota/${v.vehicleId}`}
-                        >
-                          Editar <ArrowUpRight size={15} />
-                        </Link>
-                      </td>
+                      {role === "admin" && (
+                        <td>
+                          <Link
+                            className="text-button"
+                            to={`/operador/flota/${v.vehicleId}`}
+                          >
+                            Editar <ArrowUpRight size={15} />
+                          </Link>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -199,7 +207,7 @@ export function Fleet() {
               {!data.items.length && (
                 <div className="empty-state">
                   <h2>No hay vehículos con esa marca.</h2>
-                  <p>Probá otro filtro o registrá un vehículo.</p>
+                  <p>Probá otro filtro.</p>
                 </div>
               )}
             </div>

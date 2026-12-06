@@ -46,7 +46,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (path: string, init: RequestInit = {}) => {
       calls.push({ path, method: init.method ?? "GET" });
-      if (path === "/v1/session") return Response.json({ role: "admin" });
+      if (path === "/v1/auth/me") return Response.json({ role: "admin" });
       if (path.startsWith("/v1/admin/employees?"))
         return Response.json({
           items: employees,
@@ -141,12 +141,8 @@ function mount(path: string) {
     </MemoryRouter>,
   );
 }
-async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(
-    screen.getByLabelText("Credencial del operador"),
-    "admin-fixture-not-a-real-secret",
-  );
-  await user.click(screen.getByRole("button", { name: /Entrar al panel/ }));
+async function login(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("navigation", { name: "Navegación del operador" });
 }
 
 it("agrupa el menú y navega a Personal, Hospital y Gimnasio", async () => {

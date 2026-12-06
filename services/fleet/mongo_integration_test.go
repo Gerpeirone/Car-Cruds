@@ -144,7 +144,7 @@ func TestVehicleRegistrationPermissionsAndPlate(t *testing.T) {
 	for _, tc := range []struct {
 		role, id string
 		status   int
-	}{{"", "absent", 401}, {"client", "denied", 403}, {"employee", "first", 201}, {"admin", "second", 409}} {
+	}{{"", "absent", 401}, {"client", "denied", 403}, {"employee", "denied-employee", 403}, {"admin", "first", 201}, {"admin", "second", 409}} {
 		body, _ := json.Marshal(validInput(tc.id))
 		r := httptest.NewRequest("POST", "/v1/vehicles", bytes.NewReader(body))
 		if tc.role != "" {

@@ -62,7 +62,7 @@ func proxy(target string) (http.Handler, error) {
 		if refresh != nil && platform.PublicAccountRoute(r) {
 			r.AddCookie(refresh)
 		}
-		if r.Method == http.MethodPost && r.URL.EscapedPath() == "/v1/vehicles" && !platform.RequireRole(w, r, "employee", "admin", "service") {
+		if r.Method == http.MethodPost && r.URL.EscapedPath() == "/v1/vehicles" && !platform.RequireRole(w, r, "admin", "service") {
 			return
 		}
 		// ReverseProxy agrega encabezados del backend. Se retiran los valores

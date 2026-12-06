@@ -140,6 +140,7 @@
         "description": "Para `client`, el conductor se deriva de la credencial validada (CustomerID y aplicación de origen): solo se listan sus reservas creadas por su aplicación y no se acepta otro `customerId`. `admin` y `service` deben indicar `customerId`. Orden: inicio más reciente primero. Solo lectura; los estados y transiciones no cambian.",
         "x-roles": [
           "admin",
+          "employee",
           "client",
           "service"
         ],
@@ -284,6 +285,7 @@
         "description": "Roles admin y service pueden reservar para cualquier cliente; client solo para su CustomerID autenticado. El cliente debe estar activo y su licencia cubrir al menos el último día ocupado (endsOn − 1 día). El vehículo debe estar activo y el importe esperado coincidir con tarifa diaria × días. La aplicación de origen queda asociada internamente a la reserva y no se recibe como dato del cuerpo. Agenda y respuesta idempotente se confirman en una transacción local. Una exclusión PostgreSQL impide reservas o mantenimientos solapados, también entre instancias. La clave se delimita por aplicación autenticada + operación de creación + Idempotency-Key. Misma clave y los mismos valores de los cinco campos, aunque cambien el orden JSON o los espacios, recuperan el estado HTTP y la respuesta originales antes de revalidar fechas, cliente o tarifa. Una reserva cancelada, retirada o devuelta conserva la respuesta original RESERVED de su creación; GET obtiene su estado actual. Otra carga con la misma clave produce 409 IDEMPOTENCY_KEY_REUSED. Se conservan también los rechazos de negocio registrados (fechas inválidas, recurso inexistente, precio, agenda o habilitación); para corregir la intención se usa una clave nueva. Errores de autenticación, permisos, formato, clave y tipo de contenido se resuelven antes de registrar la intención. Una falla técnica antes del commit no consume la clave. Ante respuesta perdida o 503, reintentar la misma intención con la misma clave para recuperar un posible commit. La retención es durable, atraviesa reinicios y actualmente no tiene purga automática.",
         "x-roles": [
           "admin",
+          "employee",
           "client",
           "service"
         ],
@@ -485,6 +487,7 @@
         "description": "Roles admin y service pueden consultar cualquier reserva. client solo accede si coinciden la aplicación de origen y el CustomerID autenticados; una reserva ajena se responde como inexistente. Se devuelve el estado actual, incluso si sus fechas ya son anteriores al día de consulta.",
         "x-roles": [
           "admin",
+          "employee",
           "client",
           "service"
         ],
@@ -537,6 +540,7 @@
         "description": "Roles admin y service; client solo para su aplicación de origen y CustomerID. RESERVED pasa a CANCELLED y libera la ocupación en una transacción. Repetir DELETE sobre CANCELLED devuelve 200 sin otro efecto; ACTIVE o COMPLETED producen 409 INVALID_STATE. La repetición se controla por la transición de la reserva y no requiere Idempotency-Key.",
         "x-roles": [
           "admin",
+          "employee",
           "client",
           "service"
         ],
@@ -636,6 +640,7 @@
         "description": "Solo admin y service. Requiere RESERVED y que el día de America/Buenos_Aires esté dentro de [startsOn, endsOn); vuelve a validar habilitación y licencia del cliente. La transición a ACTIVE impide un segundo alquiler activo para ese vehículo, incluso si un alquiler anterior venció su período previsto. Repetir sobre ACTIVE devuelve 200 con el estado actual sin repetir la transición. CANCELLED o COMPLETED producen 409 INVALID_STATE. No requiere cuerpo ni Idempotency-Key.",
         "x-roles": [
           "admin",
+          "employee",
           "service"
         ],
         "responses": {
@@ -760,6 +765,7 @@
         "description": "Solo admin y service. ACTIVE pasa a COMPLETED, libera la agenda y registra RentalCompleted.v1 en outbox dentro de una transacción. Su entrega al historial de Clientes es eventual; la respuesta no espera al broker ni acredita que el consumidor ya haya procesado el evento. Repetir sobre COMPLETED devuelve 200 sin liberar ni producir el evento nuevamente. RESERVED o CANCELLED producen 409 INVALID_STATE. No requiere cuerpo ni Idempotency-Key.",
         "x-roles": [
           "admin",
+          "employee",
           "service"
         ],
         "responses": {
@@ -853,6 +859,7 @@
         "description": "Solo admin y service. Verifica existencia del vehículo mediante Flota y reserva un rango de agenda de 1 a 30 días desde hoy o después; permite un vehículo administrativamente inactivo. Comparte la restricción de exclusión con reservas y otros mantenimientos, sin cancelar ocupaciones previas. No ofrece Idempotency-Key: repetir el mismo cuerpo puede producir 409 por solapamiento. Este backend admite el objeto JSON sin validar explícitamente su encabezado Content-Type; application/json es la representación documentada. No hay ruta implementada de consulta, modificación o eliminación de mantenimiento.",
         "x-roles": [
           "admin",
+          "employee",
           "service"
         ],
         "requestBody": {

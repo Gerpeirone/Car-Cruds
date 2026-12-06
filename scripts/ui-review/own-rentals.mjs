@@ -72,6 +72,8 @@ async function createAccount(role) {
       200,
     );
     await page.reload();
+    await page.waitForURL("**/operador");
+    await page.getByRole("link", {name:"Alquilar", exact:true}).click();
   }
   return { context, page, id: account.id };
 }
@@ -157,7 +159,7 @@ try {
   const employee = await createAccount("employee");
   const third = await rent(employee, 26);
 
-  for (const user of [common, employee]) {
+  for (const user of [common]) {
     assert.equal(
       (
         await user.context.request.get(
@@ -199,6 +201,10 @@ try {
       403,
     );
   }
+  assert.equal((await employee.context.request.get("/v1/reservations/" + first.reservation.id)).status(), 200);
+  assert.equal((await employee.context.request.post("/v1/vehicles", {data:{}})).status(), 403);
+  assert.equal((await employee.context.request.get("/v1/customers")).status(), 200);
+  assert.equal((await employee.context.request.get("/v1/admin/employees")).status(), 403);
   // Own operations remain scoped even for administrators.
   assert.equal(
     (

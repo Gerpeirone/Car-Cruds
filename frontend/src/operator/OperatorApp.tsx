@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Link,
   NavLink,
@@ -10,13 +10,11 @@ import {
   useParams,
 } from "react-router-dom";
 import {
-  ArrowRight,
   ArrowUpRight,
   CarFront,
   CalendarDays,
   ClipboardList,
   LayoutDashboard,
-  LockKeyhole,
   LogOut,
   Menu,
   ShieldCheck,
@@ -26,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { ApiError, request } from "../api";
-import { Action, Heading, Issue, OperatorContext, useOperator } from "./shared";
+import { Heading, OperatorContext, useOperator } from "./shared";
 import type { Call } from "./shared";
 import { Fleet, VehicleEditor } from "./Vehicles";
 import { Customers, CustomerCreate } from "./Customers";
@@ -41,89 +39,67 @@ import {
 } from "./Staff";
 import "./operator.css";
 
-export default function OperatorApp() {
-  const [token, setToken] = useState<string | null>(null);
-  const location = useLocation();
-  const [logoutFailed, setLogoutFailed] = useState(false);
-  const [denied, setDenied] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    request<{ role: string }>("/v1/auth/me", "", { signal: controller.signal })
-      .then((account) => {
-        if (controller.signal.aborted) return;
-        if (account.role === "admin") setToken("");
-        else if (account.role === "client" || account.role === "employee")
-          setDenied(true);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+type OperatorRole = "admin" | "employee";
+
+function allowedSection(path: string, role: OperatorRole) {
+  return (
+    role === "admin" ||
+    [
+      "/operador",
+      "/operador/acceso",
+      "/operador/flota",
+      "/operador/clientes",
+      "/operador/clientes/nuevo",
+      "/operador/reservas",
+      "/operador/mantenimiento",
+    ].includes(path.replace(/\/$/, ""))
+  );
+}
+
+export default function OperatorApp({
+  role,
+  logout,
+  expire,
+  error,
+}: {
+  role: OperatorRole;
+  logout: () => void;
+  expire: () => void;
+  error: string;
+}) {
+  const { pathname } = useLocation();
   const call: Call = useCallback(
     async <T,>(path: string, options?: RequestInit) => {
       try {
-        return await request<T>(path, token || "", options);
+        return await request<T>(path, "", options);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) setToken(null);
+        if (
+          err instanceof ApiError &&
+          err.status === 401 &&
+          !options?.signal?.aborted
+        )
+          expire();
         throw err;
       }
     },
-    [token],
+    [expire],
   );
   useEffect(() => {
     document.title = "Car Cruds · Panel del operador";
     document.querySelector<HTMLElement>("main h1")?.focus();
     window.scrollTo(0, 0);
-  }, [location.pathname, token]);
-  const destination =
-    typeof location.state?.from === "string" &&
-    /^\/operador(\/|$)/.test(location.state.from) &&
-    !location.state.from.startsWith("/operador/acceso")
-      ? location.state.from
-      : "/operador";
-  if (denied) return <Navigate to="/acceso-denegado" replace />;
-  if (token === null)
-    return (
-      <Routes>
-        <Route
-          path="/operador/acceso"
-          element={<OperatorLogin onLogin={setToken} />}
-        />
-        <Route
-          path="*"
-          element={
-            <Navigate
-              to="/operador/acceso"
-              replace
-              state={{ from: location.pathname + location.search }}
-            />
-          }
-        />
-      </Routes>
-    );
+  }, [pathname]);
+  if (!allowedSection(pathname, role))
+    return <Navigate to="/acceso-denegado" replace />;
   return (
-    <OperatorContext.Provider
-      value={{
-        call,
-        logout: () => {
-          if (token !== "") {
-            setToken(null);
-            return;
-          }
-          void request("/v1/auth/logout", "", { method: "POST", body: "{}" })
-            .then(() => window.location.assign("/iniciar-sesion"))
-            .catch(() => setLogoutFailed(true));
-        },
-      }}
-    >
+    <OperatorContext.Provider value={{ call, role, logout }}>
       <OperatorShell>
-        {logoutFailed && (
-          <p role="alert">No se pudo cerrar la sesión. Volvé a intentar.</p>
-        )}
+        {error && <p role="alert">{error}</p>}
         <Routes>
           <Route path="/operador" element={<Dashboard />} />
           <Route
             path="/operador/acceso"
-            element={<Navigate to={destination} replace />}
+            element={<Navigate to="/operador" replace />}
           />
           <Route path="/operador/flota" element={<Fleet />} />
           <Route
@@ -172,104 +148,8 @@ function LegacyRequest() {
     />
   );
 }
-function OperatorLogin({ onLogin }: { onLogin: (token: string) => void }) {
-  const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>();
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      const session = await request<{ role: string }>(
-        "/v1/session",
-        token.trim(),
-      );
-      if (session?.role !== "admin") throw new ApiError(403, "FORBIDDEN");
-      onLogin(token.trim());
-      setToken("");
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="operator-login">
-      <main className="operator-login-card">
-        <Link className="brand" to="/acceso">
-          <span className="brand-icon">
-            <CarFront size={23} />
-          </span>
-          car<span className="brand-dot">.</span>cruds
-        </Link>
-        <span className="operator-login-mark">
-          <ShieldCheck size={32} />
-        </span>
-        <span className="eyebrow">OPERACIÓN, BAJO CONTROL</span>
-        <h1>
-          Todo listo.
-          <br />
-          <em>Abrimos camino.</em>
-        </h1>
-        <p className="muted">
-          Administrá la flota y acompañá cada viaje, desde el retiro hasta la
-          devolución.
-        </p>
-        <form onSubmit={submit}>
-          <label>
-            Credencial del operador
-            <span className="input-icon">
-              <LockKeyhole size={17} />
-              <input
-                type="password"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                required
-                autoComplete="off"
-                aria-describedby="operator-access-hint"
-              />
-            </span>
-          </label>
-          <p id="operator-access-hint" className="field-hint">
-            Usá la credencial administrativa de laboratorio, sin «Bearer» ni
-            comillas. No se guarda en el navegador.
-          </p>
-          {!!error && <Issue error={error} />}
-          <Action type="submit" busy={busy}>
-            Entrar al panel <ArrowRight size={18} />
-          </Action>
-        </form>
-        <Link className="back-link" to="/acceso">
-          Ir al acceso de clientes <ArrowUpRight size={15} />
-        </Link>
-      </main>
-      <aside className="operator-login-story">
-        <span className="eyebrow">CAR CRUDS / OPERACIONES</span>
-        <h2>
-          Detrás de cada
-          <br />
-          buen viaje,
-          <br />
-          <em>todo en orden.</em>
-        </h2>
-        <div>
-          <CarFront size={90} strokeWidth={1} />
-          <p>
-            Autos preparados.
-            <br />
-            Clientes acompañados.
-            <br />
-            Kilómetros por venir.
-          </p>
-        </div>
-      </aside>
-    </div>
-  );
-}
 function OperatorShell({ children }: { children: ReactNode }) {
-  const { logout } = useOperator();
+  const { role, logout } = useOperator();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname]);
@@ -309,28 +189,32 @@ function OperatorShell({ children }: { children: ReactNode }) {
         </Link>
         <span className="sidebar-caption">PANEL DEL OPERADOR</span>
         <nav aria-label="Navegación del operador">
-          {groups.map(([title, items]) => (
-            <div className="sidebar-group" key={title}>
-              <span className="sidebar-group-title" aria-hidden="true">
-                {title}
-              </span>
-              {items.map(([path, label, Icon]) => (
-                <NavLink key={path} to={path} end={path === "/operador"}>
-                  <Icon size={18} />
-                  {label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
+          {groups
+            .filter(
+              ([title]) => title !== "GESTIÓN DE PERSONAL" || role === "admin",
+            )
+            .map(([title, items]) => (
+              <div className="sidebar-group" key={title}>
+                <span className="sidebar-group-title" aria-hidden="true">
+                  {title}
+                </span>
+                {items.map(([path, label, Icon]) => (
+                  <NavLink key={path} to={path} end={path === "/operador"}>
+                    <Icon size={18} />
+                    {label}
+                  </NavLink>
+                ))}
+              </div>
+            ))}
         </nav>
         <div className="sidebar-bottom">
           <span>
             <ShieldCheck size={16} />
-            Acceso administrativo
+            {role === "admin" ? "Administrador" : "Empleado"}
           </span>
           <button onClick={logout}>
             <LogOut size={16} />
-            Cerrar acceso
+            Cerrar sesión
           </button>
         </div>
       </aside>
@@ -346,7 +230,7 @@ function OperatorShell({ children }: { children: ReactNode }) {
           </button>
           <span>Un buen día para poner todo en marcha.</span>
           <span className="operator-badge">
-            <span /> OPERADOR
+            <span /> {role === "admin" ? "ADMINISTRADOR" : "EMPLEADO"}
           </span>
         </header>
         <main id="operator-content" className="operator-content">
@@ -360,13 +244,17 @@ function OperatorShell({ children }: { children: ReactNode }) {
   );
 }
 function Dashboard() {
+  const { role } = useOperator();
   const cards = [
     {
       to: "/operador/flota",
       title: "Una flota lista para salir.",
-      text: "Registrá autos, actualizá tarifas y administrá su disponibilidad.",
+      text:
+        role === "employee"
+          ? "Consultá los vehículos, sus tarifas y su estado."
+          : "Registrá autos, actualizá tarifas y administrá su disponibilidad.",
       icon: CarFront,
-      label: "Gestionar flota",
+      label: role === "admin" ? "Gestionar flota" : "Consultar flota",
     },
     {
       to: "/operador/clientes",
@@ -432,17 +320,19 @@ function Dashboard() {
         <CarFront size={125} strokeWidth={0.8} />
       </section>
       <div className="operator-dashboard">
-        {cards.map((card) => (
-          <Link className="operator-task" key={card.to} to={card.to}>
-            <card.icon size={27} />
-            <h2>{card.title}</h2>
-            <p>{card.text}</p>
-            <span>
-              {card.label}
-              <ArrowUpRight size={18} />
-            </span>
-          </Link>
-        ))}
+        {cards
+          .filter((card) => allowedSection(card.to, role))
+          .map((card) => (
+            <Link className="operator-task" key={card.to} to={card.to}>
+              <card.icon size={27} />
+              <h2>{card.title}</h2>
+              <p>{card.text}</p>
+              <span>
+                {card.label}
+                <ArrowUpRight size={18} />
+              </span>
+            </Link>
+          ))}
       </div>
     </>
   );

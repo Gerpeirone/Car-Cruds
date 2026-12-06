@@ -34,7 +34,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case r.URL.Path == "/v1/customers" && r.Method == "GET":
-		if !platform.RequireRole(w, r, "admin", "service") {
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
 		values, err := h.Service.List(r.Context())
@@ -48,7 +48,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		platform.WriteJSON(w, 200, map[string]any{"items": result})
 	case r.URL.Path == "/v1/customers" && r.Method == "POST":
-		if !platform.RequireRole(w, r, "admin") {
+		if !platform.RequireRole(w, r, "admin", "employee") {
 			return
 		}
 		var input struct {
@@ -70,7 +70,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/v1/customers/") && r.Method == "GET":
 		id := strings.TrimPrefix(r.URL.Path, "/v1/customers/")
 		p := platform.PrincipalFrom(r.Context())
-		if (p.Role == "client" || p.Role == "employee") && p.CustomerID != id {
+		if p.Role == "client" && p.CustomerID != id {
 			platform.Error(w, 404, "NOT_FOUND", "Cliente inexistente.")
 			return
 		}

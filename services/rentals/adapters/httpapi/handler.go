@@ -159,7 +159,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else if len(parts) == 1 && r.Method == "DELETE" {
 			v, err = h.Service.Cancel(ctx, actor, parts[0])
 		} else if len(parts) == 2 && r.Method == "POST" && (parts[1] == "pickup" || parts[1] == "return") {
-			if !platform.RequireRole(w, r, "admin", "service") {
+			if !platform.RequireRole(w, r, "admin", "employee", "service") {
 				return
 			}
 			if parts[1] == "pickup" {
@@ -177,7 +177,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		platform.WriteJSON(w, 200, wire.FromDomain(v))
 	case r.URL.Path == "/v1/maintenance" && r.Method == "POST":
-		if !platform.RequireRole(w, r, "admin", "service") {
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
 		var input struct {

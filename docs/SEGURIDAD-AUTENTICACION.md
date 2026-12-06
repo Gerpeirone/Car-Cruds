@@ -27,7 +27,7 @@ Se conserva el límite de 8 intentos por correo cada 10 minutos y 60 intentos gl
 
 El registro público asigna client. Un campo role enviado por el cliente recibe 400. Los roles employee y admin se asignan por administración de base de datos según el procedimiento del equipo.
 
-POST /v1/vehicles admite employee, admin y service. Flota verifica permisos también en solicitudes directas y guarda el autor desde el principal autenticado. Conserva MongoDB, outbox, RabbitMQ, Redis y Solr. Las nuevas altas requieren patente argentina única y año entre 1900 y el año actual más uno. El índice sparse único permite conservar vehículos históricos sin patente. Las actualizaciones conservan los campos históricos omitidos y la patente registrada es inmutable.
+POST /v1/vehicles admite admin y service. Flota verifica permisos también en solicitudes directas y guarda el autor desde el principal autenticado. Conserva MongoDB, outbox, RabbitMQ, Redis y Solr. Las nuevas altas requieren patente argentina única y año entre 1900 y el año actual más uno. El índice sparse único permite conservar vehículos históricos sin patente. Las actualizaciones conservan los campos históricos omitidos y la patente registrada es inmutable.
 
 Se validan kilometraje no negativo, tarifa positiva en centavos de ARS, plazas entre 1 y 9, categorías y transmisiones permitidas, combustible y longitud de textos. La pantalla /flota/alta reutiliza VehicleEditor y bloquea clientes.
 
@@ -146,3 +146,24 @@ Se usó un laboratorio Docker aislado con puertos dinámicos porque los puertos 
 - services/rentals/application/service_test.go
 - services/rentals/domain/model.go
 - services/rentals/domain/model_test.go
+
+## Sesión unificada y permisos del panel
+
+El acceso público utiliza correo y contraseña. /acceso redirige a /iniciar-sesion.
+ADMIN y EMPLOYEE ingresan a /operador con la sesión personal existente.
+El menú y las tarjetas conservan el diseño del panel y se ajustan al rol.
+
+| Capacidad | ADMIN | EMPLOYEE | CUSTOMER |
+| --- | --- | --- | --- |
+| Alquileres personales mediante /v1/me/reservations | Sí | Sí | Sí |
+| Panel de operaciones, clientes, reservas, retiro, devolución y mantenimiento | Sí | Sí | Sin acceso |
+| Consulta de flota | Sí | Sí | Catálogo |
+| Alta y modificación de vehículos, reindexación | Sí | Sin acceso | Sin acceso |
+| Personal, Hospital y Gimnasio | Sí | Sin acceso | Sin acceso |
+
+Los servicios aplican estas autorizaciones también a las solicitudes directas.
+Las rutas personales mantienen el alcance de la cuenta incluso para administradores
+y empleados. La licencia vigente sigue siendo necesaria para el retiro.
+Cerrar sesión revoca el refresh y elimina las cookies mediante /v1/auth/logout.
+Las credenciales de aplicación continúan disponibles en el backend para integraciones
+y pruebas técnicas. El frontend utiliza exclusivamente la sesión personal.

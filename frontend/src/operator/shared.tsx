@@ -9,6 +9,7 @@ import type { Customer, Reservation, Vehicle } from "../domain";
 export type Call = <T>(path: string, options?: RequestInit) => Promise<T>;
 export const OperatorContext = createContext<{
   call: Call;
+  role: "admin" | "employee";
   logout: () => void;
 } | null>(null);
 export function useOperator() {

@@ -33,6 +33,7 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "service"
         ],
         "responses": {
@@ -108,7 +109,8 @@
           "Clientes"
         ],
         "x-roles": [
-          "admin"
+          "admin",
+          "employee"
         ],
         "responses": {
           "201": {
@@ -239,6 +241,7 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "client",
           "service"
         ],

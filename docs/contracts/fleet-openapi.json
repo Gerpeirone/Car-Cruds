@@ -247,7 +247,6 @@
         ],
         "x-roles": [
           "admin",
-          "employee",
           "service"
         ],
         "responses": {

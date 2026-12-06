@@ -82,3 +82,21 @@ func TestAccountRentalsAcrossRoles(t *testing.T) {
 		t.Fatal("anonymous creation")
 	}
 }
+
+func TestOperationalReservationPermissions(t *testing.T) {
+	foreign := Reservation{OwnerApp: "other-app", CustomerID: "other-customer"}
+	for _, role := range []string{"admin", "employee", "service"} {
+		actor := Actor{App: "operator", Role: role}
+		if !actor.CanRead(foreign) || !actor.CanCreate(foreign.CustomerID) {
+			t.Fatalf("role %s lost operational permissions", role)
+		}
+		id, owner, problem := actor.ListScope(foreign.CustomerID)
+		if problem != nil || id != foreign.CustomerID || owner != "" {
+			t.Fatalf("role %s cannot list a driver's reservations", role)
+		}
+		actor.AccountID = "operator"
+		if actor.CanRead(foreign) || actor.CanCreate(foreign.CustomerID) {
+			t.Fatalf("role %s escaped personal scope", role)
+		}
+	}
+}
