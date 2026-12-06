@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   CalendarDays,
@@ -21,6 +21,7 @@ import {
   validID,
 } from "../domain";
 import type { Reservation } from "../domain";
+import { ReservationList } from "./Booking";
 import { ApiError } from "../api";
 import {
   Action,
@@ -138,6 +139,10 @@ export function Reservations() {
   return (
     <>
       <Heading title="Cada viaje, acompañado." />
+      <Link className="button" to="/operador/reservas/nueva">
+        Crear reserva para un cliente
+      </Link>
+      {!selected && <ReservationList />}
       <form className="operator-toolbar" onSubmit={lookup}>
         <label className="operator-search">
           Código de reserva
@@ -155,8 +160,8 @@ export function Reservations() {
         </Action>
       </form>
       <p className="field-hint operator-hint">
-        Las reservas se consultan por código. La API no ofrece un listado
-        general. El retiro y la devolución siempre se registran con
+        Consultá por código o por cliente y creá reservas para conductores
+        habilitados. El retiro y la devolución siempre se registran con
         confirmación.
       </p>
       {!!error && <Issue error={error} />}{" "}
@@ -330,7 +335,12 @@ export function Reservations() {
 }
 
 const maintenanceKey = "carcruds.operator.maintenance.v1";
-type MaintenanceDraft = { vehicleId: string; startsOn: string; endsOn: string };
+type MaintenanceDraft = {
+  vehicleId: string;
+  startsOn: string;
+  endsOn: string;
+  key?: string;
+};
 function readMaintenance(): MaintenanceDraft | null {
   const raw = sessionStorage.getItem(maintenanceKey);
   if (!raw) return null;
@@ -346,7 +356,28 @@ function readMaintenance(): MaintenanceDraft | null {
     );
   return v;
 }
+type VehicleOptions = {
+  items: { vehicleId: string; brand: string; model: string }[];
+};
+const isVehicleOptions = (d: VehicleOptions) =>
+  !!d && Array.isArray(d.items) && d.items.every((v) => validID(v.vehicleId));
+type MaintenancePage = {
+  items: { id: string; vehicleId: string; startsOn: string; endsOn: string }[];
+};
+const isMaintenancePage = (p: MaintenancePage) =>
+  !!p &&
+  Array.isArray(p.items) &&
+  p.items.every(
+    (m) =>
+      validID(m.id) &&
+      validID(m.vehicleId) &&
+      typeof m.startsOn === "string" &&
+      typeof m.endsOn === "string",
+  );
 export function Maintenance() {
+  const vehicles = useLoad<{
+    items: { vehicleId: string; brand: string; model: string }[];
+  }>("/v1/vehicles?pageSize=100", isVehicleOptions);
   const [initial] = useState(() => {
     try {
       return { pending: readMaintenance(), error: undefined };
@@ -375,6 +406,7 @@ export function Maintenance() {
     await command.run(async () => {
       if (pending || saved || initial.error) return;
       const body = { vehicleId: vehicle.trim(), startsOn: start, endsOn: end };
+      const key = crypto.randomUUID();
       const validation = dateError(start, end);
       if (!validID(body.vehicleId) || validation) {
         setError(
@@ -385,8 +417,11 @@ export function Maintenance() {
         return;
       }
       try {
-        sessionStorage.setItem(maintenanceKey, JSON.stringify(body));
-        setPending(body);
+        sessionStorage.setItem(
+          maintenanceKey,
+          JSON.stringify({ ...body, key }),
+        );
+        setPending({ ...body, key });
       } catch {
         setError(
           new Error(
@@ -401,7 +436,11 @@ export function Maintenance() {
           vehicleId: string;
           startsOn: string;
           endsOn: string;
-        }>("/v1/maintenance", { method: "POST", body: JSON.stringify(body) });
+        }>("/v1/maintenance", {
+          method: "POST",
+          headers: { "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
         if (
           !result ||
           !validID(result.id) ||
@@ -429,9 +468,45 @@ export function Maintenance() {
       }
     });
   }
+  async function recover() {
+    if (!pending) return;
+    setError(undefined);
+    await command.run(async () => {
+      try {
+        const result = await call<{
+          id: string;
+          vehicleId: string;
+          startsOn: string;
+          endsOn: string;
+        }>("/v1/maintenance", {
+          method: "POST",
+          headers: { "Idempotency-Key": pending.key! },
+          body: JSON.stringify({
+            vehicleId: pending.vehicleId,
+            startsOn: pending.startsOn,
+            endsOn: pending.endsOn,
+          }),
+        });
+        if (
+          !result ||
+          !validID(result.id) ||
+          result.vehicleId !== pending.vehicleId ||
+          result.startsOn !== pending.startsOn ||
+          result.endsOn !== pending.endsOn
+        )
+          throw new ApiError(0, "INVALID_RESPONSE");
+        setSaved(result);
+        sessionStorage.removeItem(maintenanceKey);
+        setPending(null);
+      } catch (err) {
+        setError(err);
+      }
+    });
+  }
   return (
     <>
       <Heading title="Preparados para lo que viene." />
+      <MaintenanceHistory vehicle={vehicle} />
       <div className="operator-split">
         <form className="operator-form-card" onSubmit={submit}>
           <div className="operator-section-label">PROGRAMAR MANTENIMIENTO</div>
@@ -443,9 +518,17 @@ export function Maintenance() {
               disabled={!!pending || !!saved}
               maxLength={64}
               required
+              list="maintenance-vehicles"
               placeholder="Ej. auto-001"
             />
           </label>
+          <datalist id="maintenance-vehicles">
+            {vehicles.data?.items.map((v) => (
+              <option key={v.vehicleId} value={v.vehicleId}>
+                {v.brand} {v.model}
+              </option>
+            ))}
+          </datalist>
           <div className="operator-fields">
             <label>
               Inicio del mantenimiento
@@ -489,11 +572,25 @@ export function Maintenance() {
           )}
           {pending && !saved && (
             <div className="notice warning">
-              Hay un bloqueo enviado cuyo resultado todavía no se confirmó.
-              Conservamos vehículo y fechas en esta pestaña y no permitimos
-              repetirlo. La API no tiene consulta ni cancelación de
-              mantenimiento: el equipo debe verificarlo antes de iniciar otra
-              operación.
+              Conservamos el vehículo y las fechas del mantenimiento enviado.
+              Consultá la agenda o recuperá la operación con la misma
+              referencia.
+              {pending.key && (
+                <Action type="button" onClick={recover} busy={command.busy}>
+                  Recuperar mantenimiento
+                </Action>
+              )}
+              {!pending.key && (
+                <Action
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.removeItem(maintenanceKey);
+                    setPending(null);
+                  }}
+                >
+                  Ya consulté la agenda
+                </Action>
+              )}
             </div>
           )}
           <Action
@@ -537,5 +634,63 @@ export function Maintenance() {
         </aside>
       </div>
     </>
+  );
+}
+
+function MaintenanceHistory({ vehicle }: { vehicle: string }) {
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = useLoad<{
+    items: {
+      id: string;
+      vehicleId: string;
+      startsOn: string;
+      endsOn: string;
+    }[];
+  }>(
+    validID(vehicle)
+      ? "/v1/maintenance?" +
+          new URLSearchParams({ vehicleId: vehicle, page: String(page) })
+      : null,
+    isMaintenancePage,
+  );
+  useEffect(() => setPage(1), [vehicle]);
+  return (
+    <section className="operator-form-card">
+      <h2>Agenda de mantenimiento</h2>
+      <p>
+        Ingresá el vehículo en el formulario para consultar sus períodos
+        registrados.
+      </p>
+      <Action type="button" onClick={reload}>
+        Consultar agenda
+      </Action>
+      {loading ? (
+        <Busy />
+      ) : error ? (
+        <Issue error={error} retry={reload} />
+      ) : (
+        data && (
+          <>
+            <ul>
+              {data.items.map((m) => (
+                <li key={m.id}>
+                  {m.id} · {dateLabel(m.startsOn)} al {dateLabel(m.endsOn)}
+                </li>
+              ))}
+            </ul>
+            {!data.items.length && <p>Sin mantenimientos registrados.</p>}
+            <Action disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Página anterior
+            </Action>
+            <Action
+              disabled={data.items.length < 50}
+              onClick={() => setPage(page + 1)}
+            >
+              Página siguiente
+            </Action>
+          </>
+        )
+      )}
+    </section>
   );
 }

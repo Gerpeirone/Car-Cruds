@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Plus, Search, ArrowRight } from "lucide-react";
 import { dateLabel, validID } from "../domain";
 import type { Customer } from "../domain";
@@ -22,8 +22,9 @@ import {
 const isList = (data: { items: Customer[] }) =>
   !!data && Array.isArray(data.items) && data.items.every(isCustomer);
 export function Customers() {
+  const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useLoad<{ items: Customer[] }>(
-    "/v1/customers",
+    "/v1/customers?page=" + page,
     isList,
   );
   const { id, setId } = useID();
@@ -79,15 +80,17 @@ export function Customers() {
       {!!lookupError && <Issue error={lookupError} />}{" "}
       {result && (
         <Success>
-          <strong>{result.name}</strong> · {result.id} ·{" "}
-          {result.active ? "Activo" : "Inactivo"} · Licencia hasta{" "}
-          {dateLabel(result.licenseValidUntil)}
+          <Link to={"/operador/clientes/" + encodeURIComponent(result.id)}>
+            {result.name} · Gestionar perfil
+          </Link>{" "}
+          · {result.id} · {result.active ? "Activo" : "Inactivo"} · Licencia
+          hasta {dateLabel(result.licenseValidUntil)}
         </Success>
       )}
       <p className="operator-hint field-hint">
-        Se muestran hasta 200 perfiles. La consulta por ID permite buscar otros
-        registros. La API actual ofrece alta y consulta; no permite editar ni
-        eliminar clientes.
+        Se muestran hasta 50 perfiles por página. La consulta por ID permite
+        buscar otros registros. Abrí un perfil para gestionar su estado y
+        licencia.
       </p>
       {loading ? (
         <Busy />
@@ -108,6 +111,7 @@ export function Customers() {
                   <th>Cliente</th>
                   <th>Estado</th>
                   <th>Licencia válida hasta</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -125,10 +129,35 @@ export function Customers() {
                       </span>
                     </td>
                     <td>{dateLabel(c.licenseValidUntil)}</td>
+                    <td>
+                      <Link
+                        to={"/operador/clientes/" + encodeURIComponent(c.id)}
+                      >
+                        Gestionar perfil
+                      </Link>{" "}
+                      ·{" "}
+                      <Link
+                        to={
+                          "/operador/reservas?customerId=" +
+                          encodeURIComponent(c.id)
+                        }
+                      >
+                        Ver reservas
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <Action disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Página anterior
+            </Action>
+            <Action
+              disabled={data.items.length < 50}
+              onClick={() => setPage(page + 1)}
+            >
+              Página siguiente
+            </Action>
             {!data.items.length && (
               <div className="empty-state">
                 <h2>Todavía no hay clientes registrados.</h2>
@@ -287,6 +316,101 @@ export function CustomerCreate() {
           </Action>
         </div>
       </form>
+    </>
+  );
+}
+
+export function CustomerEditor() {
+  const { id = "" } = useParams();
+  const { data, error, loading, reload } = useLoad<Customer>(
+    "/v1/customers/" + encodeURIComponent(id),
+    isCustomer,
+  );
+  const { call } = useOperator();
+  const command = useCommand();
+  const [issue, setIssue] = useState<unknown>();
+  const [success, setSuccess] = useState("");
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!data) return;
+    const fields = new FormData(event.currentTarget);
+    const body = {
+      name: String(fields.get("name")).trim(),
+      active: fields.has("active"),
+      licenseValidUntil: String(fields.get("license")),
+      version: data.version,
+    };
+    setIssue(undefined);
+    setSuccess("");
+    await command.run(async () => {
+      try {
+        await call("/v1/customers/" + encodeURIComponent(id), {
+          method: "PUT",
+          body: JSON.stringify(body),
+        });
+        setSuccess("Perfil y licencia actualizados.");
+        reload();
+      } catch (err) {
+        setIssue(err);
+      }
+    });
+  }
+  return (
+    <>
+      <Back to="/operador/clientes">Volver a clientes</Back>
+      <Heading title="Perfil del conductor." />
+      {loading ? (
+        <Busy />
+      ) : error ? (
+        <Issue error={error} retry={reload} />
+      ) : (
+        data && (
+          <form
+            key={data.version}
+            className="operator-form-card"
+            onSubmit={save}
+          >
+            <p>{data.id}</p>
+            <label>
+              Nombre completo
+              <input
+                name="name"
+                defaultValue={data.name}
+                maxLength={200}
+                required
+              />
+            </label>
+            <label>
+              Licencia válida hasta
+              <input
+                name="license"
+                type="date"
+                defaultValue={data.licenseValidUntil}
+              />
+            </label>
+            <label className="operator-checkbox">
+              <input
+                name="active"
+                type="checkbox"
+                defaultChecked={data.active}
+              />
+              Cliente activo
+            </label>
+            <p className="field-hint">
+              Una licencia pendiente permite reservar con cuenta personal. Para
+              el retiro debe cubrir todo el alquiler.
+            </p>
+            {!!issue && <Issue error={issue} />}{" "}
+            {success && <Success>{success}</Success>}
+            <Action type="submit" busy={command.busy}>
+              Guardar perfil y licencia
+            </Action>
+            <Action type="button" className="secondary" onClick={reload}>
+              Actualizar perfil
+            </Action>
+          </form>
+        )
+      )}
     </>
   );
 }

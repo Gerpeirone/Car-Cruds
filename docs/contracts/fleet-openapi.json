@@ -33,9 +33,9 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "client",
-          "service",
-          "catalog"
+          "service"
         ],
         "responses": {
           "200": {
@@ -387,9 +387,9 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "client",
-          "service",
-          "catalog"
+          "service"
         ],
         "responses": {
           "200": {
@@ -615,9 +615,9 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "client",
-          "service",
-          "catalog"
+          "service"
         ],
         "responses": {
           "200": {
@@ -728,7 +728,7 @@
       "put": {
         "operationId": "updateVehicle",
         "summary": "Actualizar un vehículo con control de versión",
-        "description": "admin y service. Sustituye marca, modelo, categoría, transmisión, plazas, tarifa y moneda. Requiere version vigente; una carrera produce 409 VERSION_CONFLICT. vehicleId es opcional en el cuerpo y, si aparece, debe coincidir con la ruta. active omitido o null conserva el estado actual; active=false produce baja lógica. Guarda cambio y outbox, incrementa versión e intenta invalidar caché. No admite Idempotency-Key.",
+        "description": "admin y service. Sustituye marca, modelo, categoría, transmisión, plazas, tarifa y moneda. Requiere version vigente; una carrera produce 409 VERSION_CONFLICT. vehicleId es opcional en el cuerpo y, si aparece, debe coincidir con la ruta. active omitido o null conserva el estado actual; active=false produce baja lógica. Guarda cambio y outbox, incrementa versión e intenta invalidar caché. No admite Idempotency-Key. updateDetails=true actualiza explícitamente los datos descriptivos aunque el registro histórico carezca de patente. Omitirlo conserva el comportamiento de los consumidores anteriores.",
         "tags": [
           "Flota"
         ],
@@ -1460,6 +1460,10 @@
           "description": {
             "type": "string",
             "maxLength": 1200
+          },
+          "updateDetails": {
+            "type": "boolean",
+            "description": "Actualiza explícitamente los campos descriptivos enviados. Permite completar o limpiar esos campos en vehículos históricos sin patente."
           }
         },
         "required": [

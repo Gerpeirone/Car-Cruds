@@ -157,6 +157,7 @@ export function Fleet() {
                     <th>Características</th>
                     <th>Tarifa diaria</th>
                     <th>Estado</th>
+                    <th>Reserva</th>
                     {role === "admin" && (
                       <th>
                         <span className="sr-only">Acciones</span>
@@ -189,6 +190,15 @@ export function Fleet() {
                         >
                           {v.active ? "Activo" : "Inactivo"}
                         </span>
+                      </td>
+                      <td>
+                        <Link
+                          to={
+                            "/operador/reservas/nueva?vehicleId=" + v.vehicleId
+                          }
+                        >
+                          Reservar para un cliente
+                        </Link>
                       </td>
                       {role === "admin" && (
                         <td>
@@ -308,6 +318,14 @@ export function VehicleEditor({
         rate: (data.dailyRateMinor / 100).toFixed(2),
         active: data.active,
       });
+      setDetails({
+        plate: data.plate ?? "",
+        year: data.year ? String(data.year) : "",
+        mileage: String(data.mileage ?? 0),
+        color: data.color ?? "",
+        fuel: data.fuel ?? "",
+        description: data.description ?? "",
+      });
       setUnknown(false);
       setLoadedVersion(data.version);
     }
@@ -340,14 +358,11 @@ export function VehicleEditor({
           dailyRateMinor: parseRate(form.rate),
           currency: "ARS",
           active: form.active,
-          ...(creating
-            ? {
-                ...details,
-                plate: details.plate.trim().toUpperCase(),
-                year: Number(details.year),
-                mileage: Number(details.mileage),
-              }
-            : { version: data?.version }),
+          ...details,
+          plate: details.plate.trim().toUpperCase(),
+          year: Number(details.year),
+          mileage: Number(details.mileage),
+          ...(creating ? {} : { version: data?.version, updateDetails: true }),
         };
         const result = checked(
           await call<Vehicle>(
@@ -443,7 +458,7 @@ export function VehicleEditor({
               required
             />
           </label>
-          {creating && (
+          {
             <>
               <label>
                 Patente
@@ -455,7 +470,8 @@ export function VehicleEditor({
                   pattern="([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})"
                   placeholder="AA123BB"
                   maxLength={7}
-                  required
+                  required={creating}
+                  disabled={!creating && !!data?.plate}
                 />
               </label>
               <label>
@@ -466,7 +482,7 @@ export function VehicleEditor({
                   max={new Date().getFullYear() + 1}
                   value={details.year}
                   onChange={(e) => detail("year", e.target.value)}
-                  required
+                  required={creating || !!details.plate}
                 />
               </label>
               <label>
@@ -506,11 +522,11 @@ export function VehicleEditor({
                 <input
                   value={details.description}
                   onChange={(e) => detail("description", e.target.value)}
-                  maxLength={300}
+                  maxLength={1200}
                 />
               </label>
             </>
-          )}
+          }
           <label>
             Marca
             <input

@@ -9,7 +9,7 @@ type recorder struct{ items map[string]Customer }
 
 func (r *recorder) Create(_ context.Context, c Customer) error         { r.items[c.ID] = c; return nil }
 func (r *recorder) Get(_ context.Context, id string) (Customer, error) { return r.items[id], nil }
-func (r *recorder) List(context.Context) ([]Customer, error)           { return nil, nil }
+func (r *recorder) List(context.Context, int) ([]Customer, error)      { return nil, nil }
 func TestCustomerValidationBeforePersistence(t *testing.T) {
 	r := &recorder{items: map[string]Customer{}}
 	s := &Service{Repo: r}
@@ -25,4 +25,9 @@ func TestCustomerValidationBeforePersistence(t *testing.T) {
 	if err != nil || c.Name != "Cliente" || !r.items["cli"].Active {
 		t.Fatal(c, err)
 	}
+}
+
+func (r *recorder) Update(_ context.Context, c Customer) (Customer, error) {
+	r.items[c.ID] = c
+	return c, nil
 }

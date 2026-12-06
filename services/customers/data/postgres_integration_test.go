@@ -92,3 +92,42 @@ func TestRealPostgresCustomerPersistenceAndInbox(t *testing.T) {
 		t.Fatal("duplicate event effects", history, inbox)
 	}
 }
+
+func TestProfileVersionAndAccountRolePersistence(t *testing.T) {
+	pool, _ := isolatedCustomers(t)
+	repo := &Repository{Pool: pool}
+	ctx := context.Background()
+	if err := repo.Create(ctx, business.Customer{ID: "driver", Name: "Conductor", Active: true, LicenseValidUntil: "2028-12-31"}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := repo.Get(ctx, "driver")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := c
+	c.LicenseValidUntil = "2029-12-31"
+	updated, err := repo.Update(ctx, c)
+	if err != nil || updated.Version != c.Version+1 {
+		t.Fatal(updated, err)
+	}
+	if _, err = repo.Update(ctx, old); err == nil {
+		t.Fatal("stale profile overwrote newer license")
+	}
+	stored, err := repo.Get(ctx, "driver")
+	if err != nil || stored.LicenseValidUntil != "2029-12-31" {
+		t.Fatal(stored, err)
+	}
+	id := platform.UUID()
+	if err = repo.InsertAccount(ctx, business.Account{ID: id, FirstName: "Test", LastName: "Admin", Email: "admin@example.test", DNI: "12345678", Phone: "3511234567"}, "fixture-hash"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.ChangeRole(ctx, id, "client", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.ChangeRole(ctx, id, "admin", "client"); err == nil {
+		t.Fatal("last admin removed")
+	}
+	if _, err = repo.ChangeRole(ctx, id, "employee", "client"); err == nil {
+		t.Fatal("stale role accepted")
+	}
+}

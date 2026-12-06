@@ -38,3 +38,18 @@ func TestCustomerPatternDoesNotExposeIdentifier(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountAdministrationRequiresAdministrator(t *testing.T) {
+	h := &AccountAdminHandler{}
+	for _, role := range []string{"client", "employee"} {
+		for _, method := range []string{"GET", "PUT"} {
+			r := httptest.NewRequest(method, "/v1/admin/accounts", strings.NewReader("{}"))
+			r = r.WithContext(platform.WithPrincipal(r.Context(), platform.Principal{Role: role, App: "account"}))
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != 403 {
+				t.Fatal(role, method, w.Code)
+			}
+		}
+	}
+}

@@ -856,7 +856,7 @@
         ],
         "operationId": "createRentalMaintenance",
         "summary": "Bloquear un período por mantenimiento",
-        "description": "Solo admin y service. Verifica existencia del vehículo mediante Flota y reserva un rango de agenda de 1 a 30 días desde hoy o después; permite un vehículo administrativamente inactivo. Comparte la restricción de exclusión con reservas y otros mantenimientos, sin cancelar ocupaciones previas. No ofrece Idempotency-Key: repetir el mismo cuerpo puede producir 409 por solapamiento. Este backend admite el objeto JSON sin validar explícitamente su encabezado Content-Type; application/json es la representación documentada. No hay ruta implementada de consulta, modificación o eliminación de mantenimiento.",
+        "description": "Solo admin y service. Verifica existencia del vehículo mediante Flota y reserva un rango de agenda de 1 a 30 días desde hoy o después; permite un vehículo administrativamente inactivo. Comparte la restricción de exclusión con reservas y otros mantenimientos, sin cancelar ocupaciones previas. No ofrece Idempotency-Key: repetir el mismo cuerpo puede producir 409 por solapamiento. Este backend admite el objeto JSON sin validar explícitamente su encabezado Content-Type; application/json es la representación documentada. No hay ruta implementada de consulta, modificación o eliminación de mantenimiento. El encabezado opcional Idempotency-Key permite recuperar el mismo mantenimiento incluso después de perder la respuesta. Una clave reutilizada con otros datos devuelve 409. Clientes históricos sin encabezado conservan su comportamiento.",
         "x-roles": [
           "admin",
           "employee",
@@ -956,6 +956,82 @@
           },
           "503": {
             "$ref": "#/components/responses/DependencyUnavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Referencia opcional, estable durante los reintentos, de 1 a 128 caracteres ASCII visibles.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "maintenance-browser-001"
+          }
+        ]
+      },
+      "get": {
+        "operationId": "listMaintenance",
+        "summary": "Consultar agenda de mantenimiento",
+        "description": "ADMIN y EMPLOYEE consultan los períodos persistidos de un vehículo. La página contiene hasta 50 períodos, ordenados por fecha descendente.",
+        "tags": [
+          "Mantenimiento"
+        ],
+        "x-roles": [
+          "admin",
+          "employee",
+          "service"
+        ],
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "required": true,
+            "description": "Vehículo cuya agenda se consulta.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "auto-001"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página desde 1 hasta 10000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Períodos de mantenimiento persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "maintenance-one",
+                      "vehicleId": "auto-001",
+                      "startsOn": "2028-02-01",
+                      "endsOn": "2028-02-03"
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 50
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Se requiere rol operativo."
           }
         }
       }

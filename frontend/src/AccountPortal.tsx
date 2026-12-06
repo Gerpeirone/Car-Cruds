@@ -134,6 +134,7 @@ export function AccountPortal({
               <Link to={panelFor(account)}>Panel</Link>
               <Link to="/catalogo">Catálogo</Link>
               <Link to="/cuenta/mis-alquileres">Mis alquileres</Link>
+              <Link to="/cuenta/reservas/consultar">Consultar reserva</Link>
               {account.role === "admin" && (
                 <Link to="/flota/alta">Registrar vehículo</Link>
               )}

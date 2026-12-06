@@ -24,6 +24,7 @@ const vehicle = {
   version: 1,
 };
 const customer = {
+  version:1,
   id: "cli-001",
   name: "Cliente de prueba",
   active: true,
@@ -81,7 +82,7 @@ beforeEach(() => {
       }
       if (path === "/v1/customers" && init.method === "POST")
         return Response.json(JSON.parse(String(init.body)), { status: 201 });
-      if (path === "/v1/customers") return Response.json({ items: [customer] });
+      if (path === "/v1/customers" || path.startsWith("/v1/customers?")) return Response.json({ items: [customer] });
       if (path.startsWith("/v1/customers/")) return Response.json(customer);
       if (path.startsWith("/v1/reservations/")) {
         if (init.method === "POST")
@@ -150,6 +151,7 @@ it.each([
   "/operador/personal",
   "/operador/hospital",
   "/operador/gimnasio",
+  "/operador/cuentas",
 ])("empleado no abre %s por URL", async (path) => {
   role = "employee";
   mount(path);
@@ -322,12 +324,12 @@ it("mantenimiento incierto sobrevive al nuevo acceso y no repite POST", async ()
   await user.click(
     screen.getByRole("button", { name: /Registrar mantenimiento/ }),
   );
-  await screen.findByText(/Hay un bloqueo enviado/);
+  await screen.findByText(/Conservamos el vehículo/);
   expect(writes).toHaveLength(1);
   view.unmount();
   mount("/operador/mantenimiento");
   await login(user);
-  await screen.findByText(/Hay un bloqueo enviado/);
+  await screen.findByText(/Conservamos el vehículo/);
   expect(
     (
       screen.getByRole("button", {
@@ -339,4 +341,14 @@ it("mantenimiento incierto sobrevive al nuevo acceso y no repite POST", async ()
   expect(
     sessionStorage.getItem("carcruds.operator.maintenance.v1"),
   ).not.toContain("secret");
+});
+
+it("actualiza la licencia usando la versión del perfil",async()=>{
+ const user=userEvent.setup();
+ mount("/operador/clientes/cli-001");
+ await login(user);
+ const license=await screen.findByLabelText("Licencia válida hasta");
+ fireEvent.change(license,{target:{value:"2029-12-31"}});
+ await user.click(screen.getByRole("button",{name:"Guardar perfil y licencia"}));
+ expect(writes).toContainEqual({path:"/v1/customers/cli-001",method:"PUT",body:{name:customer.name,active:true,licenseValidUntil:"2029-12-31",version:1}});
 });

@@ -7,6 +7,7 @@ import (
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/adapters/wire"
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/application"
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/domain"
+	"github.com/google/uuid"
 	"mime"
 	"net/http"
 	"strconv"
@@ -176,6 +177,30 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		platform.WriteJSON(w, 200, wire.FromDomain(v))
+	case r.URL.Path == "/v1/maintenance" && r.Method == "GET":
+		r.Pattern = "GET /v1/maintenance"
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
+			return
+		}
+		vehicle := r.URL.Query().Get("vehicleId")
+		page := 1
+		if raw := r.URL.Query().Get("page"); raw != "" {
+			var err error
+			page, err = strconv.Atoi(raw)
+			if err != nil {
+				page = 0
+			}
+		}
+		if !domain.Identifier.MatchString(vehicle) || page < 1 || page > 10000 {
+			platform.Error(w, 400, "INVALID_INPUT", "Vehículo y página válidos requeridos.")
+			return
+		}
+		items, err := h.Service.Repo.ListMaintenance(ctx, vehicle, page)
+		if err != nil {
+			respondError(w, err)
+			return
+		}
+		platform.WriteJSON(w, 200, map[string]any{"items": items, "page": page, "pageSize": 50})
 	case r.URL.Path == "/v1/maintenance" && r.Method == "POST":
 		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
@@ -189,6 +214,28 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			platform.Error(w, 400, "INVALID_INPUT", "Mantenimiento inválido.")
 			return
 		}
+		id := h.Service.NewID()
+		if key := r.Header.Get("Idempotency-Key"); key != "" {
+			if len(r.Header.Values("Idempotency-Key")) != 1 || !validKey(key) {
+				platform.Error(w, 400, "INVALID_INPUT", "Referencia inválida.")
+				return
+			}
+			id = uuid.NewSHA1(uuid.NameSpaceOID, []byte(p.App+"\nmaintenance\n"+key)).String()
+			old, err := h.Service.Repo.GetMaintenance(ctx, id)
+			if err == nil {
+				if old.VehicleID != input.VehicleID || old.StartsOn != input.StartsOn || old.EndsOn != input.EndsOn {
+					platform.Error(w, 409, "IDEMPOTENCY_KEY_REUSED", "La referencia corresponde a otros datos.")
+					return
+				}
+				platform.WriteJSON(w, 201, old)
+				return
+			}
+			var problem *domain.Problem
+			if !errors.As(err, &problem) || problem.Code != "NOT_FOUND" {
+				respondError(w, err)
+				return
+			}
+		}
 		period, p := domain.NewPeriod(input.StartsOn, input.EndsOn, h.Service.Now())
 		if p != nil {
 			respondError(w, p)
@@ -198,7 +245,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			respondError(w, err)
 			return
 		}
-		id, err := h.Service.Repo.Maintenance(ctx, h.Service.NewID(), input.VehicleID, period)
+		var err error
+		id, err = h.Service.Repo.Maintenance(ctx, id, input.VehicleID, period)
 		if err != nil {
 			respondError(w, err)
 			return

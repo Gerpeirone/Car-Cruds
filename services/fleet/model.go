@@ -42,6 +42,7 @@ type Vehicle struct {
 }
 
 type Input struct {
+	UpdateDetails  bool   `json:"updateDetails,omitempty"`
 	Plate          string `json:"plate,omitempty"`
 	Year           int    `json:"year,omitempty"`
 	Mileage        int    `json:"mileage,omitempty"`

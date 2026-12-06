@@ -27,7 +27,9 @@ import { ApiError, request } from "../api";
 import { Heading, OperatorContext, useOperator } from "./shared";
 import type { Call } from "./shared";
 import { Fleet, VehicleEditor } from "./Vehicles";
-import { Customers, CustomerCreate } from "./Customers";
+import { Customers, CustomerCreate, CustomerEditor } from "./Customers";
+import { Accounts } from "./Accounts";
+import { ReservationCreate } from "./Booking";
 import { Reservations, Maintenance } from "./Rentals";
 import {
   Clinic,
@@ -44,6 +46,7 @@ type OperatorRole = "admin" | "employee";
 function allowedSection(path: string, role: OperatorRole) {
   return (
     role === "admin" ||
+    /^\/operador\/clientes\/[A-Za-z0-9_-]+$/.test(path) ||
     [
       "/operador",
       "/operador/acceso",
@@ -51,6 +54,7 @@ function allowedSection(path: string, role: OperatorRole) {
       "/operador/clientes",
       "/operador/clientes/nuevo",
       "/operador/reservas",
+      "/operador/reservas/nueva",
       "/operador/mantenimiento",
     ].includes(path.replace(/\/$/, ""))
   );
@@ -109,9 +113,15 @@ export default function OperatorApp({
           <Route path="/operador/flota/:id" element={<VehicleEditor />} />
           <Route path="/operador/clientes" element={<Customers />} />
           <Route path="/operador/clientes/nuevo" element={<CustomerCreate />} />
+          <Route path="/operador/clientes/:id" element={<CustomerEditor />} />
           <Route path="/operador/reservas" element={<Reservations />} />
+          <Route
+            path="/operador/reservas/nueva"
+            element={<ReservationCreate />}
+          />
           <Route path="/operador/mantenimiento" element={<Maintenance />} />
           <Route path="/operador/personal" element={<Staff />} />
+          <Route path="/operador/cuentas" element={<Accounts />} />
           <Route path="/operador/personal/nuevo" element={<StaffCreate />} />
           <Route path="/operador/hospital" element={<Clinic />} />
           <Route

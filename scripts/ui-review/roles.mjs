@@ -89,10 +89,10 @@ try {
         });
         assert.equal(resp.status(), 403, path);
       }
-      assert.equal(
-        (await context.request.get("/v1/admin/employees")).status(),
-        403,
-      );
+      assert.equal((await context.request.get("/v1/admin/employees")).status(),403);
+      assert.equal((await context.request.get("/v1/admin/accounts")).status(),403);
+      assert.equal((await context.request.put("/v1/admin/accounts/not-owned",{data:{role:"admin",expectedRole:role}})).status(),403);
+
       await page.goto(
         role === "client" ? "/operador" : "/operador/flota/nuevo",
       );
@@ -102,6 +102,10 @@ try {
       (await context.request.get("/v1/customers")).status(),
       role === "client" ? 403 : 200,
     );
+    if(role==="client") {
+      assert.equal((await context.request.put("/v1/customers/"+me.id,{data:{name:"Cambio",active:true,licenseValidUntil:"2030-01-01",version:1}})).status(),403);
+      assert.equal((await context.request.get("/v1/maintenance?vehicleId=auto-001")).status(),403);
+    }
     await page.goto("/catalogo");
     await page
       .getByRole("link", { name: /^Alquilar / })

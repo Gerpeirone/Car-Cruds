@@ -31,6 +31,8 @@ type Repository interface {
 	List(ctx context.Context, customerID, ownerApp string, page, pageSize int) ([]domain.Reservation, int64, error)
 	Transition(context.Context, domain.Actor, string, domain.Status) (domain.Reservation, error)
 	Maintenance(context.Context, string, string, domain.Period) (string, error)
+	GetMaintenance(context.Context, string) (domain.Maintenance, error)
+	ListMaintenance(context.Context, string, int) ([]domain.Maintenance, error)
 }
 type Customers interface {
 	Get(context.Context, string) (domain.Customer, error)

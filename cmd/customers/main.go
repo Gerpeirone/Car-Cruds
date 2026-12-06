@@ -45,6 +45,9 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/v1/auth/", presentation.NewAccountHandler(business.Accounts{Store: repo, TTL: ttl}, signer))
+	admin := &presentation.AccountAdminHandler{Service: business.AccountAdmin{Store: repo}}
+	mux.Handle("/v1/admin/accounts", admin)
+	mux.Handle("/v1/admin/accounts/", admin)
 	mux.Handle("/", &presentation.Handler{Service: service})
 	if err = platform.Run(ctx, "customers", mux, pool.Ping, platform.PublicAccountRoute); err != nil {
 		log.Fatal("El servidor de Clientes finalizó con error.")

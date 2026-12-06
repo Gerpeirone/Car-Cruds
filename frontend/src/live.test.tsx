@@ -36,7 +36,6 @@ it.runIf(enabled)(
       body: JSON.stringify({email, password}),
     });
     if (!signedIn.ok) throw new Error("No se pudo iniciar sesión con la cuenta de prueba.");
-    const account = await signedIn.clone().json();
     const cookie = signedIn.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
     const vehicleID = "web-" + crypto.randomUUID();
     const model = "Web-" + vehicleID.slice(-8);

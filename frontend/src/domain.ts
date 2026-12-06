@@ -1,10 +1,17 @@
 export interface Customer {
+  version?: number;
   id: string;
   name: string;
   active: boolean;
   licenseValidUntil: string;
 }
 export interface Vehicle {
+  plate?: string;
+  year?: number;
+  mileage?: number;
+  color?: string;
+  fuel?: string;
+  description?: string;
   vehicleId: string;
   brand: string;
   model: string;

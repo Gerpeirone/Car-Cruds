@@ -252,10 +252,48 @@ func (r *Repository) Maintenance(ctx context.Context, id, vehicleID string, p do
 	_, err := r.Pool.Exec(ctx, "INSERT INTO rental_agenda(id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$2,$3::date,$4::date,'MAINTENANCE')", id, vehicleID, p.StartsOn, p.EndsOn)
 	if err != nil {
 		var e *pgconn.PgError
-		if errors.As(err, &e) && e.Code == "23P01" {
+		if errors.As(err, &e) && (e.Code == "23505" || e.Code == "23P01") {
+			old, lookupErr := r.GetMaintenance(ctx, id)
+			if lookupErr == nil {
+				if old.VehicleID == vehicleID && old.StartsOn == p.StartsOn && old.EndsOn == p.EndsOn {
+					return id, nil
+				}
+				return "", domain.Fail("IDEMPOTENCY_KEY_REUSED", "La referencia corresponde a otro mantenimiento.")
+			}
 			return "", domain.Fail("VEHICLE_UNAVAILABLE", "Mantenimiento en conflicto con la agenda.")
 		}
 		return "", unavailable()
 	}
 	return id, nil
+}
+
+func (r *Repository) GetMaintenance(ctx context.Context, id string) (domain.Maintenance, error) {
+	var m domain.Maintenance
+	err := r.Pool.QueryRow(ctx, "SELECT id,vehicle_id,starts_on::text,ends_on::text FROM rental_agenda WHERE id=$1 AND kind='MAINTENANCE'", id).Scan(&m.ID, &m.VehicleID, &m.StartsOn, &m.EndsOn)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return m, domain.Fail("NOT_FOUND", "Mantenimiento inexistente.")
+	}
+	if err != nil {
+		return m, unavailable()
+	}
+	return m, nil
+}
+func (r *Repository) ListMaintenance(ctx context.Context, vehicle string, page int) ([]domain.Maintenance, error) {
+	rows, err := r.Pool.Query(ctx, "SELECT id,vehicle_id,starts_on::text,ends_on::text FROM rental_agenda WHERE kind='MAINTENANCE' AND vehicle_id=$1 ORDER BY starts_on DESC,id LIMIT 50 OFFSET $2", vehicle, (page-1)*50)
+	if err != nil {
+		return nil, unavailable()
+	}
+	defer rows.Close()
+	items := []domain.Maintenance{}
+	for rows.Next() {
+		var m domain.Maintenance
+		if err = rows.Scan(&m.ID, &m.VehicleID, &m.StartsOn, &m.EndsOn); err != nil {
+			return nil, unavailable()
+		}
+		items = append(items, m)
+	}
+	if rows.Err() != nil {
+		return nil, unavailable()
+	}
+	return items, nil
 }

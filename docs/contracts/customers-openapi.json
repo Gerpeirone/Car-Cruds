@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Car Cruds — Clientes",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Perfiles de conductor y cuentas personales con sesión. Los empleados se administran en otro servicio."
   },
   "servers": [
@@ -27,7 +27,7 @@
       "get": {
         "operationId": "listCustomers",
         "summary": "Listar perfiles de clientes",
-        "description": "Solo admin y service. Consulta PostgreSQL y devuelve hasta 200 perfiles, ordenados por id. No filtra por actividad; no ofrece parámetros de paginación ni búsqueda.",
+        "description": "ADMIN, EMPLOYEE y service. Página de hasta 50 perfiles ordenados por identificador, incluidos perfiles inactivos.",
         "tags": [
           "Clientes"
         ],
@@ -99,7 +99,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página desde 1. Se admiten hasta 10000 páginas.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "example": 1
+          }
+        ]
       },
       "post": {
         "operationId": "createCustomer",
@@ -329,6 +343,91 @@
                   "code": "DEPENDENCY_UNAVAILABLE",
                   "message": "DEPENDENCY_UNAVAILABLE: PostgreSQL falló; SERVICE_UNAVAILABLE: gateway no disponible."
                 }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateCustomerProfile",
+        "summary": "Actualizar perfil y licencia",
+        "description": "ADMIN y EMPLOYEE. Requiere la versión leída. La licencia vacía conserva estado pendiente. Un conflicto exige recargar el perfil.",
+        "tags": [
+          "Clientes"
+        ],
+        "x-roles": [
+          "admin",
+          "employee"
+        ],
+        "security": [
+          {
+            "AccountCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada con los datos persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                },
+                "example": {
+                  "id": "cli-001",
+                  "name": "Cliente",
+                  "active": true,
+                  "licenseValidUntil": "2028-12-31",
+                  "version": 2
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol carece de permiso para esta operación."
+          },
+          "409": {
+            "description": "El perfil o rol cambió, o se intentó quitar el último administrador."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "active",
+                  "licenseValidUntil",
+                  "version"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "licenseValidUntil": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "example": {
+                "name": "Cliente",
+                "active": true,
+                "licenseValidUntil": "2028-12-31",
+                "version": 1
               }
             }
           }
@@ -616,7 +715,9 @@
           "Clientes"
         ],
         "x-roles": [
-          "client"
+          "client",
+          "employee",
+          "admin"
         ],
         "security": [
           {
@@ -665,7 +766,9 @@
           "Clientes"
         ],
         "x-roles": [
-          "client"
+          "client",
+          "employee",
+          "admin"
         ],
         "security": [
           {
@@ -798,6 +901,175 @@
           "public"
         ]
       }
+    },
+    "/v1/admin/accounts": {
+      "get": {
+        "operationId": "listAccountRoles",
+        "summary": "Listar cuentas de acceso",
+        "description": "Solo ADMIN. Hasta 50 cuentas por página, sin hashes ni secretos.",
+        "tags": [
+          "Clientes"
+        ],
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "AccountCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada con los datos persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Account"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "12345678-1234-4234-8234-123456789012",
+                      "firstName": "Ana",
+                      "lastName": "Prueba",
+                      "email": "ana@example.test",
+                      "role": "employee"
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 50
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol carece de permiso para esta operación."
+          },
+          "409": {
+            "description": "El perfil o rol cambió, o se intentó quitar el último administrador."
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página desde 1. Se admiten hasta 10000 páginas.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "example": 1
+          }
+        ]
+      }
+    },
+    "/v1/admin/accounts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Identificador de cuenta registrado.",
+          "schema": {
+            "type": "string"
+          },
+          "example": "12345678-1234-4234-8234-123456789012"
+        }
+      ],
+      "put": {
+        "operationId": "updateAccountRole",
+        "summary": "Asignar rol de acceso",
+        "description": "Solo ADMIN. expectedRole evita sobreescritura concurrente. Se conserva al menos un administrador. El cambio se aplica al renovar el JWT o volver a ingresar. El registro laboral es independiente.",
+        "tags": [
+          "Clientes"
+        ],
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "AccountCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada con los datos persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "12345678-1234-4234-8234-123456789012",
+                  "firstName": "Ana",
+                  "lastName": "Prueba",
+                  "email": "ana@example.test",
+                  "role": "employee"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol carece de permiso para esta operación."
+          },
+          "409": {
+            "description": "El perfil o rol cambió, o se intentó quitar el último administrador."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role",
+                  "expectedRole"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "employee",
+                      "client"
+                    ]
+                  },
+                  "expectedRole": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "employee",
+                      "client"
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "expectedRole": "client",
+                "role": "employee"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "x-contract-status": "implemented-own-api",
@@ -869,6 +1141,11 @@
             "type": "boolean",
             "readOnly": true,
             "description": "La identidad está asociada a una cuenta persistida. Permite reservar con sesión personal sin habilitación manual previa."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versión necesaria para actualizar sin sobrescribir cambios concurrentes."
           }
         },
         "required": [

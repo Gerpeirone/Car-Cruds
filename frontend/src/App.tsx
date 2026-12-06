@@ -785,6 +785,33 @@ function VehicleDetail() {
               vehículo
             </span>
           </div>
+          {v.description && <p>{v.description}</p>}
+          <dl className="detail-specs">
+            {v.year && (
+              <div>
+                <dt>Año</dt>
+                <dd>{v.year}</dd>
+              </div>
+            )}
+            {v.color && (
+              <div>
+                <dt>Color</dt>
+                <dd>{v.color}</dd>
+              </div>
+            )}
+            {v.fuel && (
+              <div>
+                <dt>Combustible</dt>
+                <dd>{v.fuel}</dd>
+              </div>
+            )}
+            {v.mileage !== undefined && (
+              <div>
+                <dt>Kilometraje</dt>
+                <dd>{v.mileage} km</dd>
+              </div>
+            )}
+          </dl>
           <div className="detail-specs">
             <div>
               <Users />

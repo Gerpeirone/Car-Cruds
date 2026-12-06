@@ -154,3 +154,10 @@ func (r Reservation) Transition(next Status) (Reservation, *Problem) {
 	r.Status = next
 	return r, nil
 }
+
+type Maintenance struct {
+	ID        string `json:"id"`
+	VehicleID string `json:"vehicleId"`
+	StartsOn  string `json:"startsOn"`
+	EndsOn    string `json:"endsOn"`
+}

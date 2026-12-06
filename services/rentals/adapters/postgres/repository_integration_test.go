@@ -331,3 +331,33 @@ func TestRealPostgresOverduePickupAndCompletedOutbox(t *testing.T) {
 		t.Fatal("return did not allow next pickup", err)
 	}
 }
+
+func TestMaintenanceRetryAndAgendaPersistence(t *testing.T) {
+	pool := testPool(t)
+	repo := &Repository{Pool: pool}
+	ctx := context.Background()
+	period := domain.Period{StartsOn: "2028-02-01", EndsOn: "2028-02-03", Days: 2}
+	const count = 8
+	results := make(chan error, count)
+	var group sync.WaitGroup
+	for i := 0; i < count; i++ {
+		group.Go(func() { _, err := repo.Maintenance(ctx, "maintenance-one", "vehicle-one", period); results <- err })
+	}
+	group.Wait()
+	close(results)
+	for err := range results {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := repo.ListMaintenance(ctx, "vehicle-one", 1)
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	if _, err = repo.Maintenance(ctx, "maintenance-one", "vehicle-two", period); err == nil {
+		t.Fatal("idempotency key reused with different vehicle")
+	}
+	if _, err = repo.Maintenance(ctx, "maintenance-two", "vehicle-one", period); err == nil {
+		t.Fatal("overlapping maintenance accepted")
+	}
+}
