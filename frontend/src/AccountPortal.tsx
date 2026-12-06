@@ -107,6 +107,8 @@ export function AccountPortal({
       return <Navigate to="/acceso-denegado" replace />;
     return (
       <OperatorApp
+        key={account.id}
+        accountID={account.id}
         role={account.role}
         expire={expire}
         logout={logout}

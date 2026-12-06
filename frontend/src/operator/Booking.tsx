@@ -15,7 +15,6 @@ import {
   Busy,
   Heading,
   Issue,
-  Success,
   isCustomer,
   isReservation,
   useCommand,
@@ -32,7 +31,7 @@ const isReservations = (p: { items: Reservation[]; total: number }) =>
   Array.isArray(p.items) &&
   p.items.every(isReservation) &&
   Number.isInteger(p.total);
-const bookingKey = "carcruds.operator.booking.v1";
+const legacyBookingKey = "carcruds.operator.booking.v1";
 type Draft = {
   key: string;
   body: {
@@ -43,8 +42,8 @@ type Draft = {
     expectedTotalMinor: number;
   };
 };
-function pendingBooking(): Draft | null {
-  const raw = sessionStorage.getItem(bookingKey);
+function pendingBooking(key: string): Draft | null {
+  const raw = sessionStorage.getItem(key);
   if (!raw) return null;
   const d = JSON.parse(raw) as Draft;
   if (
@@ -62,13 +61,21 @@ function pendingBooking(): Draft | null {
   return d;
 }
 export function ReservationCreate() {
+  const { call, accountID } = useOperator();
+  const bookingKey = legacyBookingKey + ":" + accountID;
   const [initial] = useState(() => {
     try {
-      return { draft: pendingBooking(), error: undefined };
+      const draft = pendingBooking(bookingKey);
+      return {
+        draft,
+        legacy: draft ? null : pendingBooking(legacyBookingKey),
+        error: undefined,
+      };
     } catch (error) {
       return { draft: null, error };
     }
   });
+  const [legacy, setLegacy] = useState(initial.legacy ?? null);
   const [params] = useSearchParams();
   const [customer, setCustomer] = useState(
     initial.draft?.body.customerId ?? params.get("customerId") ?? "",
@@ -81,7 +88,6 @@ export function ReservationCreate() {
   const [pending, setPending] = useState<Draft | null>(initial.draft);
   const [quote, setQuote] = useState<Availability | null>(null);
   const [error, setError] = useState<unknown>(initial.error);
-  const { call } = useOperator();
   const command = useCommand();
   const navigate = useNavigate();
   const vehicles = useLoad<VehiclePage>(
@@ -92,9 +98,10 @@ export function ReservationCreate() {
     "/v1/customers",
     isCustomers,
   );
-  const locked = !!pending || command.busy;
+  const locked = !!pending || !!legacy || command.busy;
   async function availability(e: FormEvent) {
     e.preventDefault();
+    if (legacy) return;
     setError(undefined);
     setQuote(null);
     await command.run(async () => {
@@ -119,6 +126,7 @@ export function ReservationCreate() {
     });
   }
   async function confirm() {
+    if (legacy) return;
     setError(undefined);
     await command.run(async () => {
       try {
@@ -167,6 +175,40 @@ export function ReservationCreate() {
     <>
       <Back to="/operador/reservas">Volver a reservas</Back>
       <Heading title="Reservar para un conductor." />
+      {legacy && (
+        <section
+          className="notice warning"
+          aria-label="Referencia de reserva anterior"
+        >
+          <p>
+            Hay una referencia anterior que carece de identificación de usuario.
+            Revisá las reservas de {legacy.body.customerId} para el vehículo{" "}
+            {legacy.body.vehicleId}, desde {legacy.body.startsOn} hasta{" "}
+            {legacy.body.endsOn}.
+          </p>
+          <Link
+            to={
+              "/operador/reservas?customerId=" +
+              encodeURIComponent(legacy.body.customerId)
+            }
+          >
+            Revisar reservas anteriores
+          </Link>
+          <Action
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem(legacyBookingKey);
+                setLegacy(null);
+              } catch (err) {
+                setError(err);
+              }
+            }}
+          >
+            Ya revisé las reservas anteriores
+          </Action>
+        </section>
+      )}
       <form className="operator-form-card" onSubmit={availability}>
         <label>
           Cliente conductor
@@ -258,7 +300,7 @@ export function ReservationCreate() {
             </Action>
           </>
         ) : (
-          <Action type="submit" busy={command.busy}>
+          <Action type="submit" disabled={!!legacy} busy={command.busy}>
             Consultar disponibilidad
           </Action>
         )}

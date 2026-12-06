@@ -44,7 +44,7 @@ beforeEach(() => {
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       if (init.method && init.method !== "GET")
         writes.push({ path, method: init.method, body });
-      if (path === "/v1/auth/me") return Response.json({ role: "admin" });
+      if (path === "/v1/auth/me") return Response.json({ role: "admin", id:"operator-fixture" });
       if (path.startsWith("/v1/admin/employees?"))
         return Response.json({
           items: [saved],

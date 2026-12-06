@@ -326,7 +326,9 @@ function PersonalCatalog({
   const { pathname } = useLocation();
   if (pathname === "/flota/alta")
     return (
-      <OperatorContext.Provider value={{ call, role: "admin", logout: expire }}>
+      <OperatorContext.Provider
+        value={{ call, role: "admin", accountID: account.id, logout: expire }}
+      >
         <VehicleEditor accountFlow />
       </OperatorContext.Provider>
     );

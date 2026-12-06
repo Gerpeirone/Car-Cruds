@@ -61,12 +61,14 @@ function allowedSection(path: string, role: OperatorRole) {
 }
 
 export default function OperatorApp({
+  accountID,
   role,
   logout,
   expire,
   error,
 }: {
   role: OperatorRole;
+  accountID: string;
   logout: () => void;
   expire: () => void;
   error: string;
@@ -96,7 +98,7 @@ export default function OperatorApp({
   if (!allowedSection(pathname, role))
     return <Navigate to="/acceso-denegado" replace />;
   return (
-    <OperatorContext.Provider value={{ call, role, logout }}>
+    <OperatorContext.Provider value={{ call, role, accountID, logout }}>
       <OperatorShell>
         {error && <p role="alert">{error}</p>}
         <Routes>

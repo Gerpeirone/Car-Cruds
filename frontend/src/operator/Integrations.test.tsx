@@ -46,7 +46,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (path: string, init: RequestInit = {}) => {
       calls.push({ path, method: init.method ?? "GET" });
-      if (path === "/v1/auth/me") return Response.json({ role: "admin" });
+      if (path === "/v1/auth/me") return Response.json({ role: "admin", id:"operator-fixture" });
       if (path.startsWith("/v1/admin/employees?"))
         return Response.json({
           items: employees,

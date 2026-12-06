@@ -334,15 +334,15 @@ export function Reservations() {
   );
 }
 
-const maintenanceKey = "carcruds.operator.maintenance.v1";
+const legacyMaintenanceKey = "carcruds.operator.maintenance.v1";
 type MaintenanceDraft = {
   vehicleId: string;
   startsOn: string;
   endsOn: string;
   key?: string;
 };
-function readMaintenance(): MaintenanceDraft | null {
-  const raw = sessionStorage.getItem(maintenanceKey);
+function readMaintenance(key: string): MaintenanceDraft | null {
+  const raw = sessionStorage.getItem(key);
   if (!raw) return null;
   const v = JSON.parse(raw) as MaintenanceDraft;
   if (
@@ -375,17 +375,27 @@ const isMaintenancePage = (p: MaintenancePage) =>
       typeof m.endsOn === "string",
   );
 export function Maintenance() {
+  const { call, accountID } = useOperator();
+  const maintenanceKey = legacyMaintenanceKey + ":" + accountID;
   const vehicles = useLoad<{
     items: { vehicleId: string; brand: string; model: string }[];
   }>("/v1/vehicles?pageSize=100", isVehicleOptions);
   const [initial] = useState(() => {
     try {
-      return { pending: readMaintenance(), error: undefined };
+      const pending = readMaintenance(maintenanceKey);
+      return {
+        pending,
+        legacy: pending ? null : readMaintenance(legacyMaintenanceKey),
+        error: undefined,
+      };
     } catch (err) {
       return { pending: null, error: err };
     }
   });
-  const [vehicle, setVehicle] = useState(initial.pending?.vehicleId || "");
+  const [legacy, setLegacy] = useState(initial.legacy ?? null);
+  const [vehicle, setVehicle] = useState(
+    initial.pending?.vehicleId || initial.legacy?.vehicleId || "",
+  );
   const [start, setStart] = useState(initial.pending?.startsOn || "");
   const [end, setEnd] = useState(initial.pending?.endsOn || "");
   const [pending, setPending] = useState<MaintenanceDraft | null>(
@@ -398,13 +408,12 @@ export function Maintenance() {
     startsOn: string;
     endsOn: string;
   } | null>(null);
-  const { call } = useOperator();
   const command = useCommand();
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(undefined);
     await command.run(async () => {
-      if (pending || saved || initial.error) return;
+      if (pending || saved || legacy || initial.error) return;
       const body = { vehicleId: vehicle.trim(), startsOn: start, endsOn: end };
       const key = crypto.randomUUID();
       const validation = dateError(start, end);
@@ -469,7 +478,7 @@ export function Maintenance() {
     });
   }
   async function recover() {
-    if (!pending) return;
+    if (!pending || legacy) return;
     setError(undefined);
     await command.run(async () => {
       try {
@@ -507,6 +516,31 @@ export function Maintenance() {
     <>
       <Heading title="Preparados para lo que viene." />
       <MaintenanceHistory vehicle={vehicle} />
+      {legacy && (
+        <section
+          className="notice warning"
+          aria-label="Referencia de mantenimiento anterior"
+        >
+          <p>
+            Hay una referencia anterior que carece de identificación de usuario.
+            Consultá la agenda de {legacy.vehicleId}, desde {legacy.startsOn}{" "}
+            hasta {legacy.endsOn}, antes de programar otra operación.
+          </p>
+          <Action
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem(legacyMaintenanceKey);
+                setLegacy(null);
+              } catch (err) {
+                setError(err);
+              }
+            }}
+          >
+            Ya revisé la agenda anterior
+          </Action>
+        </section>
+      )}
       <div className="operator-split">
         <form className="operator-form-card" onSubmit={submit}>
           <div className="operator-section-label">PROGRAMAR MANTENIMIENTO</div>
@@ -596,7 +630,7 @@ export function Maintenance() {
           <Action
             type="submit"
             busy={command.busy}
-            disabled={!!pending || !!saved || !!initial.error}
+            disabled={!!pending || !!saved || !!legacy || !!initial.error}
           >
             Registrar mantenimiento <ArrowRight size={17} />
           </Action>
