@@ -19,7 +19,13 @@ func localDatabaseURL(service string) (string, error) {
 		if password == "" {
 			return "", errors.New("falta configuración local de PostgreSQL para -history")
 		}
-		value = (&url.URL{Scheme: "postgres", User: url.UserPassword(service, password), Host: "127.0.0.1:55432", Path: "/" + service, RawQuery: "sslmode=disable"}).String()
+		// SMOKE_POSTGRES_ADDR (o -postgres) apunta al PostgreSQL publicado por
+		// el proyecto elegido; 55432 es el puerto de compose.yaml y de la CI.
+		address := os.Getenv("SMOKE_POSTGRES_ADDR")
+		if address == "" {
+			address = "127.0.0.1:55432"
+		}
+		value = (&url.URL{Scheme: "postgres", User: url.UserPassword(service, password), Host: address, Path: "/" + service, RawQuery: "sslmode=disable"}).String()
 	}
 	u, err := url.Parse(value)
 	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "" || u.Fragment != "" || u.Path == "" {

@@ -113,7 +113,7 @@ jobs:
         run: |
           while IFS='=' read -r key value; do
             case "$key" in
-              CUSTOMERS_DB_PASSWORD|RENTALS_DB_PASSWORD|EMPLOYEES_DB_PASSWORD|MONGO_ROOT_PASSWORD|REDIS_PASSWORD)
+              CUSTOMERS_DB_PASSWORD|RENTALS_DB_PASSWORD|EMPLOYEES_DB_PASSWORD|MONGO_ROOT_PASSWORD|REDIS_PASSWORD|RABBITMQ_PASSWORD)
                 export "$key=$value"
                 ;;
             esac
@@ -121,6 +121,7 @@ jobs:
           export TEST_CUSTOMERS_DATABASE_URL="postgres://customers:$CUSTOMERS_DB_PASSWORD@127.0.0.1:55432/customers?sslmode=disable"
           export TEST_RENTALS_DATABASE_URL="postgres://rentals:$RENTALS_DB_PASSWORD@127.0.0.1:55432/rentals?sslmode=disable"
           export TEST_DATABASE_URL="postgres://employees:$EMPLOYEES_DB_PASSWORD@127.0.0.1:55432/employees?sslmode=disable"
+          export TEST_AMQP_URL="amqp://carcruds:$RABBITMQ_PASSWORD@127.0.0.1:55672/"
           export TEST_MONGODB_URI="mongodb://root:$MONGO_ROOT_PASSWORD@127.0.0.1:57017/?authSource=admin"
           export TEST_REDIS_ADDR="127.0.0.1:56379"
           export TEST_REDIS_PASSWORD="$REDIS_PASSWORD"

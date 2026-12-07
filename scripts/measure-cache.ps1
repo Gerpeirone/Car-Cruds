@@ -4,17 +4,27 @@
 Compara fichas calientes y fallback a MongoDB; no mide caché fría ni capacidad sostenida.
 .EXAMPLE
 pwsh -File ./scripts/measure-cache.ps1 -DurationSeconds 5
+.EXAMPLE
+pwsh -File ./scripts/measure-cache.ps1 -ProjectName cc-ejemplo -EnvFile ./tmp/cc-ejemplo/.env
 .DESCRIPTION
 Usa cmd/load, solo gateway local y datos demo auto-001. Restaura Redis en finally.
+El proyecto (-ProjectName, por defecto car-cruds) debe tener Redis y gateway en
+ejecución; el gateway y las credenciales (-EnvFile) corresponden a ese proyecto.
 Guarda JSON sin secretos en output/cache-{warm,fallback,metrics}.json.
 #>
 [CmdletBinding()]
-param([ValidateSet(3, 5)] [int] $DurationSeconds = 3)
+param(
+    [ValidateSet(3, 5)] [int] $DurationSeconds = 3,
+    [ValidatePattern('^[a-z0-9][a-z0-9_-]*$')] [string] $ProjectName = 'car-cruds',
+    [string] $EnvFile = ''
+)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:Repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $script:Output = Join-Path $script:Repo 'output'
-$script:Compose = @('compose', '--project-directory', $script:Repo, '--file', (Join-Path $script:Repo 'compose.yaml'), '--env-file', (Join-Path $script:Repo '.env'), '--project-name', 'car-cruds')
+$script:EnvPath = if ([string]::IsNullOrWhiteSpace($EnvFile)) { Join-Path $script:Repo '.env' } else { [IO.Path]::GetFullPath($EnvFile) }
+$script:Compose = @('compose', '--project-directory', $script:Repo, '--file', (Join-Path $script:Repo 'compose.yaml'), '--env-file', $script:EnvPath, '--project-name', $ProjectName)
+$script:Gateway = ''
 $script:Phases = [Collections.Generic.List[object]]::new()
 $script:Bin = Join-Path $script:Repo ('tmp/cache-load' + $(if ($IsWindows) { '.exe' } else { '' }))
 $started = [DateTimeOffset]::UtcNow
@@ -79,7 +89,7 @@ function Measure-Phase([string] $Name) {
     $phase = [ordered]@{ name = $Name; startedAtUtc = [DateTimeOffset]::UtcNow.ToString('o'); status = 'FAIL'; before = $null; after = $null; delta = $null; loadReport = "cache-$Name.json" }
     $script:Phases.Add($phase)
     $phase['before'] = Fleet-Metrics
-    $load = Run-Process $script:Bin @('-path', '/v1/vehicles/auto-001', '-role', 'client', '-concurrency', '1,8', '-duration', ($DurationSeconds.ToString() + 's')) | ConvertFrom-Json -AsHashtable
+    $load = Run-Process $script:Bin @('-gateway', $script:Gateway, '-path', '/v1/vehicles/auto-001', '-role', 'client', '-concurrency', '1,8', '-duration', ($DurationSeconds.ToString() + 's')) | ConvertFrom-Json -AsHashtable
     Save-Json $phase['loadReport'] $load
     $phase['after'] = Fleet-Metrics
     $delta = @{}
@@ -93,12 +103,18 @@ function Measure-Phase([string] $Name) {
 }
 Push-Location -LiteralPath $script:Repo
 try {
-    Assert-Check (Test-Path -LiteralPath (Join-Path $script:Repo '.env') -PathType Leaf) 'ENV_FILE_MISSING'
+    Assert-Check (Test-Path -LiteralPath $script:EnvPath -PathType Leaf) 'ENV_FILE_MISSING'
+    # cmd/load no sobrescribe variables existentes: se cargan las del proyecto elegido.
+    foreach ($line in [IO.File]::ReadAllLines($script:EnvPath)) { if ($line -match '^([A-Z_][A-Z0-9_]*)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2]) } }
+    Assert-Check ((Redis-State)['State'] -eq 'running') 'REDIS_NOT_RUNNING_IN_PROJECT'
+    $published = (Compose-Run @('port', 'gateway', '8080')).Trim()
+    Assert-Check ($published -match '^(127\.0\.0\.1|localhost):[0-9]+$') 'GATEWAY_NOT_PUBLISHED_ON_LOOPBACK'
+    $script:Gateway = 'http://' + $published
     $null = [IO.Directory]::CreateDirectory((Join-Path $script:Repo 'tmp')); $null = [IO.Directory]::CreateDirectory($script:Output)
     $go = (Get-Command go -CommandType Application).Source
     $null = Run-Process $go @('build', '-mod=readonly', '-o', $script:Bin, './cmd/load') 120
     Wait-Redis
-    $warmup = Run-Process $script:Bin @('-path', '/v1/vehicles/auto-001', '-role', 'client', '-concurrency', '1', '-duration', '1s') | ConvertFrom-Json -AsHashtable
+    $warmup = Run-Process $script:Bin @('-gateway', $script:Gateway, '-path', '/v1/vehicles/auto-001', '-role', 'client', '-concurrency', '1', '-duration', '1s') | ConvertFrom-Json -AsHashtable
     Assert-Check ($warmup['stages'].Count -eq 1 -and $warmup['stages'][0]['requests'] -gt 0 -and $warmup['stages'][0]['httpStatuses']['200'] -eq $warmup['stages'][0]['requests']) 'GATEWAY_WARMUP_FAILED'
     Measure-Phase 'warm'
     $restore = $true
@@ -116,7 +132,7 @@ try {
     $clock.Stop()
     $report = [ordered]@{
         result = $(if ($failed) { 'FAIL' } else { 'PASS' }); startedAtUtc = $started.ToString('o'); completedAtUtc = [DateTimeOffset]::UtcNow.ToString('o'); elapsedMs = [Math]::Round($clock.Elapsed.TotalMilliseconds, 2)
-        project = 'car-cruds'; route = 'GET /v1/vehicles/auto-001'; role = 'client'; concurrency = @(1, 8); requestedStageSeconds = $DurationSeconds
+        project = $ProjectName; gateway = $script:Gateway; route = 'GET /v1/vehicles/auto-001'; role = 'client'; concurrency = @(1, 8); requestedStageSeconds = $DurationSeconds
         model = 'Carga cerrada local; generador y servicios comparten recursos'; notes = 'Scrapes secuenciales suman ambas réplicas; los deltas incluyen el preflight y posible tráfico simultáneo. No es una fase sin dependencia de caché: fallback incluye su falla. No se midió caché fría.'
         commands = @(("go build -mod=readonly -o tmp/" + [IO.Path]::GetFileName($script:Bin) + ' ./cmd/load'), ("tmp/" + [IO.Path]::GetFileName($script:Bin) + " -path /v1/vehicles/auto-001 -role client -concurrency 1,8 -duration ${DurationSeconds}s"), 'docker compose stop --timeout 5 redis', 'docker compose start redis')
         warmup = $warmup; phases = @($script:Phases.ToArray()); redisRestored = $redisRestored; redisRestoreError = $redisRestoreError; errorCode = $failureCode

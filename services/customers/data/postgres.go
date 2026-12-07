@@ -109,23 +109,31 @@ func (r *Repository) Create(ctx context.Context, c business.Customer) error {
 	return nil
 }
 func (r *Repository) RecordRental(ctx context.Context, eventID, reservationID, customerID string, payload []byte) error {
+	_, err := r.ApplyRental(ctx, RentalCompleted{EventID: eventID, Type: "RentalCompleted.v1", ReservationID: reservationID, CustomerID: customerID}, payload)
+	return err
+}
+
+// ApplyRental registers the eventId in the inbox and the history in one
+// transaction. A repeated eventId, or another event for the same reservation,
+// leaves a single history entry; applied reports whether this call wrote it.
+func (r *Repository) ApplyRental(ctx context.Context, e RentalCompleted, payload []byte) (bool, error) {
 	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback(ctx)
-	result, err := tx.Exec(ctx, "INSERT INTO customer_inbox(event_id) VALUES($1) ON CONFLICT DO NOTHING", eventID)
+	result, err := tx.Exec(ctx, "INSERT INTO customer_inbox(event_id) VALUES($1) ON CONFLICT DO NOTHING", e.EventID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if result.RowsAffected() == 0 {
-		return tx.Commit(ctx)
+		return false, tx.Commit(ctx)
 	}
-	_, err = tx.Exec(ctx, "INSERT INTO customer_rental_history(event_id,reservation_id,customer_id,payload) VALUES($1,$2,$3,$4) ON CONFLICT(reservation_id) DO NOTHING", eventID, reservationID, customerID, payload)
+	result, err = tx.Exec(ctx, "INSERT INTO customer_rental_history(event_id,reservation_id,customer_id,payload) VALUES($1,$2,$3,$4) ON CONFLICT(reservation_id) DO NOTHING", e.EventID, e.ReservationID, e.CustomerID, payload)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return tx.Commit(ctx)
+	return result.RowsAffected() == 1, tx.Commit(ctx)
 }
 
 func (r *Repository) Update(ctx context.Context, c business.Customer) (business.Customer, error) {

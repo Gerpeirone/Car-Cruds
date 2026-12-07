@@ -1,0 +1,75 @@
+{
+  "startedAtUtc": "2026-12-07T23:32:50Z",
+  "finishedAtUtc": "2026-12-07T23:34:48Z",
+  "gateway": "http://127.0.0.1:52709",
+  "project": "cc-final-audit-20261207",
+  "run": "272f1f6e6096",
+  "scenarios": [
+    "history-outage"
+  ],
+  "checks": [
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "devolucion_publicada_con_clientes_caido",
+      "status": "PASS",
+      "expected": "outbox publicado aunque Clientes no tenga base",
+      "observed": "outbox=1 publicados=1",
+      "detail": {
+        "eventId": "71f66d7d-c0f4-468c-87fe-bfb22cca9111",
+        "reservationId": "91dbd408-f186-4114-b98a-901eb58327c0"
+      }
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "evento_en_cola_de_reintento",
+      "status": "PASS",
+      "expected": "mensaje en una cola de espera, no en reintento inmediato",
+      "observed": "enEspera=1 tras 11ms"
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "alerta_reintentos_pendientes_activa",
+      "status": "PASS",
+      "expected": "HistorialReintentosPendientes en firing durante la caída",
+      "observed": "estado=firing tras 38133ms"
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "sin_DLQ_durante_la_caida",
+      "status": "PASS",
+      "expected": "DLQ sin cambios al superar el límite anterior de ~3,6 s",
+      "observed": "caídaMs=75002 DLQ antes=4 durante=4"
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "historial_recuperado_automaticamente",
+      "status": "PASS",
+      "expected": "historial=1 e inbox=1 sin intervención",
+      "observed": "historial=1 inbox=1 desdeRestauraciónMs=35326 desdeCaídaMs=110333"
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "sin_DLQ_tras_recuperar",
+      "status": "PASS",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=4 después=4"
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "metrica_reintentos_programados",
+      "status": "PASS",
+      "expected": "customers_history_messages_total{outcome=retry_scheduled} aumenta",
+      "observed": "antes=3 después=7"
+    },
+    {
+      "scenario": "history-outage-1m15s",
+      "name": "alerta_reintentos_pendientes_se_resuelve",
+      "status": "PASS",
+      "expected": "HistorialReintentosPendientes vuelve a inactive",
+      "observed": "estado=inactive tras 2026ms"
+    }
+  ],
+  "summary": {
+    "PASS": 8
+  }
+}

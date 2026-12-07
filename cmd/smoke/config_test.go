@@ -30,3 +30,20 @@ func TestHistoryConfigurationCannotOverrideValidatedLocalHost(t *testing.T) {
 		t.Fatal("escaped local database credentials rejected")
 	}
 }
+
+func TestHistoryDatabaseAddressFollowsSelectedProject(t *testing.T) {
+	t.Setenv("SMOKE_RENTALS_DATABASE_URL", "")
+	t.Setenv("RENTALS_DB_PASSWORD", "local-password")
+	t.Setenv("SMOKE_POSTGRES_ADDR", "")
+	if value, err := localDatabaseURL("rentals"); err != nil || !strings.Contains(value, "@127.0.0.1:55432/rentals") {
+		t.Fatal("default must remain the compose.yaml port")
+	}
+	t.Setenv("SMOKE_POSTGRES_ADDR", "127.0.0.1:59100")
+	if value, err := localDatabaseURL("rentals"); err != nil || !strings.Contains(value, "@127.0.0.1:59100/rentals") {
+		t.Fatal("selected project port ignored")
+	}
+	t.Setenv("SMOKE_POSTGRES_ADDR", "db.example.org:5432")
+	if _, err := localDatabaseURL("rentals"); err == nil {
+		t.Fatal("non-loopback PostgreSQL must be rejected")
+	}
+}

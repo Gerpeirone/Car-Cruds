@@ -33,7 +33,13 @@ func main() {
 	repo := &data.Repository{Pool: pool}
 	service := &business.Service{Repo: repo}
 	if broker := platform.Env("AMQP_URL", ""); broker != "" {
-		go repo.ConsumeRentals(ctx, broker)
+		delays, err := data.ParseRetryDelays(platform.Env("HISTORY_RETRY_DELAYS", ""))
+		if err != nil {
+			log.Fatal(err)
+		}
+		platform.RegisterMetrics(data.HistoryMetrics()...)
+		consumer := &data.HistoryConsumer{Recorder: repo, Topology: data.DefaultHistoryTopology(), Delays: delays}
+		go consumer.Run(ctx, broker)
 	}
 	ttl, err := time.ParseDuration(platform.Env("CUSTOMER_SESSION_TTL", "12h"))
 	if err != nil || ttl < time.Minute || ttl > 7*24*time.Hour {

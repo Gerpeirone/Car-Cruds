@@ -24,6 +24,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/Gerpeirone/Car-Cruds/internal/devconfig"
+	"github.com/Gerpeirone/Car-Cruds/services/customers/data"
 )
 
 type check struct {
@@ -61,6 +62,9 @@ type audit struct {
 	loadLevels                        []int
 	loadDuration                      time.Duration
 	loadOnce                          bool
+	prometheus                        string
+	historyDelays                     []time.Duration
+	outage, alertsWait                time.Duration
 }
 
 var isolated = regexp.MustCompile(`^cc-final-audit-[a-z0-9-]+$`)
@@ -71,7 +75,7 @@ func run() int {
 	envFile := flag.String("env", ".env", "configuración local; vacío usa sólo el entorno")
 	gateway := flag.String("gateway", "", "URL del gateway de loopback (también AUDIT_GATEWAY_URL)")
 	project := flag.String("project", "", "proyecto Compose; requerido y aislado (cc-final-audit-*) para escenarios destructivos")
-	scenarios := flag.String("scenarios", "security,concurrency,idempotency,history", "lista: security,concurrency,idempotency,history,duplicates,freshness,outbox-recovery,consumer-stall,load")
+	scenarios := flag.String("scenarios", "security,concurrency,idempotency,history", "lista: security,concurrency,idempotency,history,duplicates,freshness,outbox-recovery,consumer-stall,load,history-outage,history-invalid,history-exhaustion,history-alerts-clear")
 	output := flag.String("output", "", "archivo JSON de evidencia")
 	requests := flag.Int("requests", 16, "solicitudes simultáneas por carrera (2..32)")
 	rounds := flag.Int("rounds", 3, "rondas de carrera (1..10)")
@@ -85,6 +89,10 @@ func run() int {
 	loadOnce := flag.Bool("load-once", false, "solicitar cada ruta exactamente una vez por etapa, sin límite de duración")
 	flag.StringVar(&postgresAddr, "postgres", "", "host:puerto PostgreSQL de loopback; arma las URL con *_DB_PASSWORD si faltan SMOKE_*_DATABASE_URL")
 	flag.StringVar(&rabbitAddr, "rabbitmq", "", "host:puerto AMQP de loopback; arma la URL con RABBITMQ_PASSWORD si falta AUDIT_AMQP_URL")
+	promURL := flag.String("prometheus", "", "URL de Prometheus de loopback para métricas y alertas del historial")
+	delays := flag.String("history-delays", "", "esperas configuradas en HISTORY_RETRY_DELAYS de Clientes; vacío es la política por defecto")
+	outage := flag.Duration("outage", 10*time.Second, "duración de la caída de la base de Clientes en history-outage (1s-5m)")
+	alertsWait := flag.Duration("alerts-wait", 17*time.Minute, "espera máxima de history-alerts-clear")
 	flag.Parse()
 	if err := devconfig.Load(*envFile); err != nil {
 		fmt.Println("FAIL configuración:", err)
@@ -111,6 +119,19 @@ func run() int {
 		return 2
 	}
 	a.loadOnce = *loadOnce
+	a.historyDelays, err = data.ParseRetryDelays(*delays)
+	if err != nil || *outage < time.Second || *outage > 5*time.Minute || *alertsWait < 0 || *alertsWait > 19*time.Minute {
+		fmt.Println("FAIL configuración: -history-delays, -outage o -alerts-wait fuera de rango")
+		return 2
+	}
+	a.outage, a.alertsWait = *outage, *alertsWait
+	if *promURL != "" {
+		if !loopbackURL(*promURL) {
+			fmt.Println("FAIL configuración: se requiere Prometheus de loopback")
+			return 2
+		}
+		a.prometheus = *promURL
+	}
 	if *loadFile != "" {
 		raw, err := os.ReadFile(*loadFile)
 		if err != nil {
@@ -144,8 +165,9 @@ func run() int {
 	known := map[string]func(context.Context) error{
 		"security": a.security, "concurrency": a.concurrency, "idempotency": a.idempotency, "history": a.history,
 		"duplicates": a.duplicates, "freshness": a.freshness, "outbox-recovery": a.outboxRecovery, "consumer-stall": a.consumerStall, "load": a.load,
+		"history-outage": a.historyOutage, "history-invalid": a.historyInvalid, "history-exhaustion": a.historyExhaustion, "history-alerts-clear": a.historyAlertsClear,
 	}
-	destructive := map[string]bool{"outbox-recovery": true, "consumer-stall": true, "load": true}
+	destructive := map[string]bool{"outbox-recovery": true, "consumer-stall": true, "load": true, "history-outage": true, "history-invalid": true, "history-exhaustion": true}
 	for _, name := range strings.Split(*scenarios, ",") {
 		name = strings.TrimSpace(name)
 		fn := known[name]

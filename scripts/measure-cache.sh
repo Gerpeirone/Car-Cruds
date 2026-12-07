@@ -4,6 +4,7 @@
 # (fallback a MongoDB). Restaura Redis siempre. Guarda JSON sin secretos en
 # output/cache-{warm,fallback,comparison}.json.
 # Uso: bash scripts/measure-cache.sh [segundos por etapa, 3-30; predeterminado 5]
+# Otro proyecto: CARCRUDS_PROJECT=cc-ejemplo bash scripts/measure-cache.sh 5
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
@@ -14,6 +15,10 @@ if [[ ! "$seconds" =~ ^[0-9]+$ ]] || ((seconds < 3 || seconds > 30)); then
   exit 1
 fi
 mkdir -p output tmp
+# Proyecto: CARCRUDS_PROJECT o COMPOSE_PROJECT_NAME; vacío usa el de Compose (CI).
+# shellcheck source=lib/target.sh
+source scripts/lib/target.sh
+carcruds_target
 bin=tmp/cache-load
 if [[ "${OS:-}" == Windows_NT ]]; then bin=$bin.exe; fi
 go build -mod=readonly -o "$bin" ./cmd/load
@@ -35,7 +40,7 @@ counters() { printf '{"hit":%s,"miss":%s,"error":%s,"bypass":%s}' "$(metric hit)
 phase() {
   local name=$1 before after
   before=$(counters)
-  "$bin" -path "$route" -role client -concurrency 1,8 -duration "${seconds}s" > "output/cache-$name.json"
+  "$bin" -gateway "$CARCRUDS_GATEWAY" -path "$route" -role client -concurrency 1,8 -duration "${seconds}s" > "output/cache-$name.json"
   after=$(counters)
   printf '{"name":"%s","countersBefore":%s,"countersAfter":%s}' "$name" "$before" "$after"
 }
@@ -50,7 +55,7 @@ restore() {
 }
 trap restore EXIT
 
-"$bin" -path "$route" -role client -concurrency 1 -duration 1s > /dev/null
+"$bin" -gateway "$CARCRUDS_GATEWAY" -path "$route" -role client -concurrency 1 -duration 1s > /dev/null
 warm=$(phase warm)
 docker compose stop --timeout 5 redis >/dev/null
 fallback=$(phase fallback)

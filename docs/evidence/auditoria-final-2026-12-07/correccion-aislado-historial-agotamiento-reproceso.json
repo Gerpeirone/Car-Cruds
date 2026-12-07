@@ -1,0 +1,75 @@
+{
+  "startedAtUtc": "2026-12-07T23:36:14Z",
+  "finishedAtUtc": "2026-12-07T23:36:43Z",
+  "gateway": "http://127.0.0.1:52709",
+  "project": "cc-final-audit-20261207",
+  "run": "ed77d92a356a",
+  "scenarios": [
+    "history-exhaustion"
+  ],
+  "checks": [
+    {
+      "scenario": "history-exhaustion",
+      "name": "evento_a_DLQ_al_agotar_politica",
+      "status": "PASS",
+      "expected": "1 mensaje nuevo en la cola de fallidos tras la última espera",
+      "observed": "DLQ 4→5 tras 6163ms (suma de esperas 6000ms)",
+      "detail": {
+        "eventId": "fb5db85b-7fcf-42ea-be7a-2dd74bd62987",
+        "reservationId": "277e5f8d-ee0f-4dc9-beed-0d671fec6b19"
+      }
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "motivo_y_intentos_registrados",
+      "status": "PASS",
+      "expected": "retries_exhausted con 3 intentos",
+      "observed": "motivo=retries_exhausted intentos=3 ultimoError=55000 fallidoEn=2026-12-07T23:36:20Z"
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "alerta_HistorialReintentosAgotados",
+      "status": "PASS",
+      "expected": "HistorialReintentosAgotados en firing",
+      "observed": "estado=firing tras 8067ms"
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "alerta_HistorialMensajesFallidos",
+      "status": "PASS",
+      "expected": "HistorialMensajesFallidos en firing",
+      "observed": "estado=firing tras 37ms"
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "sin_aplicacion_automatica_tras_agotar",
+      "status": "PASS",
+      "expected": "el evento agotado espera el reproceso explícito",
+      "observed": "historial=0 inbox=0"
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "reproceso_restaura_historial",
+      "status": "PASS",
+      "expected": "1 reprocesado; historial=1 e inbox=1",
+      "observed": "reprocesados=1 historial=1 inbox=1 esperaMs=69"
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "DLQ_vuelve_al_valor_previo",
+      "status": "PASS",
+      "expected": "la cola de fallidos pierde sólo el mensaje reprocesado",
+      "observed": "antes=4 después=4"
+    },
+    {
+      "scenario": "history-exhaustion",
+      "name": "reproceso_repetido_sin_duplicar",
+      "status": "PASS",
+      "expected": "segundo reproceso sin mensajes y reentrega duplicada absorbida",
+      "observed": "segundoReproceso=0 historial=1 inbox=1"
+    }
+  ],
+  "summary": {
+    "PASS": 8
+  }
+}

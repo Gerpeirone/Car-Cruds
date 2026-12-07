@@ -93,6 +93,8 @@ services:
       CUSTOMER_SESSION_TTL: ${CUSTOMER_SESSION_TTL:-12h}
       RABBITMQ_URL: amqp://carcruds:${RABBITMQ_PASSWORD}@rabbitmq:5672/
       AMQP_URL: amqp://carcruds:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      # Esperas de reintento del historial (ADR-016); vacío usa 5s,15s,30s,1m,2m,5m.
+      HISTORY_RETRY_DELAYS: ${HISTORY_RETRY_DELAYS:-}
     depends_on: {postgres: {condition: service_healthy}, rabbitmq: {condition: service_healthy}}
   employees:
     <<: *app

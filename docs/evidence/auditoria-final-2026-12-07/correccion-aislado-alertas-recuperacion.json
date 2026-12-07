@@ -1,0 +1,43 @@
+{
+  "startedAtUtc": "2026-12-07T23:37:19Z",
+  "finishedAtUtc": "2026-12-07T23:51:23Z",
+  "gateway": "http://127.0.0.1:52709",
+  "project": "cc-final-audit-20261207",
+  "run": "6d3c1c2b3ea0",
+  "scenarios": [
+    "history-alerts-clear"
+  ],
+  "checks": [
+    {
+      "scenario": "history-alerts-clear",
+      "name": "alerta_inactiva_HistorialMensajesFallidos",
+      "status": "PASS",
+      "expected": "inactive",
+      "observed": "estado=inactive a los 16ms"
+    },
+    {
+      "scenario": "history-alerts-clear",
+      "name": "alerta_inactiva_HistorialReintentosAgotados",
+      "status": "PASS",
+      "expected": "inactive",
+      "observed": "estado=inactive a los 844177ms"
+    },
+    {
+      "scenario": "history-alerts-clear",
+      "name": "alerta_inactiva_HistorialReintentosPendientes",
+      "status": "PASS",
+      "expected": "inactive",
+      "observed": "estado=inactive a los 844180ms"
+    },
+    {
+      "scenario": "history-alerts-clear",
+      "name": "alerta_inactiva_ConsumidorHistorialDesconectado",
+      "status": "PASS",
+      "expected": "inactive",
+      "observed": "estado=inactive a los 844181ms"
+    }
+  ],
+  "summary": {
+    "PASS": 4
+  }
+}
