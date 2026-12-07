@@ -2,6 +2,8 @@
 
 > **Auditoría final — 07/12/2026:** nuevos ensayos aislados (RabbitMQ detenido durante una devolución, bloqueo del almacenamiento del consumidor, Redis detenido bajo carga y sobrecarga del gateway) y la corrección de una cascada de deadlocks en reservas se registran en la [auditoría final](AUDITORIA-FINAL.md).
 
+> **Caída de la base de Clientes — 07/12/2026:** en el entorno aislado se cerraron las conexiones a la base `customers` durante 10 s y 75 s mientras se devolvía una reserva. El evento esperó en las colas de reintento, la alerta de reintentos pendientes se activó y se resolvió, y el historial se aplicó solo al restablecer la base (10,1 s y 35,3 s después). Una caída más larga que la política dejó el evento en la cola de fallidos con alerta crítica y se recuperó con `cmd/historyreplay`. Ver [auditoría final, §15](AUDITORIA-FINAL.md#15-correcciones-autorizadas-del-7-de-diciembre).
+
 | Campo | Valor |
 | --- | --- |
 | Versión documental | 0.1 |

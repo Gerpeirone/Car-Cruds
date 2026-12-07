@@ -1,0 +1,85 @@
+{
+  "proyecto": "cc-own-rentals",
+  "metodo": "id y md5(fila) por tabla con transacción de sólo lectura; MongoDB: _id, version y active",
+  "tablas": {
+    "customer_accounts": {
+      "antes": 35,
+      "tras_redespliegue": 35,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 43,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "customer_inbox": {
+      "antes": 26,
+      "tras_redespliegue": 26,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 29,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "customer_rental_history": {
+      "antes": 24,
+      "tras_redespliegue": 24,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 26,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "customers": {
+      "antes": 54,
+      "tras_redespliegue": 54,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 63,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "employees_tables": {
+      "antes": 2,
+      "tras_redespliegue": 2,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 2,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "fleet_vehicles": {
+      "antes": 50,
+      "tras_redespliegue": 50,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 81,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "rental_agenda": {
+      "antes": 92,
+      "tras_redespliegue": 92,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 124,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "rental_idempotency": {
+      "antes": 160,
+      "tras_redespliegue": 160,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 659,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "rental_outbox": {
+      "antes": 24,
+      "tras_redespliegue": 24,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 26,
+      "previas_alteradas_o_faltantes": 0
+    },
+    "rental_reservations": {
+      "antes": 73,
+      "tras_redespliegue": 73,
+      "identica_tras_redespliegue": true,
+      "tras_pruebas": 103,
+      "previas_alteradas_o_faltantes": 0
+    }
+  },
+  "contenedores_recreados": [
+    "cc-own-rentals-rentals-1",
+    "cc-own-rentals-customers-1"
+  ],
+  "contenedores_sin_cambios": 16,
+  "revision": {
+    "antes": "c3b50af",
+    "despues": "7cc7d6a"
+  }
+}

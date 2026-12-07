@@ -4,7 +4,7 @@
 | --- | --- |
 | Fecha | 7 de diciembre de 2026 |
 | Rama | `feature/auth-security-improvements` |
-| Revisión base | `c3b50af` (fix: correct rental routes, outage sessions and vehicle feedback) |
+| Revisión base | `c3b50af` (fix: correct rental routes, outage sessions and vehicle feedback); correcciones autorizadas en `bc32321` y `7cc7d6a` (§15) |
 | Entorno principal | Proyecto Docker `cc-own-rentals`: gateway `127.0.0.1:64591`, frontend `127.0.0.1:64592`, PostgreSQL `127.0.0.1:59100`, Grafana `3000`, Prometheus `9090`, Jaeger `64590` |
 | Entorno aislado | Proyecto Docker `cc-final-audit-20261207`, construido con `git archive HEAD` en `tmp/final-audit-20261207`, `.env` propio generado por `cmd/devsetup` y puertos efímeros de loopback |
 | Plataforma | Windows 11, Docker Desktop, Go 1.26.1, Node/Vitest 5.1.0; generador de carga y servicios en el mismo equipo |
@@ -17,12 +17,12 @@ Se ejecutaron las catorce verificaciones pendientes. El smoke integral con histo
 La auditoría encontró dos defectos reales y una prueba desactualizada:
 
 1. **Corregido — cascada de deadlocks en reservas concurrentes.** Con 32 solicitudes simultáneas sobre el mismo vehículo y período, PostgreSQL formaba ciclos de deadlock entre inserciones verificadas por la restricción GiST `rental_no_overlap` y los resolvía de a uno por `deadlock_timeout` (1 s). En una de cada diez rondas la cola superaba el plazo de 5 s: las 32 solicitudes, incluida la ganadora, recibían 503. No hubo doble reserva, pero un conflicto de negocio se informaba como indisponibilidad. Se serializaron por vehículo las inserciones en la agenda con un advisory lock transaccional. Después de la corrección: 0 respuestas 503 en 960 solicitudes.
-2. **Abierto, requiere decisión del equipo — pérdida silenciosa de historial ante una demora de almacenamiento.** Si el almacenamiento de Clientes queda bloqueado unos 5 s mientras llega `RentalCompleted.v1`, el consumidor agota tres intentos de 1 s y envía el mensaje a la DLQ. El outbox figura publicado y el historial no se escribe. El comportamiento coincide con ADR-016 (reintentos acotados y luego cola de fallidos), pero el reproceso y la alerta previstos no existen. No se modificó por implicar un cambio de política documentada.
+2. **Corregido tras autorización (§15) — pérdida silenciosa de historial ante una demora de almacenamiento.** Si el almacenamiento de Clientes quedaba bloqueado unos 5 s mientras llegaba `RentalCompleted.v1`, el consumidor agotaba tres intentos de 1 s y enviaba el mensaje a la DLQ. El outbox figuraba publicado y el historial no se escribía; el reproceso y la alerta previstos no existían. Con la autorización del equipo, Clientes reintenta ahora con esperas diferidas, conserva en la cola de fallidos los eventos con su motivo, alerta en Prometheus/Grafana y dispone de un comando de reproceso.
 3. **Corregido — prueba "live" del panel del operador desactualizada.** `c3b50af` amplió el mensaje "Vehículo registrado." y actualizó el test unitario, pero no la prueba opcional contra servicios reales, que se omite por defecto.
 
 Los 503 bajo sobrecarga provienen del bulkhead del gateway con `GATEWAY_MAX_IN_FLIGHT=64`. Los 503 durante la caída de Redis provienen del bulkhead de lecturas a MongoDB de Flota (32 por réplica) con reparto round-robin. Ambos son rechazos explícitos de diseño, no fallas.
 
-El stack en vivo `cc-own-rentals` no se modificó: continúa en `c3b50af` y no incluye la corrección de la agenda, validada únicamente en el entorno aislado. Las integraciones reales con Hospital y Gimnasio no se contactaron.
+Después de validar ambas correcciones en el entorno aislado, se redesplegaron sólo Alquileres y Clientes en `cc-own-rentals` (`7cc7d6a`). Los otros 16 contenedores, los puertos, las credenciales, los volúmenes y los datos se conservaron, y las pruebas funcionales y de regresión repetidas en vivo aprobaron (§15). Las integraciones reales con Hospital y Gimnasio no se contactaron.
 
 ## 2. Tabla de pruebas ejecutadas en esta auditoría
 
@@ -40,7 +40,9 @@ Estados: **PASS** aprobado con ejecución real; **FAIL** falla real reproducida;
 | 5a | Outbox, publicación e inbox | En vivo | PASS | Devolución repetida: 1 evento en outbox, publicado, 1 registro de inbox | [live-historial-duplicados-directo.json](evidence/auditoria-final-2026-12-07/live-historial-duplicados-directo.json) |
 | 5b | Deduplicación ante entregas repetidas | En vivo y aislado | PASS | El mismo evento reentregado 3 veces: inbox 1. Otro `eventId` para la misma devolución: historial 1 con el evento original. DLQ sin cambios | Ídem 5a |
 | 5c | Recuperación del outbox con RabbitMQ detenido | Aislado | PASS | Devolución aceptada con el broker detenido; evento pendiente y sin historial; tras reiniciarlo, publicado y aplicado a los 9246 ms del inicio del broker (1611 ms desde su estado saludable) | [aislado-outbox-recuperacion.json](evidence/auditoria-final-2026-12-07/aislado-outbox-recuperacion.json) |
-| 5d | Demora transitoria del almacenamiento del consumidor | Aislado | FAIL | Bloqueo de 5 s en `customer_inbox`: el evento pasó a la DLQ (0→1) y el historial quedó en 0; outbox publicado | [aislado-consumidor-bloqueo-dlq.json](evidence/auditoria-final-2026-12-07/aislado-consumidor-bloqueo-dlq.json) |
+| 5d | Demora transitoria del almacenamiento del consumidor, revisión `c3b50af` | Aislado | FAIL | Bloqueo de 5 s en `customer_inbox`: el evento pasó a la DLQ (0→1) y el historial quedó en 0; outbox publicado | [aislado-consumidor-bloqueo-dlq.json](evidence/auditoria-final-2026-12-07/aislado-consumidor-bloqueo-dlq.json) |
+| 5e | Demora y caídas de la base de Clientes, inválidos, agotamiento, reproceso y alertas, con corrección | Aislado | PASS | 39 comprobaciones; detalle en §15.2 | [§15.2](#152-pruebas-en-el-entorno-aislado) |
+| 15 | Redespliegue y regresión en vivo | En vivo | PASS | Datos previos conservados; 104 + 23 comprobaciones, smoke y `checkshared`; detalle en §15.4 | [§15.4](#154-redespliegue-en-cc-own-rentals) |
 | 6 | Una sola entrada de historial por devolución | En vivo y aislado | PASS | Historial 1 tras devolución repetida, reentregas y evento alternativo | Ídem 5a y 5b |
 | 7 | Frescura de Solr bajo carga | Aislado | PASS | 2 corridas, 16 vehículos en paralelo y 32 lectores: 96 transiciones visibles en < 5 s; máximo 1324,7 ms; 8997 lecturas de fondo sin errores | [corrida 1](evidence/auditoria-final-2026-12-07/aislado-frescura-carga-1.json), [corrida 2](evidence/auditoria-final-2026-12-07/aislado-frescura-carga-2.json) |
 | 7b | Frescura con 64 lectores y 16 escritores | Aislado | Inválida | 6 bajas no se escribieron: el gateway rechazó el propio `PUT` con 503 al superar 64 solicitudes en vuelo. No mide frescura; se repitió como 7 | [aislado-funcional-corregido.json](evidence/auditoria-final-2026-12-07/aislado-funcional-corregido.json) |
@@ -71,7 +73,7 @@ go run ./cmd/smoke -history -env=          # SMOKE_GATEWAY_URL=http://127.0.0.1:
 go build -o tmp/audit-final/auditcheck.exe ./cmd/auditcheck
 tmp/audit-final/auditcheck.exe -gateway http://127.0.0.1:64591 -postgres 127.0.0.1:59100 -rabbitmq 127.0.0.1:<amqp> \
   -scenarios security,concurrency,idempotency,history,duplicates -rounds 5
-go run ./cmd/checkshared -url http://127.0.0.1:64591
+go run ./cmd/checkshared -url http://127.0.0.1:64591 -env .env
 docker inspect cc-own-rentals-gateway-1        # sólo GATEWAY_MAX_IN_FLIGHT y URLs internas
 
 # Aislado (cc-final-audit-20261207)
@@ -168,12 +170,13 @@ Ver fila 7: alta p50 1244–1269 ms, modificación p50 1239–1256 ms, baja p50 
 - **Causa raíz:** varias inserciones especulativas en `rental_agenda` esperan mutuamente al verificar la restricción de exclusión GiST. PostgreSQL elimina un participante por ciclo y por `deadlock_timeout`; con decenas de competidores la cola supera el presupuesto.
 - **Riesgo previo:** sin pérdida ni duplicación (la restricción seguía siendo autoritativa), pero con conflictos informados como indisponibilidad y reservas legítimas rechazadas transitoriamente en picos de demanda.
 
-### 6.2 Evento de historial apartado en la DLQ ante una demora breve — abierto
+### 6.2 Evento de historial apartado en la DLQ ante una demora breve — corregido (§15)
 
 - **Reproducción:** bloqueo `ACCESS EXCLUSIVE` de 5 s sobre `customer_inbox` en el aislado mientras se devuelve una reserva. El consumidor registró `history_message_failed reason=storage_failure`; DLQ 0→1; historial 0 después de 25 s.
 - **Causa:** `services/customers/data/consumer.go` realiza tres intentos con 1 s de plazo y esperas de 100/200/300 ms (≈ 3,6 s en total) y luego hace `Nack` sin reencolar. No existe alerta sobre `customers.rental-history.failed` en `infra/prometheus/alerts.yml` ni herramienta de reproceso.
 - **Consecuencia:** pérdida silenciosa del historial hasta una intervención manual; el outbox ya figura publicado y no vuelve a emitir.
-- **Opciones para decidir:** (a) reencolar con espera las fallas de almacenamiento y reservar la DLQ para contratos inválidos; (b) conservar la política y agregar alerta y comando de reproceso de la DLQ; (c) ampliar los intentos. Cualquiera modifica lo establecido en ADR-016 o agrega alcance; requiere autorización.
+- **Opciones planteadas:** (a) reencolar con espera las fallas de almacenamiento y reservar la DLQ para contratos inválidos; (b) conservar la política y agregar alerta y comando de reproceso de la DLQ; (c) ampliar los intentos.
+- **Resolución:** el equipo autorizó combinar (a) y (b); se implementó según la revisión de ADR-016 del 7 de diciembre (§15.1).
 
 ### 6.3 Prueba "live" del operador desactualizada — corregida
 
@@ -189,7 +192,7 @@ El límite efectivo del gateway en vivo es 64 (`compose.yaml` usa `${GATEWAY_MAX
 
 ### 6.6 Otras observaciones
 
-- **Herramientas con puertos o proyecto fijos:** `cmd/messagecheck` usa `127.0.0.1:55672`; `cmd/smoke` usa por defecto PostgreSQL `55432`; `scripts/verify-resilience.ps1` y `scripts/measure-cache.ps1` fijan el proyecto `car-cruds` y requieren PowerShell 7. No funcionan directamente sobre `cc-own-rentals`; se documenta en lugar de modificarlas.
+- **Herramientas con puertos o proyecto fijos — corregido (§15.3):** `cmd/messagecheck` usaba `127.0.0.1:55672`; `cmd/smoke` usaba por defecto PostgreSQL `55432`; `scripts/verify-resilience.ps1` y `scripts/measure-cache.ps1` fijaban el proyecto `car-cruds` y requieren PowerShell 7. No funcionaban directamente sobre `cc-own-rentals`.
 - **Imágenes en vivo sin etiqueta de revisión:** `gateway` y `employees` de `cc-own-rentals` se construyeron el 6 de diciembre sin `org.opencontainers.image.revision`. Las comprobaciones funcionales aprobaron (incluida `/v1/admin/accounts`), pero no puede acreditarse por etiqueta que correspondan a `c3b50af`.
 - **Credenciales de aplicación:** `AUTH_ADMIN_TOKEN` y `AUTH_SERVICE_TOKEN` son bearer estáticos sin vencimiento con privilegios completos; su protección depende del `.env`. Es un límite documentado, no una falla verificada.
 - **Límite de intentos de login por instancia** de Clientes: documentado; requiere almacenamiento compartido si se agregan réplicas.
@@ -206,7 +209,7 @@ El límite efectivo del gateway en vivo es 64 (`compose.yaml` usa `${GATEWAY_MAX
 | `docs/AUDITORIA-FINAL.md` (nuevo), `docs/evidence/auditoria-final-2026-12-07/` (nuevo) | Informe y evidencias sin secretos (comprobación automática contra los 30 valores sensibles de ambos `.env`: 0 coincidencias) |
 | `docs/adr/ADR-006`, `ADR-007`, `ADR-010`, `ADR-012`, `ADR-013`, `ADR-016`, `ADR-022`, `docs/POSTMORTEM.md`, `docs/ESTADO-IMPLEMENTACION.md` | Una nota fechada al inicio de cada documento con resultados verificados; se conserva el texto anterior |
 
-La corrección de Alquileres se desplegó sólo en el proyecto aislado. El stack `cc-own-rentals` sigue con la imagen de `c3b50af`; su actualización queda a decisión del equipo.
+Las correcciones autorizadas posteriores (historial, herramientas, documentación) se detallan en §15.1 y §15.3. Alquileres y Clientes se redesplegaron en `cc-own-rentals` con `7cc7d6a` (§15.4).
 
 ## 8. Regresión posterior a las correcciones
 
@@ -218,6 +221,9 @@ La corrección de Alquileres se desplegó sólo en el proyecto aislado. El stack
 | Seguridad, idempotencia, historial y duplicados en el aislado corregido | 91 PASS (la única falla de esa ejecución es la frescura inválida 7b) |
 | Smoke `-history` en el aislado corregido | PASS, 79 solicitudes |
 | Frontend unitario y recorridos "live" | 81 PASS + 2/2 "live" PASS; `tsc` y build correctos |
+| Suite completa tras las correcciones autorizadas (`go test -race ./...`, `TEST_AMQP_URL` incluido) | 262 PASS, 0 FAIL, 1 SKIP; `go vet` sin hallazgos; Vitest 81 PASS y `tsc` correcto |
+| Seguridad, concurrencia e idempotencia en el aislado con Clientes nuevo | 93 PASS, 3 INFO; 0 respuestas 503 en el primer intento sobre 96 |
+| Mismas pruebas en vivo tras el redespliegue | Ver §15.4 |
 
 ## 9. Estado de ADR y documentación
 
@@ -226,23 +232,23 @@ La corrección de Alquileres se desplegó sólo en el proyecto aislado. El stack
 | D1 límites | ADR-018 (sobre ADR-014) | Sin cambios; los cuatro servicios y el gateway operan |
 | D2 arquitectura interna | ADR-002 | Sin cambios; la corrección se limita al adaptador PostgreSQL de Alquileres (hexagonal) |
 | D3 persistencia | ADR-018 (sobre ADR-015) | Sin cambios |
-| D4 consistencia | ADR-004 | **Sin modificar por esta auditoría:** contiene una nota local del equipo sin commit (07/12/2026) que atribuye a los deadlocks un 503 transitorio y declara que no se cambió la implementación. Debe actualizarla el equipo con §6.1 si acepta la corrección |
-| D5 comunicación | ADR-016 | Nota agregada: deduplicación verificada y brecha de la DLQ sin reproceso ni alerta |
+| D4 consistencia | ADR-004 | Versión 0.4: nota y sección «Revisión — 7 de diciembre de 2026» con la serialización por vehículo, su alcance, duración, orden de bloqueos y evidencia. La nota local del equipo sin commit se conserva intacta en la copia de trabajo y no se incluyó en el commit |
+| D5 comunicación | ADR-016 | Versión 0.4: revisión de reintentos diferidos, cola de fallidos con motivo, alertas y reproceso |
 | D6 búsqueda | ADR-006 | Nota agregada: frescura bajo carga < 5 s, máximo 1,32 s |
 | D7 caché | ADR-007 | Nota agregada: comparación fría/caliente/deshabilitada equivalente |
 | D8 contrato propio | ADR-017/018 | `checkshared` en vivo PASS; aceptación externa pendiente |
 | D9 consumo | ADR-019 | No verificado (externo excluido) |
-| D10 resiliencia | ADR-010 | Nota agregada: recuperación de outbox, demora del consumidor y `SOURCE_BUSY` |
-| D11 observabilidad | ADR-011 | Sin cambios; trazas Jaeger y logs estructurados utilizados para el diagnóstico |
+| D10 resiliencia | ADR-010 | Notas: recuperación de outbox, demora del consumidor y `SOURCE_BUSY`; resolución del historial (07/12) |
+| D11 observabilidad | ADR-011 | Nota: métricas, alertas y paneles del historial de Clientes |
 | D12 balanceo | ADR-012 | Nota agregada: round-robin frente al bulkhead de lectura |
 | D13 capacidad | ADR-013 | Nota agregada: origen de los 503 y comparación de límite 64/256 |
 
-También se agregaron notas a ADR-022 (verificación de JWT), al [POSTMORTEM](POSTMORTEM.md) y a [ESTADO-IMPLEMENTACION](ESTADO-IMPLEMENTACION.md). ARCHITECTURE no se modificó: la deuda de §6.2 debe incorporarse a sus limitaciones conocidas si el equipo decide aceptarla. Los documentos sin commit preexistentes (`CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md`, `DEMO-EXAMEN-CONSISTENCIA.md`, `SQL-DEMO-CONSISTENCIA.sql`, evidencias del 7 de diciembre y `scripts/check-consistency.py`) no se modificaron. Su afirmación de que el deadlock produce un 503 transitorio sin cambios de implementación queda superada por §6.1 a partir de la corrección.
+También se agregaron notas a ADR-022 (verificación de JWT), al [POSTMORTEM](POSTMORTEM.md) y a [ESTADO-IMPLEMENTACION](ESTADO-IMPLEMENTACION.md). ARCHITECTURE no se modificó: la deuda de §6.2 quedó resuelta y no se incorpora a sus limitaciones. Los documentos sin commit preexistentes (`CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md`, `DEMO-EXAMEN-CONSISTENCIA.md`, `SQL-DEMO-CONSISTENCIA.sql`, evidencias del 7 de diciembre y `scripts/check-consistency.py`) no se modificaron. Su afirmación de que el deadlock produce un 503 transitorio sin cambios de implementación queda superada por §6.1 a partir de la corrección.
 
 ## 10. Estado final de los contenedores
 
-- **`cc-own-rentals`:** 17 servicios en ejecución y saludables (`rabbit-init` finalizado con 0); los mismos contenedores que al inicio, sin recreaciones ni cambios de configuración por esta auditoría. Puertos: gateway 64591, web 64592, PostgreSQL 59100, Grafana 3000, Prometheus 9090, Jaeger 64590, RabbitMQ 60895.
-- **`cc-final-audit-20261207`:** proyecto aislado de esta auditoría con la corrección de Alquileres; servicios restaurados a su configuración original. Se detiene al finalizar sin eliminar volúmenes; puede eliminarse por completo con `docker compose -p cc-final-audit-20261207 down -v` desde `tmp/final-audit-20261207`, ya que no contiene datos del proyecto.
+- **`cc-own-rentals`:** 17 servicios en ejecución y saludables (`rabbit-init` finalizado con 0). Sólo `rentals-1` y `customers-1` se recrearon, con `7cc7d6a`; los otros 16 contenedores conservan su identificador. Prometheus recargó sus reglas sin reiniciarse. Puertos sin cambios: gateway 64591, web 64592, PostgreSQL 59100, Grafana 3000, Prometheus 9090, Jaeger 64590, RabbitMQ 60895.
+- **`cc-final-audit-20261207`:** proyecto aislado de esta auditoría con ambas correcciones; servicios restaurados a su configuración original (Clientes con la política de reintentos por defecto). Se detiene al finalizar sin eliminar volúmenes; puede eliminarse por completo con `docker compose -p cc-final-audit-20261207 down -v` desde `tmp/final-audit-20261207`, ya que no contiene datos del proyecto.
 - **`cc-startup-audit-20261207`:** proyecto aislado preexistente; no se utilizó ni modificó.
 
 ## 11. Comparación con el enunciado
@@ -254,13 +260,13 @@ El enunciado está disponible localmente en `Enunciado TP Final.md`. Estado seg�
 | 2.1 Tres microservicios, gateway y dos patrones | Cumplido: Clientes, Flota, Alquileres, Empleados y gateway operativos; capas y hexagonal (ADR-002) |
 | 2.2 Frontend para todas las funcionalidades | Recorridos de cliente y operador verificados con servicios reales; la cobertura total de funcionalidades no se auditó aquí |
 | 2.3 Balanceo con dos instancias y observación | Dos réplicas observadas por `X-Service-Instance` en el smoke |
-| 2.5 Síncrona y asíncrona | Plazos y errores verificados; eventos, idempotencia y DLQ verificados; brecha de reproceso (§6.2) |
+| 2.5 Síncrona y asíncrona | Plazos y errores verificados; eventos, idempotencia, reintentos diferidos, DLQ con motivo y reproceso verificados (§15) |
 | 2.6 Búsqueda y retraso tolerable | Frescura < 5 s bajo carga verificada |
 | 2.7 Caché con métricas | Comparación equivalente completada (§5.3) |
 | 2.8 Consistencia, relacional y no relacional | PostgreSQL y MongoDB; reservas sin duplicación ni pérdida; deadlocks corregidos |
-| 2.9 Resiliencia y POSTMORTEM | Protecciones verificadas; POSTMORTEM actualizado |
-| 2.10 Observabilidad | Logs, trazas y métricas utilizados en el diagnóstico; tablero informado por el equipo |
-| 2.11 Testing unitario, integración y carga | 251 + 81 pruebas, integración real por servicio y cargas documentadas |
+| 2.9 Resiliencia y POSTMORTEM | Protecciones verificadas, incluida la caída de la base de Clientes; POSTMORTEM actualizado |
+| 2.10 Observabilidad | Logs, trazas y métricas utilizados en el diagnóstico; alertas y paneles del historial verificados (§15) |
+| 2.11 Testing unitario, integración y carga | 262 + 81 pruebas, integración real por servicio (incluida RabbitMQ para el historial) y cargas documentadas |
 | 2.12 Puesta en marcha y secretos | `cmd/localup` levantó un entorno limpio; secretos fuera de Git |
 | 4 Integración entre grupos | Pendiente de coordinación (§13) |
 | Despliegue en la nube con URL pública | No verificado aquí |
@@ -268,8 +274,9 @@ El enunciado está disponible localmente en `Enunciado TP Final.md`. Estado seg�
 ## 12. Evaluación de preparación para la entrega
 
 - **Listo con evidencia local:** dominio de alquileres de punta a punta, seguridad de sesiones y roles, concurrencia e idempotencia, mensajería con deduplicación, búsqueda, caché, resiliencia ante caídas, pruebas automatizadas y arranque local.
-- **Antes de integrar en `main`:** revisar mediante pull request la corrección de la agenda (cambio de comportamiento de concurrencia) y decidir si se redespliega Alquileres en `cc-own-rentals` para la demostración.
-- **Riesgo a resolver o declarar:** pérdida silenciosa del historial ante una demora de almacenamiento (§6.2). Si no se corrige, debe figurar como deuda técnica aceptada en `docs/ARCHITECTURE.md`.
+- **Antes de integrar en `main`:** revisar mediante pull request las correcciones de la agenda y del historial (cambios de comportamiento de concurrencia y de mensajería), y ejecutar la CI tras el push.
+- **Riesgo resuelto:** la pérdida silenciosa del historial (§6.2) quedó corregida y redesplegada en `cc-own-rentals`.
+- **Sin verificar por ejecución:** los scripts `.ps1` modificados (§15.3) requieren PowerShell 7, no instalado en este equipo.
 - **Fuera del alcance de esta auditoría:** despliegue público, integración real con Hospital y Gimnasio y aceptación de la cátedra.
 
 ## 13. Pendientes de integraciones externas
@@ -286,6 +293,99 @@ El enunciado está disponible localmente en `Enunciado TP Final.md`. Estado seg�
 
 ## 14. Estado de Git
 
-- Rama `feature/auth-security-improvements`: commit local `cf33f02` sobre `c3b50af`, un commit por delante de `origin/feature/auth-security-improvements`. **Sin push**; `main` no se modificó.
-- Quedan sin commit, intactos, los cambios previos del equipo: `docs/adr/ADR-004-consistencia-concurrencia.md` (modificado), `docs/CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md`, `docs/DEMO-EXAMEN-CONSISTENCIA.md`, `docs/SQL-DEMO-CONSISTENCIA.sql`, cuatro evidencias `docs/evidence/*-2026-12-07.*` y `scripts/check-consistency.py`.
-- Este informe se agregó en un commit posterior de la misma rama.
+- Rama `feature/auth-security-improvements`, sobre `c3b50af` y con estos commits locales: `cf33f02` (agenda por vehículo y auditoría), `508a803` (estado de Git del informe), `bc32321` (prueba de bloqueo por vehículo), `7cc7d6a` (reintentos diferidos del historial, reproceso, alertas, herramientas configurables, ADR-004 y ADR-016) y un commit final con este informe. **Sin push**.
+- `main` no se modificó: la rama local sigue en `cc48d97`, movida por última vez el 12 de noviembre.
+- Quedan sin commit, intactos, los cambios previos del equipo: la nota local de `docs/adr/ADR-004-consistencia-concurrencia.md` (el commit `7cc7d6a` registra la revisión nueva sin esa nota, que permanece en la copia de trabajo), `docs/CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md`, `docs/DEMO-EXAMEN-CONSISTENCIA.md`, `docs/SQL-DEMO-CONSISTENCIA.sql`, cuatro evidencias `docs/evidence/*-2026-12-07.*` y `scripts/check-consistency.py`.
+
+## 15. Correcciones autorizadas del 7 de diciembre
+
+Después de la auditoría, el equipo autorizó: corregir el historial combinando las alternativas (a) y (b) de §6.2; revisar la corrección de la agenda; actualizar ADR-004 y ADR-016; volver configurables las herramientas atadas a un proyecto o a puertos fijos; y, tras verificarlo todo en el entorno aislado, redesplegar sólo los servicios propios afectados en `cc-own-rentals`. Las evidencias usan el prefijo `correccion-` (aislado) o `redespliegue-vivo-` (en vivo).
+
+### 15.1 Historial de Clientes: reintentos diferidos, cola de fallidos y reproceso
+
+La decisión y sus alternativas se registran en la [revisión de ADR-016](adr/ADR-016-comunicacion-v2.md#revisión--7-de-diciembre-de-2026-reintentos-diferidos-del-historial).
+
+| Aspecto | Implementación |
+| --- | --- |
+| Clasificación | SQLSTATE de clases 22 (datos) y 23 (integridad) son permanentes; el resto (conexión, `55000`, `57P01`, plazo vencido) es transitorio. Un cuerpo fuera del contrato `RentalCompleted.v1` es `invalid_contract` |
+| Reintento | Un intento por entrega con plazo de 2 s. Ante una falla transitoria, la copia se publica con confirmación del broker en `customers.rental-history.retry.<ms>` (TTL que la devuelve a la cola principal) y recién entonces se confirma el original. Sin ciclos inmediatos ni esperas dentro del proceso |
+| Límites | Por defecto 5 s, 15 s, 30 s, 1 min, 2 min y 5 min: 7 intentos en unos 9 min. Configurable con `HISTORY_RETRY_DELAYS` (1 a 10 esperas de 1 s a 1 h); un valor inválido impide el arranque |
+| Cola de fallidos | `customers.rental-history.failed` (durable) recibe inválidos, permanentes y transitorios agotados, con `x-carcruds-failure-reason`, intentos, último código de error y fecha. La cola principal conserva sus argumentos; no hizo falta recrearla |
+| Idempotencia | Sin cambios: `customer_inbox` y el historial se escriben en una transacción y la unicidad por `reservation_id` se mantiene. Reintentos, reentregas y reprocesos no duplican |
+| Observabilidad | Métricas `customers_history_messages_total{outcome}`, `customers_history_dead_letters_total{reason}`, `customers_history_queue_messages{queue}` y `customers_history_consumer_up`; alertas `HistorialMensajesFallidos`, `HistorialReintentosAgotados` (crítica), `HistorialReintentosPendientes` y `ConsumidorHistorialDesconectado`; cinco paneles en «Car Cruds · Operación» |
+| Reproceso | `cmd/historyreplay` ([procedimiento](../cmd/historyreplay/README.md)): inspección por defecto, reproceso con `-apply` (todos o por `-event-id`), copias confirmadas antes de retirar el original, sólo loopback y sin imprimir credenciales. Los inválidos nunca se reprocesan; `-discard-invalid` exige `-output` para conservar su contenido |
+| Pruebas nuevas | Unitarias (clasificación, decisión, esperas, encabezados); integración con RabbitMQ y PostgreSQL reales (recuperación, duplicado, inválido, permanente, agotamiento, inspección, reproceso filtrado y descarte); escenarios `history-outage`, `history-invalid`, `history-exhaustion` y `history-alerts-clear` en `cmd/auditcheck`. La CI exporta `TEST_AMQP_URL` |
+
+Archivos: `services/customers/data/{history,consumer,history_replay,postgres}.go` y sus pruebas, `cmd/customers/main.go`, `cmd/historyreplay/`, `compose.yaml`, `infra/prometheus/alerts.yml`, `infra/grafana/dashboards/car-cruds.json`, `.github/workflows/ci.yml`, `cmd/auditcheck/`.
+
+### 15.2 Pruebas en el entorno aislado
+
+La base `customers` se volvió indisponible con `ALTER DATABASE customers ALLOW_CONNECTIONS false` y la terminación de sus sesiones, sólo en `cc-final-audit-20261207`, verificando el puerto publicado por ese proyecto y revirtiéndolo siempre al terminar.
+
+| Prueba | Resultado | Evidencia |
+| --- | --- | --- |
+| Bloqueo de 5 s de `customer_inbox` (antes FAIL, 5d) | PASS: historial aplicado a los 7,6 s; DLQ sin cambios | [bloqueo, caída 10 s, inválidos](evidence/auditoria-final-2026-12-07/correccion-aislado-historial-bloqueo-caida10s-invalidos.json) |
+| Base de Clientes caída 10 s | PASS 6/6: evento en cola de espera a los 15 ms; DLQ sin cambios; historial recuperado solo, 10,1 s después de restaurar | Ídem |
+| Base de Clientes caída 75 s (más que los ≈ 3,6 s de la política anterior) | PASS 8/8: reintentos a 5, 15, 30 y 60 s con `57P01`/`55000`, aplicado en el quinto intento, 35,3 s después de restaurar; `HistorialReintentosPendientes` activa a los 38 s y resuelta después; DLQ sin cambios | [caída 75 s](evidence/auditoria-final-2026-12-07/correccion-aislado-historial-caida75s.json) |
+| Entrega repetida y una entrada por devolución | PASS 7/7: un evento en outbox, inbox 1, historial 1; tres reentregas del mismo evento y un evento distinto para la misma devolución sin duplicar; DLQ sin cambios | Ídem bloqueo |
+| Mensajes inválidos | PASS 4/4: DLQ +3 con `invalid_contract` y un intento, métricas +3 sin reintentos y `HistorialMensajesFallidos` activa | Ídem bloqueo |
+| Agotamiento y reproceso (Clientes recreado temporalmente con `HISTORY_RETRY_DELAYS=2s,4s` y restaurado después) | PASS 8/8: DLQ +1 a los 6,2 s con `retries_exhausted`, 3 intentos y último error `55000`; `HistorialReintentosAgotados` y `HistorialMensajesFallidos` activas; sin aplicación automática; reproceso a historial 1; DLQ de vuelta al valor previo; segundo reproceso y reentrega sin duplicados | [agotamiento](evidence/auditoria-final-2026-12-07/correccion-aislado-historial-agotamiento-reproceso.json) |
+| Resolución de alertas | PASS 4/4: las cuatro alertas del historial volvieron a `inactive`; `HistorialReintentosAgotados` al cerrarse su ventana de 15 min (844 s) | [alertas](evidence/auditoria-final-2026-12-07/correccion-aislado-alertas-recuperacion.json) |
+| `cmd/historyreplay` sobre la DLQ real | PASS: la inspección mostró el evento apartado en 5d (motivo `legacy`) y los 3 inválidos sin modificar la cola; `-apply` lo reprocesó (historial 0→1); `-discard-invalid` sin `-output` y un broker remoto se rechazaron con salida 2; el descarte con informe dejó la DLQ en 0 | [inspección](evidence/auditoria-final-2026-12-07/correccion-aislado-historyreplay-inspeccion.json), [reproceso](evidence/auditoria-final-2026-12-07/correccion-aislado-historyreplay-reproceso.json), [descarte](evidence/auditoria-final-2026-12-07/correccion-aislado-historyreplay-descarte-invalidos.json) (cuerpos sintéticos reemplazados por su tamaño) |
+| Prueba de integración con RabbitMQ y PostgreSQL reales | PASS en 3 de 3 ejecuciones; borra sus colas y exchanges `test.*` | [suite completa](evidence/auditoria-final-2026-12-07/correccion-backend-go-test-race.json) |
+| Regresión: `go test -race ./...`, `go vet`, Vitest y `tsc` | 262 PASS, 0 FAIL, 1 SKIP (contrato del Hospital); `go vet` sin hallazgos; 81 PASS y `tsc` correcto | Ídem |
+| Seguridad, concurrencia (3 × 32) e idempotencia con Clientes nuevo | 93 PASS, 3 INFO; 0 respuestas 503 en el primer intento sobre 96 | [regresión](evidence/auditoria-final-2026-12-07/correccion-aislado-regresion-seguridad-concurrencia.json) |
+| Grafana aislado | Los cinco paneles nuevos cargados por aprovisionamiento | — |
+
+### 15.3 Concurrencia de reservas y herramientas
+
+**Revisión de la agenda.** El bloqueo `pg_advisory_xact_lock(hashtextextended('rental-agenda\n' || vehicleId, 0))` tiene alcance de un vehículo y dura hasta el commit o el rollback de una transacción sin llamadas remotas. Se toma después del de la clave de idempotencia y siempre en ese orden, una clave y un vehículo por transacción, por lo que no introduce ciclos. Las transiciones no lo toman.
+
+- `TestRealPostgresAgendaLockIsPerVehicle` (commit `bc32321`): mientras otra transacción retiene el bloqueo de un vehículo, la reserva de otro se confirma sin esperar y la del vehículo bloqueado no avanza hasta que se libera. Con una mutación que usa una clave global, la prueba falla («other vehicle must not wait»).
+- En vivo, vehículos distintos en paralelo 4×201, reserva contra mantenimiento 1×201 y 1×409, 0 respuestas 503 en 480 solicitudes concurrentes y 0 `deadlock detected` en PostgreSQL (§15.4).
+- ADR-004 incorpora la revisión en su versión 0.4, sin alterar la nota local del equipo.
+
+**Herramientas configurables.** Los valores por defecto se mantienen (proyecto `car-cruds` y puertos de `compose.yaml`), así que la CI y el entorno estándar no cambian. Con otro proyecto, puertos y credenciales se toman de ese proyecto; si no está en ejecución, la herramienta termina sin modificar ningún servicio.
+
+| Herramienta | Cambio | Verificación |
+| --- | --- | --- |
+| `cmd/messagecheck` | `-project` (puerto AMQP obtenido con `docker port`), `-env`, `-rabbitmq` coherente con el proyecto, sólo loopback; acepta el motivo nuevo `invalid_contract` y el anterior `rejected` | PASS en el aislado y en vivo; un puerto de otro proyecto y un proyecto inexistente se rechazan |
+| `cmd/smoke` | `-postgres` / `SMOKE_POSTGRES_ADDR` para la comprobación de historial | Prueba unitaria; smoke en vivo con `-postgres 127.0.0.1:59100` PASS |
+| `scripts/lib/target.sh`, `measure-cache.sh`, `measure-sustained.sh` | `CARCRUDS_PROJECT`/`COMPOSE_PROJECT_NAME`; exige gateway, Redis y PostgreSQL en ejecución; toma el `.env` del directorio del proyecto; rechaza un `SMOKE_GATEWAY_URL` ajeno | Seis casos de resolución correctos (aislado, en vivo en lectura, inexistente, por defecto, gateway ajeno, nombre inválido). `measure-cache.sh` sobre el aislado PASS: sólo se reinició el Redis aislado, con el `StartedAt` del Redis en vivo sin cambios ([evidencia](evidence/auditoria-final-2026-12-07/correccion-aislado-measure-cache-sh.json)) |
+| `scripts/verify-resilience.ps1`, `measure-cache.ps1` | `-ProjectName` y `-EnvFile`; gateway desde el puerto del proyecto; `GATEWAY_NOT_IN_PROJECT` si `BaseUrl` no coincide | Análisis sintáctico de Windows PowerShell 5.1 sin errores. **No ejecutados:** requieren PowerShell 7, no instalado en este equipo |
+
+### 15.4 Redespliegue en cc-own-rentals
+
+**Preparación.** Antes de cambiar nada se registraron:
+
+- las imágenes vigentes, etiquetadas `cc-own-rentals-{rentals,customers}:rollback-c3b50af`;
+- los identificadores de los 18 contenedores;
+- una instantánea de sólo lectura (id y md5 de cada fila) de reservas, agenda, outbox, idempotencia, cuentas, clientes, inbox, historial y vehículos;
+- el estado de las colas (DLQ en 0).
+
+El procedimiento de despliegue y rollback quedó escrito antes de ejecutarlo ([procedimiento](evidence/auditoria-final-2026-12-07/redespliegue-vivo-procedimiento-rollback.md)).
+
+**Ejecución.** `docker compose -p cc-own-rentals … build rentals customers` y `up -d --no-deps --no-build --wait rentals customers`, con los mismos archivos de Compose y la etiqueta de revisión `7cc7d6a` sólo en esos dos servicios. Prometheus validó las reglas con `promtool` (9 reglas) y las recargó con SIGHUP; Grafana tomó el tablero por aprovisionamiento. No hubo migraciones. RabbitMQ recibió las seis colas de espera, y la cola principal y la de fallidos conservaron sus argumentos y su consumidor. No fue necesario el rollback.
+
+| Verificación en vivo | Resultado | Evidencia |
+| --- | --- | --- |
+| Contenedores | Sólo `rentals-1` y `customers-1` cambiaron de identificador; 16 sin cambios; puertos publicados idénticos; los 17 servicios saludables | — |
+| Datos inmediatamente después | Las diez instantáneas son idénticas: 73 reservas, 92 filas de agenda, 160 respuestas idempotentes, 24 eventos de outbox, 35 cuentas, 54 clientes, 26 registros de inbox, 24 entradas de historial, 50 vehículos | [preservación](evidence/auditoria-final-2026-12-07/redespliegue-vivo-preservacion-datos.json) |
+| Datos después de las pruebas | Ninguna fila previa alterada ni faltante en ninguna tabla; sólo se agregaron las filas de las pruebas | Ídem |
+| Smoke `-history` | PASS, 80 solicitudes; `RentalCompleted` con outbox confirmado e historial único en 31 ms; frescura 1544/1276/1283 ms | [smoke](evidence/auditoria-final-2026-12-07/redespliegue-vivo-smoke-history.txt) |
+| Seguridad, concurrencia (5 × 32), idempotencia, historial y duplicados | 104 PASS, 3 INFO (límites documentados de JWT); 0 respuestas 503 en el primer intento sobre 160 | [funcional](evidence/auditoria-final-2026-12-07/redespliegue-vivo-funcional.json) |
+| Concurrencia 10 × 32 | 23 PASS; 0 respuestas 503 sobre 320; 0 deadlocks en los logs de PostgreSQL | [carrera](evidence/auditoria-final-2026-12-07/redespliegue-vivo-carrera-10x32.json) |
+| `checkshared` | PASS | [checkshared](evidence/auditoria-final-2026-12-07/redespliegue-vivo-checkshared.txt) |
+| `messagecheck -project cc-own-rentals` | PASS: contrato inválido apartado por el consumidor con `invalid_contract` | [messagecheck](evidence/auditoria-final-2026-12-07/redespliegue-vivo-messagecheck.json) |
+| Métricas y alertas | `customers_history_consumer_up` 1; colas principal, de espera y de fallidos en 0; las cuatro alertas nuevas `inactive` y saludables; Grafana con los cinco paneles | — |
+
+Las caídas de la base de Clientes y el agotamiento de la política no se repitieron en vivo: son pruebas destructivas y se limitaron al entorno aislado.
+
+### 15.5 Pendientes reales
+
+- Ejecutar los `.ps1` modificados con PowerShell 7.
+- Ejecutar la CI de GitHub, que requiere push (no autorizado todavía).
+- Revisar las correcciones mediante pull request antes de integrarlas en `main`.
+- Agregar un canal de notificación saliente para las alertas (ADR-011).
+- Hospital y Gimnasio (§13) y el despliegue público.
+- Decidir sobre `SOURCE_BUSY` (§6.4) y la nota local del equipo en ADR-004, que sigue sin commit.
