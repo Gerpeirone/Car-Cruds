@@ -286,4 +286,6 @@ El enunciado está disponible localmente en `Enunciado TP Final.md`. Estado seg�
 
 ## 14. Estado de Git
 
-Ver el informe de cierre de la sesión; los cambios de esta auditoría se registran en un commit propio en `feature/auth-security-improvements`, sin push, sin modificar `main` y sin incluir los archivos preexistentes sin commit del equipo.
+- Rama `feature/auth-security-improvements`: commit local `cf33f02` sobre `c3b50af`, un commit por delante de `origin/feature/auth-security-improvements`. **Sin push**; `main` no se modificó.
+- Quedan sin commit, intactos, los cambios previos del equipo: `docs/adr/ADR-004-consistencia-concurrencia.md` (modificado), `docs/CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md`, `docs/DEMO-EXAMEN-CONSISTENCIA.md`, `docs/SQL-DEMO-CONSISTENCIA.sql`, cuatro evidencias `docs/evidence/*-2026-12-07.*` y `scripts/check-consistency.py`.
+- Este informe se agregó en un commit posterior de la misma rama.
