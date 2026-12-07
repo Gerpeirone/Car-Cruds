@@ -98,7 +98,7 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
       await user.click(
         screen.getByRole("button", { name: /Registrar vehículo/ }),
       );
-      await screen.findByText("Vehículo registrado.");
+      await screen.findByText(/Vehículo registrado.*puede demorar/);
       const price = await screen.findByLabelText(
         "Tarifa diaria en pesos (ARS)",
       );

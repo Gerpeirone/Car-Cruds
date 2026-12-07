@@ -1,5 +1,7 @@
 # ADR-022 Autenticación de cuentas
 
+> **Auditoría final — 07/12/2026:** se verificaron por gateway 72 casos de autenticación y autorización: JWT vencido, alterado, sin firma (`alg=none`), con otra clave, emisor, audiencia o rol inválido; encabezados de identidad falsificados; ownership; origen cruzado y rotación de refresh. La vigencia del access JWT tras logout o cambio de rol se confirmó como límite documentado; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 Estado propuesto para revisión de la rama feature/auth-security-improvements.
 
 ## Decisión

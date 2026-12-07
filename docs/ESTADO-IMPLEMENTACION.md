@@ -1,5 +1,7 @@
 # Estado de implementación de la entrega 2
 
+> **Auditoría final — 07/12/2026:** sobre `c3b50af`, la [auditoría final](AUDITORIA-FINAL.md) aprobó smoke, seguridad, concurrencia, idempotencia, mensajería, frescura, caché y regresión (`go test -race` 251 PASS con dependencias reales; Vitest 81 PASS). Corrigió una cascada de deadlocks en reservas concurrentes, validada sólo en el entorno aislado, y dejó abierta la pérdida de historial ante una demora del consumidor.
+
 > **Actualización — entrega 3, 09/11/2026:** el frontend (cliente, operador y personal), la entrada pública con Caddy, el circuit breaker de la caché, Prometheus/Grafana y la CI ampliada se documentan en [ENTREGA-3](ENTREGA-3.md) y [ARCHITECTURE](ARCHITECTURE.md). El corte siguiente describe la base de la entrega 2.
 
 > **Corte vigente — 08/11/2026:** `main` en `19c4e06` incluye PR #5 y #6. La [revisión actual](REVISION-E2-2026-11-08.md) aprobó 155 pruebas/subpruebas propias con dependencias reales y carreras, sin omisiones ni fallos; smoke de 67 solicitudes, checkshared, contrato aislado del hospital y nueva traza de siete spans satisfactorios. La CI de esa revisión falló en el arranque de MongoDB 8 (la entrega 3 lo evita con MongoDB 7.0 en [compose.ci.yaml](../compose.ci.yaml); ver [ENTREGA-3](ENTREGA-3.md)) y la operación conjunta externa sigue pendiente. [PENDIENTES-E2](PENDIENTES-E2.md) concentra las condiciones de cierre. Los cortes fechados siguientes conservan su evidencia histórica y no sustituyen este estado.

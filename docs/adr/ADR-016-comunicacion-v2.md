@@ -1,5 +1,7 @@
 # ADR-016 — Comunicación entre servicios, revisión 2
 
+> **Auditoría final — 07/12/2026:** tres reentregas del mismo evento y otro `eventId` para la misma devolución conservaron una sola entrada de historial y no afectaron la DLQ. La política de tres intentos seguida de DLQ carece de alerta y de reproceso: una demora transitoria de almacenamiento deja el historial sin escribir. Requiere decisión del equipo; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 > **Complemento vigente — 23/10/2026:** [ADR-019](ADR-019-consumo-turnos-socios.md) actualiza el tramo HTTP clínico a Turnos para socios 1.0.0, con clave privada, idempotencia persistida y recuperación explícita. Las notas de migración pendiente siguientes pertenecen al corte anterior; el resto de la comunicación interna y los eventos se conserva.
 
 > **Revisión de alcance — 23/10/2026:** [ADR-018](ADR-018-empleados-sin-candidatos.md) retira candidatos y limita nuevas vinculaciones, intenciones y primer envío de turnos a empleados activos; conserva historia y seguimiento previo de inactivos. Los cuerpos y resultados siguientes mantienen sus fechas históricas. Los contratos propios actuales son personal/gimnasio 0.3.0 y clínica 0.2.0; la lista y membresías del gimnasio no cambian. La migración al contrato Turnos para socios publicado posteriormente por el hospital queda pendiente.

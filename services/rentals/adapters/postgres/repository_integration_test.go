@@ -169,6 +169,63 @@ func TestRealPostgresConcurrentSameKeyReturnsOneDurableResponse(t *testing.T) {
 	}
 }
 
+// Concurrent inserts checked by the same GiST exclusion constraint can form
+// deadlock cycles that PostgreSQL resolves one per deadlock_timeout (1 s). With
+// enough contenders the queue exceeded the 5 s request budget and every request,
+// including the winner, failed as unavailable. Each request keeps that budget.
+func TestRealPostgresManyConcurrentReservationsResolveAsConflicts(t *testing.T) {
+	pool := testPool(t)
+	deps := &fixtureDeps{}
+	svc := service(pool, deps)
+	request := input()
+	const count = 32
+	for round := 0; round < 20; round++ {
+		request.VehicleID = "auto-race-" + platform.UUID()[:8]
+		start := make(chan struct{})
+		results := make(chan application.Result, count)
+		failures := make(chan error, count)
+		var wg sync.WaitGroup
+		began := time.Now()
+		for i := 0; i < count; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				result, err := svc.Create(ctx, adminActor, platform.UUID(), request)
+				if err != nil {
+					failures <- err
+				} else {
+					results <- result
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+		close(results)
+		close(failures)
+		unavailable := 0
+		for range failures {
+			unavailable++
+		}
+		winners, conflicts := 0, 0
+		for result := range results {
+			switch {
+			case result.Reservation != nil:
+				winners++
+			case result.Problem != nil && result.Problem.Code == "VEHICLE_UNAVAILABLE":
+				conflicts++
+			default:
+				t.Errorf("unexpected result %+v", result)
+			}
+		}
+		if winners != 1 || conflicts != count-1 || unavailable != 0 {
+			t.Fatalf("round %d: winners=%d conflicts=%d unavailable=%d elapsed=%s", round, winners, conflicts, unavailable, time.Since(began))
+		}
+	}
+}
+
 func TestRealPostgresConcurrentExclusionAndDurableReplay(t *testing.T) {
 	pool := testPool(t)
 	deps := &fixtureDeps{}

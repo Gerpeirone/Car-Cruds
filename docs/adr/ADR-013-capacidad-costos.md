@@ -1,5 +1,7 @@
 # ADR-013 — Capacidad observada y estimación de costos
 
+> **Auditoría final — 07/12/2026:** con `GATEWAY_MAX_IN_FLIGHT=64` y 128 trabajadores sobre disponibilidad, 22.143 de 38.674 respuestas fueron 503 de admisión del gateway, sin errores de transporte (1098 éxitos/s). Con 256, en el entorno aislado, el rendimiento útil subió a 1502/s y la presión pasó a Alquileres (25 errores de dependencia). Se corrigió además una cascada de deadlocks en reservas concurrentes del mismo vehículo; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D13: capacidad y costos |

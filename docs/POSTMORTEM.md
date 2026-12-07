@@ -1,5 +1,7 @@
 # Registro de fallas controladas y recuperación
 
+> **Auditoría final — 07/12/2026:** nuevos ensayos aislados (RabbitMQ detenido durante una devolución, bloqueo del almacenamiento del consumidor, Redis detenido bajo carga y sobrecarga del gateway) y la corrección de una cascada de deadlocks en reservas se registran en la [auditoría final](AUDITORIA-FINAL.md).
+
 | Campo | Valor |
 | --- | --- |
 | Versión documental | 0.1 |

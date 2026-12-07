@@ -1,0 +1,60 @@
+{
+  "startedAtUtc": "2026-12-07T22:21:07Z",
+  "finishedAtUtc": "2026-12-07T22:21:43Z",
+  "gateway": "http://127.0.0.1:53785",
+  "project": "cc-final-audit-20261207",
+  "run": "9ec55126c2d8",
+  "scenarios": [
+    "load"
+  ],
+  "checks": [
+    {
+      "scenario": "load",
+      "name": "clasificacion_503",
+      "status": "INFO",
+      "observed": "ver metrics.load.stages[].responses"
+    }
+  ],
+  "metrics": {
+    "load": {
+      "model": "carga cerrada local; generador y servicios en el mismo equipo",
+      "path": "/v1/availability?vehicleId=auto-001\u0026startsOn=2026-12-08\u0026endsOn=2026-12-09",
+      "role": "client",
+      "stageSeconds": 15,
+      "stages": [
+        {
+          "concurrency": 64,
+          "ok200": 19954,
+          "p50Ms": 41.732,
+          "p95Ms": 97.141,
+          "p99Ms": 139.364,
+          "requests": 19954,
+          "responses": {
+            "200": 19954
+          },
+          "rps": 1323.8155282632658,
+          "successRps": 1323.8155282632658,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 128,
+          "ok200": 22598,
+          "p50Ms": 76.649,
+          "p95Ms": 158.986,
+          "p99Ms": 208.321,
+          "requests": 22623,
+          "responses": {
+            "200": 22598,
+            "503 DEPENDENCY_UNAVAILABLE «La dependencia no completó la validación.» instancia=rentals": 25
+          },
+          "rps": 1503.9193142468291,
+          "successRps": 1502.2573780378307,
+          "transportErrors": 0
+        }
+      ]
+    }
+  },
+  "summary": {
+    "INFO": 1
+  }
+}

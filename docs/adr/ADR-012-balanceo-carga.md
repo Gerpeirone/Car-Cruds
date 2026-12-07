@@ -1,5 +1,7 @@
 # ADR-012 — Balanceo interno de Flota con NGINX
 
+> **Auditoría final — 07/12/2026:** el reparto round-robin puede asignar momentáneamente más de 32 lecturas a una réplica cuando la caché no está disponible; se observaron 3 respuestas `SOURCE_BUSY` en 31.851 a 64 trabajadores. `least_conn` es una mitigación evaluable, no aplicada; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D12: balanceo de carga |

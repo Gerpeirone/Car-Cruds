@@ -1,0 +1,1 @@
+PASS: autenticación, lista mínima, paginación y aislamiento administrativo; solo lecturas, sin acreditar aceptación externa

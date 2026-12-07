@@ -1,0 +1,18 @@
+{
+  "command": "go test -race -count=1 -timeout 600s -json ./...",
+  "environment": "Windows 11, Go 1.26.1, dependencias reales del proyecto aislado cc-final-audit-20261207 (PostgreSQL, MongoDB, Redis, Redis de presión dedicado, Solr) mediante TEST_*",
+  "revision": "c3b50af + corrección de agenda (sin commit al momento de la ejecución)",
+  "tests": {
+    "pass": 251,
+    "skip": 1
+  },
+  "packages": {
+    "skip": 13,
+    "pass": 23
+  },
+  "skipped": [
+    "integration/cliniccontract TestCarCrudsConsumesUnmodifiedHospitalAppointments"
+  ],
+  "vet": "go vet ./... sin hallazgos",
+  "modVerify": "all modules verified"
+}

@@ -103,7 +103,21 @@ type unit struct {
 	newID func() string
 }
 
+// lockVehicleAgenda serializes agenda inserts of one vehicle until the end of
+// the transaction. Concurrent inserts checked by the GiST exclusion constraint
+// can wait on each other and form deadlock cycles that PostgreSQL resolves one
+// per deadlock_timeout, exhausting the request budget. With the lock, the next
+// insert sees the committed row and gets 23P01 immediately. The exclusion
+// constraint remains the authority; other vehicles are not affected.
+func lockVehicleAgenda(ctx context.Context, tx pgx.Tx, vehicleID string) error {
+	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "rental-agenda\n"+vehicleID)
+	return err
+}
+
 func (u *unit) Reserve(ctx context.Context, r domain.Reservation) *domain.Problem {
+	if err := lockVehicleAgenda(ctx, u.tx, r.VehicleID); err != nil {
+		return unavailable()
+	}
 	if _, err := u.tx.Exec(ctx, "SAVEPOINT create_reservation"); err != nil {
 		return unavailable()
 	}
@@ -249,8 +263,20 @@ func (r *Repository) Transition(ctx context.Context, actor domain.Actor, id stri
 }
 
 func (r *Repository) Maintenance(ctx context.Context, id, vehicleID string, p domain.Period) (string, error) {
-	_, err := r.Pool.Exec(ctx, "INSERT INTO rental_agenda(id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$2,$3::date,$4::date,'MAINTENANCE')", id, vehicleID, p.StartsOn, p.EndsOn)
+	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
+		return "", unavailable()
+	}
+	defer tx.Rollback(ctx)
+	if err = lockVehicleAgenda(ctx, tx, vehicleID); err != nil {
+		return "", unavailable()
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO rental_agenda(id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$2,$3::date,$4::date,'MAINTENANCE')", id, vehicleID, p.StartsOn, p.EndsOn)
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		_ = tx.Rollback(ctx)
 		var e *pgconn.PgError
 		if errors.As(err, &e) && (e.Code == "23505" || e.Code == "23P01") {
 			old, lookupErr := r.GetMaintenance(ctx, id)

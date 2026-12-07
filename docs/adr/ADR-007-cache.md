@@ -1,5 +1,7 @@
 # ADR-007 — Caché de fichas de Flota
 
+> **Auditoría final — 07/12/2026:** comparación por gateway de caché fría, caliente y deshabilitada (`REDIS_ADDR` vacío) con 200 fichas y concurrencia 8: la caché caliente redujo las lecturas de Flota a MongoDB de ~1494/s a 0 y aumentó el rendimiento 7,6 %, con p95 similar (8,96 frente a 9,43 ms). El impacto observable en el laboratorio es la descarga de la fuente, no la latencia; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 ## Comparación equivalente de la candidata — 10/11/2026
 
 Con el backend de `5b84ac6` se midió la misma ficha por gateway, con dos réplicas, ocho trabajadores y 20 s por fase en Docker Desktop. La [línea base](../ENSAYO-CARGA-SOSTENIDA.md#reproducir-la-línea-base-sin-caché) deja Redis activo y omite la caché en ambas réplicas. La fase fría empieza tras verificar que la ficha expiró. Se mantuvieron la fuente, el catálogo, la ruta, la concurrencia y la duración.

@@ -1,5 +1,7 @@
 # ADR-006 — Búsqueda de vehículos e índice derivado
 
+> **Auditoría final — 07/12/2026:** con 16 vehículos modificados en paralelo y 32 lectores concurrentes, las 96 transiciones de dos corridas (alta, modificación y baja) fueron visibles en la búsqueda en menos de 5 s, con un máximo de 1,32 s y lecturas de fondo sin errores; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D6: búsqueda |
