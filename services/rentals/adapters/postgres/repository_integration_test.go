@@ -226,6 +226,58 @@ func TestRealPostgresManyConcurrentReservationsResolveAsConflicts(t *testing.T) 
 	}
 }
 
+// The agenda lock is per vehicle: while one vehicle's lock is held, a
+// reservation for another vehicle commits, and the blocked one proceeds as
+// soon as the holder ends its transaction.
+func TestRealPostgresAgendaLockIsPerVehicle(t *testing.T) {
+	pool := testPool(t)
+	svc := service(pool, &fixtureDeps{})
+	ctx := context.Background()
+	blocked, free := input(), input()
+	blocked.VehicleID = "auto-lock-a-" + platform.UUID()[:8]
+	free.VehicleID = "auto-lock-b-" + platform.UUID()[:8]
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback(ctx)
+	if err = lockVehicleAgenda(ctx, holder, blocked.VehicleID); err != nil {
+		t.Fatal(err)
+	}
+	type outcome struct {
+		result application.Result
+		err    error
+		at     time.Duration
+	}
+	began := time.Now()
+	waiting := make(chan outcome, 1)
+	go func() {
+		work, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		result, err := svc.Create(work, adminActor, platform.UUID(), blocked)
+		waiting <- outcome{result, err, time.Since(began)}
+	}()
+	work, cancel := context.WithTimeout(ctx, 2*time.Second)
+	other, err := svc.Create(work, adminActor, platform.UUID(), free)
+	cancel()
+	if err != nil || other.Reservation == nil {
+		t.Fatalf("other vehicle must not wait: result=%+v err=%v", other, err)
+	}
+	select {
+	case got := <-waiting:
+		t.Fatalf("locked vehicle committed while its lock was held: %+v", got)
+	case <-time.After(300 * time.Millisecond):
+	}
+	released := time.Since(began)
+	if err = holder.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := <-waiting
+	if got.err != nil || got.result.Reservation == nil || got.at < released {
+		t.Fatalf("blocked vehicle after release: result=%+v err=%v at=%s released=%s", got.result, got.err, got.at, released)
+	}
+}
+
 func TestRealPostgresConcurrentExclusionAndDurableReplay(t *testing.T) {
 	pool := testPool(t)
 	deps := &fixtureDeps{}
