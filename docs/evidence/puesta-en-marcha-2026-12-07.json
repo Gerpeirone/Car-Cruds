@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-07",
+  "branch": "feature/auth-security-improvements",
+  "scope": "Arranque local completo y documentación; sin cambios en reglas de negocio",
+  "installation": {
+    "source": "exportación limpia de archivos fuente",
+    "noInitialEnv": true,
+    "noNodeModules": true,
+    "project": "cc-startup-audit-20261207",
+    "newVolumes": 6,
+    "composeFiles": [
+      "compose.yaml",
+      "compose.frontend.yaml",
+      "compose.observability.yaml",
+      "compose.isolated.yaml"
+    ],
+    "statusAfterTests": "stopped, containers and volumes retained"
+  },
+  "checks": {
+    "initialLocalup": "PASS",
+    "pullNoCacheBuild": {
+      "result": "PASS",
+      "applicationImages": 8,
+      "buildKitMountCachesRetained": true
+    },
+    "repeatLocalup": {
+      "result": "PASS",
+      "envHashUnchanged": true,
+      "registeredAccountPersists": true
+    },
+    "documentedIsolatedCommand": "PASS",
+    "browser": {
+      "result": "PASS",
+      "register": 201,
+      "role": "client",
+      "sessionAfterReload": true,
+      "logout": true,
+      "login": true,
+      "catalog": true,
+      "operatorDenied": true,
+      "adminAccountsAPI": 403
+    },
+    "prometheus": {
+      "targets": 7,
+      "healthy": 7
+    },
+    "grafana": {
+      "database": "ok",
+      "datasource": "Prometheus",
+      "dashboard": "Car Cruds · Operación"
+    },
+    "jaeger": {
+      "uiHTTP": 200,
+      "servicesAPI": "/api/v3/services",
+      "instrumentedServicesPresent": true
+    },
+    "smoke": {
+      "result": "PASS",
+      "requests": 79,
+      "history": true
+    },
+    "goTest": "PASS; opt-in integration tests without explicit dependency configuration retain their skips",
+    "goVet": "PASS",
+    "apiDocs": {
+      "result": "PASS",
+      "operations": 53,
+      "examples": 288
+    },
+    "invalidArgumentsExit": 1
+  },
+  "protectedInstance": {
+    "project": "cc-own-rentals",
+    "checkedContainers": 18,
+    "containerIDsUnchanged": true,
+    "startTimesUnchanged": true,
+    "frontendURL": "http://localhost:64592",
+    "frontendHTTP": 200
+  },
+  "composeDemo": {
+    "tracked": false,
+    "modified": false,
+    "sensitiveInformation": false,
+    "purpose": "Elimina la publicación del puerto de RabbitMQ en el host; conserva acceso interno",
+    "requiredForStandardStartup": false,
+    "sha256": "6f54366d70399149c3330d46a000194c74911f167d7f054c5b19a81ce52950cb"
+  },
+  "integrations": {
+    "sourceAndContractsUnchanged": true,
+    "realHospitalValidation": "previous pending configuration remains; no external submission performed"
+  },
+  "mainModified": false
+}

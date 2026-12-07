@@ -35,7 +35,7 @@ La [revisión del 8 de noviembre](docs/REVISION-E2-2026-11-08.md) y [PENDIENTES-
 | Alquileres | Servicio Go hexagonal; agenda, reservas, idempotencia durable, mantenimiento, retiro y devolución en PostgreSQL propio |
 | Empleados | Servicio Go hexagonal; gestión de empleados, PostgreSQL propio y lista mínima de empleados activos |
 | Gateway y balanceador | Gateway Go con autenticación y límites de concurrencia; NGINX interno distribuye a dos réplicas de Flota y resuelve sus nombres por DNS de Docker ([D12](docs/adr/ADR-012-balanceo-carga.md)) |
-| Infraestructura | Docker Compose con almacenes, RabbitMQ, indexador y Jaeger; imágenes fijadas por digest |
+| Infraestructura | Docker Compose con almacenes, RabbitMQ, indexador, Jaeger, Grafana y Prometheus; imágenes fijadas por digest |
 | Interfaz web | Frontend del alquiler (F3-01), panel del operador (F3-02) y Personal, Hospital y Gimnasio (F3-03) en [`frontend/`](frontend/README.md). Incluye registro y sesión de clientes para el catálogo, y **Mis alquileres**. Publicada en Azure por Caddy |
 | Integraciones externas | Gimnasio: lista, estado y recepción de evidencia publicados; la aceptación desde su backend está pendiente. Hospital: solicitud y seguimiento de turnos desde Empleados, con intención durable e informe; consultas verificadas en Azure |
 | Mock de entrega 1 | Conservado en un módulo independiente; no representa la API real completa |
@@ -69,23 +69,43 @@ El conjunto propio se ejecuta con Docker Compose, tanto en local como en Azure. 
 
 ## Ejecución local
 
-Se requiere Go **1.26.1** y Docker con Compose. Desde la raíz:
+Requiere Go **1.26.1**, Docker con Compose 2.24.4 o posterior y Docker iniciado. No requiere instalar Node para ejecutar la interfaz en Docker. Desde la raíz del repositorio, usar un único procedimiento para iniciar el sistema completo:
 
 ```powershell
-go run ./cmd/devsetup
-docker compose up -d --build --wait --wait-timeout 300
-go run ./cmd/smoke -history
+go run ./cmd/localup
 ```
 
-`devsetup` genera credenciales locales aleatorias en `.env`, que no se versiona. El generador no reemplaza una configuración existente. La entrada predeterminada es [http://127.0.0.1:8080](http://127.0.0.1:8080), y Jaeger está en [http://127.0.0.1:16686](http://127.0.0.1:16686). Las API requieren los tokens de aplicación configurados; las credenciales no se incluyen en la documentación.
+El comando genera un .env privado con credenciales aleatorias si todavía no existe y ejecuta Docker Compose con compose.yaml, compose.frontend.yaml y compose.observability.yaml. Construye las aplicaciones, inicia PostgreSQL, MongoDB, Redis, RabbitMQ y Solr, los cuatro microservicios, las dos réplicas de Flota y su balanceador, el indexador, API Gateway, frontend, Prometheus, Grafana y Jaeger. Espera los healthchecks disponibles y muestra las direcciones publicadas. Un fallo devuelve un código de salida distinto de cero.
 
-La [herramienta de verificación](cmd/smoke/README.md) comprueba permisos, lista de empleados, dos réplicas, catálogo/caché/búsqueda, reservas concurrentes, retiro/devolución y publicación de historial. Utiliza registros ficticios identificables y realiza limpieza limitada a sus propios datos. No llama a los proveedores externos.
+| Entrada | Dirección predeterminada |
+| --- | --- |
+| Aplicación web | [http://127.0.0.1:8081](http://127.0.0.1:8081) |
+| API Gateway | [http://127.0.0.1:8080](http://127.0.0.1:8080) |
+| Grafana | [http://127.0.0.1:3000](http://127.0.0.1:3000) |
+| Prometheus | [http://127.0.0.1:9090](http://127.0.0.1:9090) |
+| Jaeger | [http://127.0.0.1:16686](http://127.0.0.1:16686) |
 
-`docker compose down` conserva los volúmenes. No utilizar `down -v` para una detención habitual, porque elimina los datos locales.
+Grafana usa el usuario admin y GRAFANA_ADMIN_PASSWORD del .env local. Se aprovisionan automáticamente la fuente Prometheus y el tablero «Car Cruds · Operación». Prometheus consulta los siete procesos instrumentados con el token interno, que no se entrega al navegador. Las bases y los componentes de soporte se publican solo en loopback.
+
+Abrir el frontend, elegir Crear cuenta y registrarse en /registro. El alta inicia sesión como CUSTOMER; /iniciar-sesion permite volver a ingresar. Los roles ADMIN y EMPLOYEE usan la misma sesión para /operador. No existen contraseñas administrativas predeterminadas ni acceso público mediante tokens. La asignación administrativa inicial y la gestión posterior de roles se explican en [seguridad y autenticación](docs/SEGURIDAD-AUTENTICACION.md); la [guía del frontend](frontend/README.md) detalla los permisos.
+
+localup reutiliza devsetup, que ya genera GRAFANA_ADMIN_PASSWORD, las claves JWT y las credenciales de infraestructura. Conserva un .env existente y no rota secretos ni borra datos. Un entorno anterior debe tener las variables requeridas de [.env.example](.env.example); las claves JWT faltantes se agregan con go run ./cmd/devsetup -add-jwt. No reemplazar credenciales de bases ya inicializadas.
+
+El proyecto predeterminado es car-cruds. Para una instancia existente conservar su nombre, archivos adicionales y puertos; por ejemplo, go run ./cmd/localup -project nombre-existente -override ruta/al/override.yaml. No cambiar de nombre de proyecto si se pretende reutilizar sus volúmenes. Se puede repetir -override para conservar varios archivos adicionales. Los puertos publicados en el .env se ajustan con APP_PORT, WEB_PORT, GRAFANA_PORT, PROMETHEUS_PORT y JAEGER_PORT; para los otros puertos se puede proporcionar un override. La reproducción aislada y los resultados están en [PUESTA-EN-MARCHA](docs/PUESTA-EN-MARCHA.md).
+
+Para detener sin eliminar contenedores ni volúmenes, usar los mismos archivos y nombre de proyecto:
+
+```powershell
+docker compose -f compose.yaml -f compose.frontend.yaml -f compose.observability.yaml stop
+```
+
+Las integraciones Hospital y Gimnasio conservan sus contratos y configuración. El arranque local no crea conexiones externas ni inventa claves del Hospital. Sin proveedor configurado se pueden guardar intenciones locales, pero las operaciones que requieren al proveedor permanecen pendientes.
+
+La verificación opcional go run ./cmd/smoke -history recorre el backend local con fixtures propios y no llama a proveedores externos. Su [guía](cmd/smoke/README.md) explica las variables para puertos personalizados. No es necesaria para utilizar la aplicación.
 
 ## Documentación de endpoints y Swagger
 
-La [referencia completa de API](docs/API.md) explica las operaciones HTTP implementadas (44 en el inventario que valida `scripts/check-api-docs.py` en CI), sus permisos, entradas, respuestas, errores y flujos. Para abrir Swagger UI sin bases de datos ni credenciales:
+La [referencia completa de API](docs/API.md) explica las operaciones HTTP implementadas (53 en el inventario que valida `scripts/check-api-docs.py` en CI), sus permisos, entradas, respuestas, errores y flujos. Para abrir Swagger UI sin bases de datos ni credenciales:
 
 ```powershell
 go run ./cmd/apidocs
