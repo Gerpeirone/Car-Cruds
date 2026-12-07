@@ -182,7 +182,7 @@ it("crea un vehículo con tarifa en centavos", async () => {
     "54321,09",
   );
   await user.click(screen.getByRole("button", { name: /Registrar vehículo/ }));
-  await screen.findByText("Vehículo registrado.");
+  await screen.findByText(/Vehículo registrado.*puede demorar/);
   expect(writes[0]).toMatchObject({
     path: "/v1/vehicles",
     method: "POST",

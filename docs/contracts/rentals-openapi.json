@@ -637,7 +637,7 @@
         ],
         "operationId": "pickUpRentalVehicle",
         "summary": "Registrar el retiro del vehículo",
-        "description": "Solo admin, employee y service. Requiere RESERVED y que el día de America/Buenos_Aires esté dentro de [startsOn, endsOn); vuelve a validar estado activo del cliente. La transición a ACTIVE impide un segundo alquiler activo para ese vehículo, incluso si un alquiler anterior venció su período previsto. Repetir sobre ACTIVE devuelve 200 con el estado actual sin repetir la transición. CANCELLED o COMPLETED producen 409 INVALID_STATE. No requiere cuerpo ni Idempotency-Key.",
+        "description": "Solo admin, employee y service. Requiere RESERVED. Fuera del período devuelve 409 PICKUP_OUTSIDE_PERIOD. Requiere que el día de America/Buenos_Aires esté dentro de [startsOn, endsOn); vuelve a validar estado activo del cliente. La transición a ACTIVE impide un segundo alquiler activo para ese vehículo, incluso si un alquiler anterior venció su período previsto. Repetir sobre ACTIVE devuelve 200 con el estado actual sin repetir la transición. CANCELLED o COMPLETED producen 409 INVALID_STATE. No requiere cuerpo ni Idempotency-Key.",
         "x-roles": [
           "admin",
           "employee",
@@ -694,7 +694,7 @@
             "$ref": "#/components/responses/MethodNotAllowed"
           },
           "409": {
-            "description": "INVALID_STATE: estado o día no admitidos para retirar. VEHICLE_UNAVAILABLE: otro alquiler permanece ACTIVE para el vehículo.",
+            "description": "PICKUP_OUTSIDE_PERIOD: día anterior al inicio o desde la devolución prevista. INVALID_STATE: estado no admitido. VEHICLE_UNAVAILABLE: otro alquiler permanece ACTIVE.",
             "content": {
               "application/json": {
                 "schema": {
@@ -709,7 +709,8 @@
                           "type": "string",
                           "enum": [
                             "INVALID_STATE",
-                            "VEHICLE_UNAVAILABLE"
+                            "VEHICLE_UNAVAILABLE",
+                            "PICKUP_OUTSIDE_PERIOD"
                           ]
                         }
                       }

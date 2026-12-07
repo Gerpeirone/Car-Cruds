@@ -142,6 +142,8 @@ func readQuery(r *http.Request) (Query, error) {
 }
 func respondError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, ErrInvalidYear):
+		platform.Error(w, 400, "INVALID_VEHICLE_YEAR", "El año de fabricación debe ser un entero entre 1900 y el año actual más uno, según America/Buenos_Aires.")
 	case errors.Is(err, ErrInvalid):
 		platform.Error(w, 400, "INVALID_VEHICLE", "Vehículo o consulta inválidos")
 	case errors.Is(err, ErrNotFound):

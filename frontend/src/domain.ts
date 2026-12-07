@@ -155,3 +155,26 @@ export const statusLabels = {
   COMPLETED: "Finalizada",
   CANCELLED: "Cancelada",
 };
+
+export function vehicleYearMax(now = new Date()) {
+  return Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Buenos_Aires",
+      year: "numeric",
+    }).format(now),
+  ) + 1;
+}
+export function parseVehicleYear(value: string, required: boolean) {
+  if (!required && value.trim() === "") return 0;
+  const year = Number(value);
+  if (
+    !/^\d{4}$/.test(value) ||
+    !Number.isInteger(year) ||
+    year < 1900 ||
+    year > vehicleYearMax()
+  )
+    throw new Error(
+      "El año de fabricación debe ser un entero entre 1900 y " + vehicleYearMax() + ".",
+    );
+  return year;
+}

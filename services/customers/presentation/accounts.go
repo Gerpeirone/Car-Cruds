@@ -214,6 +214,6 @@ func accountError(w http.ResponseWriter, err error) {
 	case errors.Is(err, business.ErrAccountAuth):
 		platform.Error(w, 401, "UNAUTHORIZED", "Credenciales inválidas o sesión vencida.")
 	default:
-		platform.Error(w, 500, "INTERNAL_ERROR", "No se pudo completar la operación.")
+		platform.Error(w, 503, "SERVICE_UNAVAILABLE", "El servicio de cuentas está temporalmente no disponible. Volvé a intentar.")
 	}
 }

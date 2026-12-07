@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	_ "time/tzdata"
 )
 
 var (
@@ -15,6 +16,7 @@ var (
 	ErrOutboxFull        = errors.New("vehicle outbox full")
 	ErrBusy              = errors.New("source capacity exhausted")
 	ErrInvalid           = errors.New("invalid vehicle")
+	ErrInvalidYear       = fmt.Errorf("%w: invalid manufacturing year", ErrInvalid)
 	ErrSearchUnavailable = errors.New("search unavailable")
 )
 
@@ -129,14 +131,30 @@ func ValidateID(id string) error {
 	}
 	return nil
 }
+
+var vehicleCalendar, _ = time.LoadLocation("America/Buenos_Aires")
+
+func validateYear(year int, required bool, now time.Time) error {
+	if !required && year == 0 {
+		return nil
+	}
+	if year < 1900 || year > now.In(vehicleCalendar).Year()+1 {
+		return ErrInvalidYear
+	}
+	return nil
+}
+
 func (in Input) vehicle(id string, version int64, active bool) (Vehicle, error) {
 	v := Vehicle{VehicleID: id, Brand: strings.TrimSpace(in.Brand), Model: strings.TrimSpace(in.Model), Category: strings.TrimSpace(in.Category), Transmission: in.Transmission, Seats: in.Seats, DailyRateMinor: in.DailyRateMinor, Currency: in.Currency, Active: active, Version: version, UpdatedAt: time.Now().UTC()}
 	v.Plate = strings.ToUpper(strings.TrimSpace(in.Plate))
 	v.Year, v.Mileage, v.Color, v.Fuel, v.Description = in.Year, in.Mileage, strings.TrimSpace(in.Color), in.Fuel, strings.TrimSpace(in.Description)
 	if version == 1 || v.Plate != "" {
-		if !platePattern.MatchString(v.Plate) || v.Year < 1900 || v.Year > time.Now().Year()+1 {
+		if !platePattern.MatchString(v.Plate) {
 			return Vehicle{}, ErrInvalid
 		}
+	}
+	if err := validateYear(v.Year, version == 1 || v.Plate != "", time.Now()); err != nil {
+		return Vehicle{}, err
 	}
 	if v.Mileage < 0 || len(v.Color) > 80 || len(v.Description) > 1200 {
 		return Vehicle{}, ErrInvalid

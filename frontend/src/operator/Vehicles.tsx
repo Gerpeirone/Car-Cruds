@@ -8,7 +8,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Plus, Search } from "lucide-react";
-import { money, validID } from "../domain";
+import { money, validID, parseVehicleYear, vehicleYearMax } from "../domain";
 import type { Vehicle, VehiclePage } from "../domain";
 import { ApiError } from "../api";
 import {
@@ -32,6 +32,9 @@ const isPage = (p: VehiclePage) =>
   Array.isArray(p.items) &&
   p.items.every(isVehicle) &&
   Number.isSafeInteger(p.total);
+const vehicleCreatedMessage =
+  "Vehículo registrado. La ficha ya está guardada; puede demorar en aparecer en el buscador mientras se actualiza el índice.";
+
 export function Fleet() {
   const [params, setParams] = useSearchParams();
   const [brand, setBrand] = useState(params.get("brand") || "");
@@ -302,7 +305,7 @@ export function VehicleEditor({
   const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
   const [error, setError] = useState<unknown>();
   const [success, setSuccess] = useState(() =>
-    location.state?.vehicleCreated ? "Vehículo registrado." : "",
+    location.state?.vehicleCreated ? vehicleCreatedMessage : "",
   );
   const [unknown, setUnknown] = useState(false);
   const command = useCommand();
@@ -360,7 +363,7 @@ export function VehicleEditor({
           active: form.active,
           ...details,
           plate: details.plate.trim().toUpperCase(),
-          year: Number(details.year),
+          year: parseVehicleYear(details.year, creating || !!details.plate),
           mileage: Number(details.mileage),
           ...(creating ? {} : { version: data?.version, updateDetails: true }),
         };
@@ -380,7 +383,7 @@ export function VehicleEditor({
           throw new ApiError(0, "INVALID_RESPONSE");
         if (creating) {
           if (accountFlow) {
-            setSuccess("Vehículo registrado.");
+            setSuccess(vehicleCreatedMessage);
             setForm(initial());
             setDetails({
               plate: "",
@@ -398,7 +401,7 @@ export function VehicleEditor({
             state: { vehicleCreated: true },
           });
         } else reload();
-        setSuccess(creating ? "Vehículo registrado." : "Ficha actualizada.");
+        setSuccess(creating ? vehicleCreatedMessage : "Ficha actualizada.");
       } catch (err) {
         setError(err);
         if (uncertain(err)) setUnknown(true);
@@ -479,7 +482,8 @@ export function VehicleEditor({
                 <input
                   type="number"
                   min={1900}
-                  max={new Date().getFullYear() + 1}
+                  max={vehicleYearMax()}
+                  step={1}
                   value={details.year}
                   onChange={(e) => detail("year", e.target.value)}
                   required={creating || !!details.plate}

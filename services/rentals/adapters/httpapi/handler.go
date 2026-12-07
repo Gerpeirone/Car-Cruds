@@ -18,7 +18,9 @@ import (
 type Handler struct{ Service *application.Service }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	pattern := routePattern(r)
+	if pattern := routePattern(r); pattern != "" {
+		r.Pattern = pattern
+	}
 	ownRoute := r.URL.EscapedPath() == "/v1/me/reservations" || strings.HasPrefix(r.URL.EscapedPath(), "/v1/me/reservations/")
 	if ownRoute {
 		p := platform.PrincipalFrom(r.Context())
@@ -36,9 +38,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		copyURL.RawPath = ""
 		r = r.Clone(r.Context())
 		r.URL = &copyURL
-	}
-	if pattern != "" {
-		r.Pattern = pattern
 	}
 	if !platform.RequireRole(w, r, "admin", "client", "employee", "service") {
 		return
@@ -178,7 +177,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		platform.WriteJSON(w, 200, wire.FromDomain(v))
 	case r.URL.Path == "/v1/maintenance" && r.Method == "GET":
-		r.Pattern = "GET /v1/maintenance"
 		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
@@ -277,6 +275,8 @@ func routePattern(r *http.Request) string {
 		return "POST /v1/reservations"
 	case r.URL.Path == "/v1/reservations" && r.Method == http.MethodGet:
 		return "GET /v1/reservations"
+	case r.URL.Path == "/v1/maintenance" && r.Method == http.MethodGet:
+		return "GET /v1/maintenance"
 	case r.URL.Path == "/v1/maintenance" && r.Method == http.MethodPost:
 		return "POST /v1/maintenance"
 	case strings.HasPrefix(r.URL.Path, "/v1/reservations/"):

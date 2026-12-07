@@ -53,9 +53,12 @@ export function AccountPortal({
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setAccount((current) => (current === undefined ? null : current));
-        if (!(err instanceof ApiError && err.status === 401))
+        if (err instanceof ApiError && err.status === 401) {
+          setAccount(null);
+          setError("");
+        } else {
           setError(errorMessage(err));
+        }
       });
     return () => controller.abort();
   }, [reload]);
@@ -88,6 +91,28 @@ export function AccountPortal({
   if (form && account) return <Navigate to={afterLogin(account)} replace />;
   if (pathname === "/panel" && account && account.role !== "client")
     return <Navigate to="/operador" replace />;
+  if (account === undefined && error)
+    return (
+      <main className="account-layout" id="contenido">
+        <section className="account-card">
+          <h1>No pudimos verificar tu sesión</h1>
+          <p role="alert">{error}</p>
+          <p>
+            La verificación está temporalmente no disponible. Volvé a intentar
+            cuando se restablezca el servicio.
+          </p>
+          <button
+            className="button"
+            onClick={() => {
+              setError("");
+              setReload((value) => value + 1);
+            }}
+          >
+            Volver a intentar
+          </button>
+        </section>
+      </main>
+    );
   if (!form && pathname !== "/" && account === undefined)
     return (
       <main className="account-layout">

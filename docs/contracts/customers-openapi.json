@@ -468,7 +468,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible, o acceso momentáneamente ocupado (`AUTH_BUSY`, con `Retry-After`).",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes. AUTH_BUSY indica capacidad de autenticación ocupada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -501,9 +501,6 @@
           },
           "403": {
             "description": "Origen de solicitud rechazado."
-          },
-          "500": {
-            "description": "Error interno sin información sensible."
           }
         },
         "requestBody": {
@@ -637,7 +634,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible, o acceso momentáneamente ocupado (`AUTH_BUSY`, con `Retry-After`).",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes. AUTH_BUSY indica capacidad de autenticación ocupada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -658,9 +655,6 @@
           },
           "403": {
             "description": "Origen de solicitud rechazado."
-          },
-          "500": {
-            "description": "Error interno sin información sensible."
           }
         },
         "requestBody": {
@@ -729,7 +723,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible.",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -740,9 +734,6 @@
           },
           "403": {
             "description": "Origen de solicitud rechazado."
-          },
-          "500": {
-            "description": "Error interno sin información sensible."
           }
         }
       }
@@ -824,7 +815,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible.",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -870,8 +861,8 @@
           "403": {
             "description": "Origen de solicitud rechazado."
           },
-          "500": {
-            "description": "Error interno sin información sensible."
+          "503": {
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes."
           }
         },
         "requestBody": {

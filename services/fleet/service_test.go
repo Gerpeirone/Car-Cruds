@@ -242,3 +242,29 @@ func TestLegacyDetailsExplicitUpdatePreservesOldCallers(t *testing.T) {
 		t.Fatal("explicit clearing lost", cleared, err)
 	}
 }
+
+func TestManufacturingYearBoundsAndBranchCalendar(t *testing.T) {
+	now := time.Date(2030, 1, 1, 1, 0, 0, 0, time.UTC) // Still 2029 in Buenos Aires.
+	for _, tc := range []struct {
+		year            int
+		required, valid bool
+	}{
+		{1900, true, true}, {2030, true, true}, {1899, true, false}, {2031, true, false},
+		{0, true, false}, {0, false, true}, {-1, false, false}, {2031, false, false},
+	} {
+		err := validateYear(tc.year, tc.required, now)
+		if (err == nil) != tc.valid {
+			t.Fatal(tc, err)
+		}
+	}
+	input := validInput("legacy")
+	input.Plate = ""
+	input.Year = -1
+	if _, err := input.vehicle("legacy", 2, true); !errors.Is(err, ErrInvalidYear) {
+		t.Fatal("legacy year bypass", err)
+	}
+	input.Year = 0
+	if _, err := input.vehicle("legacy", 2, true); err != nil {
+		t.Fatal("unknown historical year rejected", err)
+	}
+}

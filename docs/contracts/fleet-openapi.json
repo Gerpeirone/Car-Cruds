@@ -276,7 +276,7 @@
             }
           },
           "400": {
-            "description": "INVALID_VEHICLE: identificador, campos de vehículo o filtros inválidos.",
+            "description": "INVALID_VEHICLE_YEAR: año fuera de 1900..año actual de America/Buenos_Aires + 1. INVALID_VEHICLE: otros campos inválidos.",
             "content": {
               "application/json": {
                 "schema": {
@@ -763,7 +763,7 @@
             }
           },
           "400": {
-            "description": "INVALID_VEHICLE: identificador, campos de vehículo o filtros inválidos.",
+            "description": "INVALID_VEHICLE_YEAR: año fuera de 1900..año actual de America/Buenos_Aires + 1. INVALID_VEHICLE: otros campos inválidos.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1185,7 +1185,7 @@
           "year": {
             "type": "integer",
             "minimum": 1900,
-            "description": "Hasta el año actual más uno."
+            "description": "Año entero entre 1900 y el año calendario actual de America/Buenos_Aires más uno. Los perfiles históricos sin patente pueden conservar el año desconocido."
           },
           "mileage": {
             "type": "integer",
@@ -1316,7 +1316,7 @@
           "year": {
             "type": "integer",
             "minimum": 1900,
-            "description": "Hasta el año actual más uno."
+            "description": "Año entero entre 1900 y el año calendario actual de America/Buenos_Aires más uno. Los perfiles históricos sin patente pueden conservar el año desconocido."
           },
           "mileage": {
             "type": "integer",
@@ -1436,7 +1436,7 @@
           "year": {
             "type": "integer",
             "minimum": 1900,
-            "description": "Hasta el año actual más uno."
+            "description": "Año entero entre 1900 y el año calendario actual de America/Buenos_Aires más uno. Los perfiles históricos sin patente pueden conservar el año desconocido."
           },
           "mileage": {
             "type": "integer",

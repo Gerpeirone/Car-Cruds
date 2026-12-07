@@ -208,7 +208,7 @@ func (s *Service) Pickup(ctx context.Context, actor domain.Actor, id string) (do
 	}
 	today := s.Now().In(domain.Branch).Format("2006-01-02")
 	if today < r.Period.StartsOn || today >= r.Period.EndsOn {
-		return r, domain.Fail("INVALID_STATE", "La reserva no está vigente para retiro.")
+		return r, domain.Fail("PICKUP_OUTSIDE_PERIOD", "El retiro debe registrarse desde la fecha de inicio y antes de la fecha de devolución de la reserva.")
 	}
 	c, err := s.Customers.Get(ctx, r.CustomerID)
 	if err != nil {

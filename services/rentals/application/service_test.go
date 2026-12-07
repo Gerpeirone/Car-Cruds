@@ -246,3 +246,18 @@ func TestCustomerStateIsRequiredAtReservationAndPickup(t *testing.T) {
 		}
 	}
 }
+
+func TestPickupOutsidePeriodHasSpecificProblemAndDoesNotTransition(t *testing.T) {
+	for _, now := range []time.Time{
+		time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC),
+		time.Date(2030, 1, 5, 12, 0, 0, 0, time.UTC),
+	} {
+		repo := &lifecycleRepository{reservation: domain.Reservation{ID: "r", Status: domain.Reserved, Period: domain.Period{StartsOn: "2030-01-02", EndsOn: "2030-01-05"}}}
+		service := Service{Repo: repo, Now: func() time.Time { return now }}
+		_, err := service.Pickup(context.Background(), actor, "r")
+		p, ok := err.(*domain.Problem)
+		if !ok || p.Code != "PICKUP_OUTSIDE_PERIOD" || repo.transitions != 0 {
+			t.Fatal(err, repo.transitions)
+		}
+	}
+}

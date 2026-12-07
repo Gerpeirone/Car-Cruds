@@ -2,6 +2,7 @@ package presentation_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -75,5 +76,18 @@ func TestBusyHashingIsNotReportedAsTooManyAttempts(t *testing.T) {
 	}
 	if w := login(h, "TRES@example.test"); w.Code != 429 || !strings.Contains(w.Body.String(), `"AUTH_RATE_LIMITED"`) {
 		t.Fatalf("limit=%d %s", w.Code, w.Body)
+	}
+}
+
+type unavailableStore struct{ blockingStore }
+
+func (unavailableStore) AccountByEmail(context.Context, string) (business.Account, string, error) {
+	return business.Account{}, "", errors.New("storage offline")
+}
+func TestAccountStorageFailureIs503WithoutClearingCookies(t *testing.T) {
+	h := presentation.NewAccountHandler(business.Accounts{Store: unavailableStore{}, TTL: time.Hour}, nil)
+	out := login(h, "offline@example.test")
+	if out.Code != 503 || !strings.Contains(out.Body.String(), "SERVICE_UNAVAILABLE") || len(out.Header().Values("Set-Cookie")) != 0 {
+		t.Fatal(out.Code, out.Body.String(), out.Header().Values("Set-Cookie"))
 	}
 }
