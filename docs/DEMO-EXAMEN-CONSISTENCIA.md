@@ -1,5 +1,7 @@
 # Demostración para el examen final
 
+> **Actualización — 07/12/2026:** este procedimiento corresponde a la versión actual, con la serialización por vehículo de `cf33f02`. En esa versión las carreras responden directamente 201 y 409; el 503 transitorio por deadlock que se observó en `c3b50af` ya no aparece (29/29 PASS y ningún 503 en 81 respuestas de carrera, [evidencia](evidence/consistencia-http-postgresql-2026-12-07-cf33f02.json)). El único 503 esperado en la demostración es el de la caída deliberada de PostgreSQL.
+
 Objetivo: mostrar que la decisión de reserva la protege PostgreSQL y que un reintento no duplica el negocio. Duración orientativa: 5–8 minutos con el laboratorio ya iniciado. No usar cc-own-rentals.
 
 ## Preparación, antes del examen
@@ -20,7 +22,8 @@ Mostrar [la restricción y las transacciones](../services/rentals/adapters/postg
 
 - La disponibilidad es informativa. La decisión final la toma EXCLUDE USING gist sobre vehículo y período [inicio, fin) en la agenda compartida.
 - Reserva, agenda y respuesta idempotente se confirman juntas. Un SAVEPOINT revierte una reserva rechazada sin dejarla huérfana.
-- Clave + identidad + operación, huella y advisory lock impiden duplicar una misma intención. No hay un mutex global por vehículo.
+- Clave + identidad + operación, huella y advisory lock impiden duplicar una misma intención.
+- Desde `cf33f02`, un bloqueo transaccional **por vehículo** ordena las inserciones en la agenda de un mismo auto y evita los ciclos de deadlock entre comprobaciones GiST. No es un bloqueo global: autos distintos se reservan en paralelo, y la restricción sigue decidiendo.
 
 ## 2. Ejecutar la demostración
 
@@ -43,7 +46,7 @@ La herramienta crea dos CUSTOMER distintos y vehículos ficticios nuevos. Al pri
 
 También se demuestran rechazo sin filas de negocio, clave separada por usuario, reinicio de Rentals, caída/restauración del PostgreSQL aislado y replay durable después de cancelar.
 
-Puede aparecer un 503 transitorio en una carrera. La salida y el JSON conservan el primer resultado y los reintentos con la misma clave; no presentarlo como un 409 inicial ni como una reserva perdida. Hay un [deadlock real documentado](evidence/concurrencia-deadlock-2026-12-07.json): PostgreSQL abortó un intento y mantuvo una sola reserva. No se garantiza que toda petición responda negocio en el primer intento.
+Con la versión actual no se espera un 503 en las carreras. Si apareciera, indicaría una regresión o una dependencia caída, y debe investigarse. Registro histórico (`c3b50af`, anterior a `cf33f02`): podía aparecer un 503 transitorio en una carrera. La salida y el JSON conservan el primer resultado y los reintentos con la misma clave; no presentarlo como un 409 inicial ni como una reserva perdida. Hay un [deadlock real documentado](evidence/concurrencia-deadlock-2026-12-07.json): PostgreSQL abortó un intento y mantuvo una sola reserva. No se garantiza que toda petición responda negocio en el primer intento.
 
 ## 3. Mostrar los datos en otra terminal
 

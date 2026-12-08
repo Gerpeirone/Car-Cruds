@@ -424,7 +424,7 @@ Se contrastó el proyecto con el PDF oficial del enunciado (10 páginas, seccion
 | Cobertura del frontend | Resuelto en §17 |
 | CI, pull request e integración en `main` | Pendientes; no se hizo push |
 | Hospital, Gimnasio y Azure | Pendientes externos; no se contactaron ni se desplegó |
-| Nota local del equipo en ADR-004 | Conservada sin commit |
+| Nota local del equipo en ADR-004 | Incorporada junto con el material de consistencia del equipo, con aclaraciones fechadas; `check-consistency.py` se repitió sobre la versión actual con 29/29 PASS y ningún 503 en las carreras ([evidencia](evidence/consistencia-http-postgresql-2026-12-07-cf33f02.json)) |
 
 ## 17. PowerShell 7 y cobertura del frontend (7 de diciembre, autorizado)
 

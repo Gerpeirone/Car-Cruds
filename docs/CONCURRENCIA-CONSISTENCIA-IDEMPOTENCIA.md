@@ -1,5 +1,11 @@
 # Verificación de concurrencia, consistencia e idempotencia
 
+> **Aclaración — 07/12/2026, posterior a este informe:** la limitación observada (un 503 por deadlock durante la comprobación GiST) **ya no está vigente**. La corrección `cf33f02` serializa, por vehículo, las inserciones en la agenda dentro de la transacción (`pg_advisory_xact_lock` sobre `rental-agenda` + vehículo). La restricción `rental_no_overlap` sigue siendo la autoridad y los demás vehículos no se bloquean entre sí ([ADR-004](adr/ADR-004-consistencia-concurrencia.md#revisión--7-de-diciembre-de-2026-serialización-por-vehículo-de-la-agenda)).
+>
+> Se volvió a ejecutar `check-consistency.py` sobre la versión actual, con los mismos parámetros (3 rondas y 16 solicitudes): **29/29 PASS**. Las 15 carreras dieron 30 respuestas 201, 51 respuestas 409 y ningún 503 en el primer intento, sin reintentos. El log de PostgreSQL no registró deadlocks. El único 503 corresponde a la caída deliberada de PostgreSQL, recuperada con la misma clave ([evidencia actual](evidence/consistencia-http-postgresql-2026-12-07-cf33f02.json)).
+>
+> El texto siguiente se conserva como registro de la verificación sobre `c3b50af`.
+
 Fecha: 7 de diciembre de 2026. Backend comprobado: c3b50af. Rama feature/auth-security-improvements.
 
 ## Resultado y alcance
@@ -8,7 +14,7 @@ La ejecución principal completó **29 verificaciones**, con las cinco carreras 
 
 Se utilizaron dos cuentas CUSTOMER distintas, creadas y autenticadas por el backend real. Las reservas personales pasan por el gateway y derivan la identidad de esas sesiones. El token administrativo del laboratorio prepara vehículos y ejecuta el mantenimiento. PostgreSQL es el mismo que usa el backend aislado, sin mocks en estos recorridos HTTP.
 
-**Limitación observada:** una primera carrera produjo 201 y 503 por un deadlock real durante la comprobación de la exclusión GiST. No hubo pérdida de consistencia: una reserva y una agenda, sin escrituras parciales del intento abortado. El código actual no reintenta automáticamente ese error de PostgreSQL; el consumidor debe reutilizar la misma intención y clave ante un 503. No se promete que todos los perdedores reciban 409 en el primer intento.
+**Limitación observada en `c3b50af` (corregida en `cf33f02`, ver la aclaración inicial):** una primera carrera produjo 201 y 503 por un deadlock real durante la comprobación de la exclusión GiST. No hubo pérdida de consistencia: una reserva y una agenda, sin escrituras parciales del intento abortado. El código actual no reintenta automáticamente ese error de PostgreSQL; el consumidor debe reutilizar la misma intención y clave ante un 503. No se promete que todos los perdedores reciban 409 en el primer intento.
 
 Se informó este hallazgo antes de continuar. No se modificaron arquitectura, migraciones, servicios ni reglas de negocio. El verificador conserva respuestas iniciales, consulta SQL y permite reintentos acotados con la misma clave. En la segunda ejecución principal las carreras resolvieron directamente con 201/409 y no requirieron esos reintentos; el 503 de esa ejecución corresponde a la caída de PostgreSQL provocada deliberadamente.
 
@@ -59,7 +65,7 @@ Las reservas rechazadas por negocio pueden guardar una respuesta negativa en ren
 
 ## Qué garantiza la consistencia
 
-1. **Agenda única para reservas y mantenimiento.** period se genera con daterange(starts_on, ends_on, '[)'). La restricción rental_no_overlap usa EXCLUDE USING gist (vehicle_id WITH =, period WITH &&) WHERE (occupied). PostgreSQL comprueba también transacciones competidoras: espera, rechaza el conflicto o aborta una transacción si detecta un deadlock. No depende de un mutex en memoria ni de consultar disponibilidad antes de insertar.
+1. **Agenda única para reservas y mantenimiento.** period se genera con daterange(starts_on, ends_on, '[)'). La restricción rental_no_overlap usa EXCLUDE USING gist (vehicle_id WITH =, period WITH &&) WHERE (occupied). Desde `cf33f02`, antes de insertar se toma además un bloqueo transaccional por vehículo, que ordena las inserciones de un mismo auto y evita los ciclos de deadlock; no es un bloqueo global. PostgreSQL comprueba también transacciones competidoras: espera, rechaza el conflicto o aborta una transacción si detecta un deadlock. No depende de un mutex en memoria ni de consultar disponibilidad antes de insertar.
 2. **Transacción local.** ExecuteOnce usa READ COMMITTED, toma pg_advisory_xact_lock sobre el hash de identidad + operación + clave y vuelve a consultar la respuesta bajo ese bloqueo. La PK (app, operation, key) es una defensa adicional. Distintas claves y vehículos no comparten un bloqueo global de aplicación.
 3. **Reserva, agenda y respuesta juntas.** Un SAVEPOINT permite revertir los dos INSERT de negocio ante 23P01 y guardar el 409 en la transacción exterior. El éxito confirma la reserva, agenda y respuesta 201 en un solo COMMIT. Ante error técnico, se revierte toda la transacción.
 4. **Huella canónica SHA-256.** Cambiar orden o espacios JSON no cambia los valores canónicos. Reutilizar la misma clave con otra huella devuelve 409, sin reemplazar la respuesta guardada.
@@ -72,7 +78,8 @@ La retención de respuestas es durable, sin purga automática actual. POST repet
 ## Evidencias
 
 - [Respuestas HTTP, registros, restricciones y consultas SQL](evidence/consistencia-http-postgresql-2026-12-07.json).
-- [Primera carrera con 503 y snapshot sin escrituras parciales](evidence/concurrencia-deadlock-2026-12-07.json).
+- [Repetición sobre la versión actual, con la corrección `cf33f02`: 29/29 PASS y ningún 503 en las carreras](evidence/consistencia-http-postgresql-2026-12-07-cf33f02.json).
+- [Primera carrera con 503 y snapshot sin escrituras parciales (histórica, `c3b50af`)](evidence/concurrencia-deadlock-2026-12-07.json).
 - [Log real de PostgreSQL del deadlock](evidence/postgresql-deadlock-2026-12-07.txt).
 - [Tests existentes ejecutados con -race](evidence/rentals-race-2026-12-07.txt).
 - [Procedimiento para el examen](DEMO-EXAMEN-CONSISTENCIA.md).

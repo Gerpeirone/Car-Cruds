@@ -166,4 +166,4 @@ CLINIC_BASE_URL=http://10.255.255.1/v1 CLINIC_ALLOW_HTTP=true CLINIC_API_KEY=cla
 | ¿Cuánto cuesta? | Estimación de AWS histórica; la VM de Azure real sin precio registrado | [ADR-013](adr/ADR-013-capacidad-costos.md) |
 | ¿Por qué ya no se valida la licencia? | Cambio de alcance del 06/12 decidido por el responsable del proyecto; pendiente de confirmación docente | [ADR-023](adr/ADR-023-retirada-licencias.md) |
 
-El equipo conserva además material propio de demostración de consistencia, sin commit, en `docs/DEMO-EXAMEN-CONSISTENCIA.md` y `docs/SQL-DEMO-CONSISTENCIA.sql`. Antes de usarlo, conviene actualizar la mención a un 503 transitorio: desde el 07/12 las carreras medidas no producen respuestas 503.
+Para una demostración más detallada de consistencia con consultas SQL en vivo, se puede usar [DEMO-EXAMEN-CONSISTENCIA](DEMO-EXAMEN-CONSISTENCIA.md) con `scripts/check-consistency.py` y `docs/SQL-DEMO-CONSISTENCIA.sql`. El verificador sólo acepta proyectos `cc-startup-audit-*`. Con la versión actual dio 29/29 PASS y ningún 503 en las carreras ([evidencia](evidence/consistencia-http-postgresql-2026-12-07-cf33f02.json)).
