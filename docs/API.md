@@ -86,7 +86,7 @@ Contrato: [rentals-openapi.json](contracts/rentals-openapi.json). Implementació
 | `DELETE /v1/reservations/{id}` | Cancela una reserva sin retiro; sin cuerpo | `200`, `CANCELLED`; repetir devuelve el mismo estado. Permisos del recurso; estado incompatible: `409 INVALID_STATE` |
 | `POST /v1/reservations/{id}/pickup` | Registra retiro; vuelve a comprobar conductor y alquiler activo del auto | `200`, `ACTIVE`; repetición válida no duplica retiro. `admin`, `employee`, `service` |
 | `POST /v1/reservations/{id}/return` | Registra devolución y evento de alquiler completado; sin cuerpo | `200`, `COMPLETED`; repetir no duplica devolución ni evento. `admin`, `employee`, `service` |
-| `POST /v1/maintenance` | Bloqueo con `vehicleId`, `startsOn`, `endsOn`; comparte exclusión de agenda | `201`, bloqueo creado. `admin`, `employee`, `service`. No admite encabezado de idempotencia ni consulta/eliminación HTTP del bloqueo |
+| `POST /v1/maintenance` | Bloqueo con `vehicleId`, `startsOn`, `endsOn`; comparte exclusión de agenda | `201`, bloqueo creado. `admin`, `employee`, `service`. Admite `Idempotency-Key` opcional: la misma clave y cuerpo recupera el mismo período. La agenda se consulta con `GET /v1/maintenance`; no hay eliminación HTTP del bloqueo |
 
 La creación exige una clave de 1 a 128 caracteres ASCII visibles, sin espacios y en una sola aparición. Reutilizarla con otra solicitud devuelve `409 IDEMPOTENCY_KEY_REUSED`. El total esperado debe coincidir con la tarifa fuente; si cambió, `409 PRICE_CHANGED`. Un período ocupado produce `409 VEHICLE_UNAVAILABLE`; un conductor no habilitado produce `422 CUSTOMER_NOT_ELIGIBLE`. La disponibilidad puede devolver `available=false` con razón de negocio; una dependencia caída produce `503`.
 

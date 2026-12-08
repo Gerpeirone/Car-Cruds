@@ -389,3 +389,39 @@ Las caídas de la base de Clientes y el agotamiento de la política no se repiti
 - Agregar un canal de notificación saliente para las alertas (ADR-011).
 - Hospital y Gimnasio (§13) y el despliegue público.
 - Decidir sobre `SOURCE_BUSY` (§6.4) y la nota local del equipo en ADR-004, que sigue sin commit.
+
+## 16. Auditoría académica contra el enunciado oficial (7 de diciembre)
+
+Se contrastó el proyecto con el PDF oficial del enunciado (10 páginas, secciones 1 a 7). La matriz completa, con una fila por requisito, archivos, evidencia, estado y acción, está en [CUMPLIMIENTO-ENUNCIADO](CUMPLIMIENTO-ENUNCIADO.md). El procedimiento reproducible de la defensa está en [GUIA-DEFENSA](GUIA-DEFENSA.md). No se repitieron las pruebas que ya tenían evidencia vigente.
+
+### 16.1 Verificaciones nuevas
+
+| Verificación | Entorno | Resultado | Evidencia |
+| --- | --- | --- | --- |
+| Paginación y orden de búsqueda contra Solr real: orden descendente, páginas consecutivas y página posterior al final (prueba ampliada) | Aislado | PASS | `services/fleet/solr_integration_test.go` |
+| Paginación, orden, filtros y rechazos por HTTP | En vivo, sólo lectura | 8/8 PASS | [vivo-busqueda-paginacion-orden.json](evidence/cumplimiento-2026-12-07/vivo-busqueda-paginacion-orden.json) |
+| Cobertura del backend con dependencias reales | Aislado | 262 PASS, 0 FAIL, 1 SKIP; 66,4 % de servicios e `internal/` | [cobertura-backend.json](evidence/cumplimiento-2026-12-07/cobertura-backend.json) |
+| Paneles de balanceo de Flota en Grafana | En vivo | Tablero versión 3 cargado; `fleet-a` y `fleet-b` con 0,359 sol./s cada una | `infra/grafana/dashboards/car-cruds.json` |
+| Patrones internos por dependencias `import` | Código | Capas (Clientes por paquetes; Flota por archivos) y Hexagonal (Alquileres y Empleados) | [ADR-002](adr/ADR-002-arquitectura-interna.md) |
+
+### 16.2 Correcciones documentales
+
+- `contracts/README.md` indicaba Empleados 0.4.0 y Clínica 0.3.0 (vigentes: 0.5.0 y 0.4.0) y la URL pública como pendiente.
+- `API.md` afirmaba que el mantenimiento no admite `Idempotency-Key` ni consulta; el código y el contrato admiten ambas.
+- `ARCHITECTURE.md` (0.7) y el índice de ADR (0.6) describían el estado del 8 y 11 de noviembre: cinco alertas, identidad por tokens de aplicación, reproceso y evidencia faltantes.
+- `POSTMORTEM.md`: cada acción de mejora conserva el estado original y suma el estado al 07/12.
+- Revisiones fechadas en ADR-010 (`SOURCE_BUSY` se conserva), ADR-011 (objetivos de servicio y criterios de alerta, sin canal de notificación), ADR-013 (límites medidos y costos sin precios inventados) y ADR-022 (contexto y alternativas). Se agregaron notas en ADR-002, ADR-012 y ADR-018.
+- `DESPLIEGUE.md` §6.J agrega el procedimiento, **no ejecutado**, para actualizar Azure de `309a443` a la revisión final, con variables JWT, migraciones aditivas y vuelta atrás.
+- README: estado de la rama frente a `main` y a Azure, y enlaces a la matriz y a la guía.
+
+### 16.3 Estado de los pendientes de §15.5
+
+| Pendiente | Estado |
+| --- | --- |
+| Canal de notificación de alertas | Decidido no agregarlo ([ADR-011](adr/ADR-011-observabilidad.md)) |
+| `SOURCE_BUSY` | Se conserva, con justificación ([ADR-010](adr/ADR-010-resiliencia.md)) |
+| Scripts para PowerShell 7 | Sin ejecutar: el equipo tiene PowerShell 5.1 y la instalación requiere autorización |
+| Cobertura del frontend | Sin medir: requiere instalar `@vitest/coverage-v8`, que no fue autorizado |
+| CI, pull request e integración en `main` | Pendientes; no se hizo push |
+| Hospital, Gimnasio y Azure | Pendientes externos; no se contactaron ni se desplegó |
+| Nota local del equipo en ADR-004 | Conservada sin commit |

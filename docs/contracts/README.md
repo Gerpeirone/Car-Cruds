@@ -1,5 +1,7 @@
 # Contratos propios e integración
 
+> **Revisión — 07/12/2026:** versiones vigentes en el repositorio: Empleados/Gimnasio **0.5.0**, API administrativa clínica **0.4.0**, Clientes **0.4.0** y Alquileres **0.3.0**. La capacidad para Gimnasio se publica desde el 11/11/2026 en `https://57-156-56-201.sslip.io/v1/employees` y su contrato en `https://57-156-56-201.sslip.io/contracts/employees-openapi.json` ([DESPLIEGUE](../DESPLIEGUE.md#verificación-en-azure-del-11112026)). La VM ejecuta `309a443`: ese despliegue publica Empleados 0.5.0, igual que la rama actual, pero conserva Clientes 0.2.0 y Alquileres 0.2.0 hasta su actualización ([DESPLIEGUE §6.J](../DESPLIEGUE.md#j-actualizar-la-vm-a-la-revisión-final-de-la-rama-featureauth-security-improvements-preparado-no-ejecutado)). Las filas siguientes que mencionan 0.4.0 o 0.3.0 para Empleados y Clínica describen revisiones anteriores.
+
 ## Referencia completa y visor Swagger
 
 La [guía de endpoints](../API.md) documenta las **53 operaciones HTTP auditadas** al 6 de diciembre de 2026, incluidos Clientes, Flota y disponibilidad/métricas. Cada contrato explica parámetros, cuerpos, permisos, respuestas y ejemplos ficticios. Ejecutar `go run ./cmd/apidocs` desde la raíz y abrir [Swagger UI](http://127.0.0.1:8090/api/); no requiere servicios activos ni credenciales y permite seleccionar las seis API propias vigentes. El visor de lectura incluye recursos locales; los contratos históricos y los del proveedor se conservan separados.
@@ -22,8 +24,8 @@ Actualización del 22 de octubre: [API administrativa de hospital](clinic-integr
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.4 |
-| Fecha | 23 de octubre de 2026 |
+| Versión documental | 0.5 |
+| Fecha | 7 de diciembre de 2026 (versiones vigentes y URL pública) |
 | Estado | API propias implementadas; acuerdos externos pendientes |
 
 Empleados concentra la integración con el gimnasio del grupo de Pablo y el hospital del grupo de Octi, denominado Clínica en el diseño. La implementación de una API propia no constituye aceptación del consumidor. Los contratos y accesos de esos proveedores siguen pendientes en [INTEGRACIONES](../INTEGRACIONES.md).
@@ -52,4 +54,4 @@ La verificación reproducible propia es `go run ./cmd/checkshared -url http://12
 
 Las pruebas locales verifican la API propia. La prueba conjunta con el gimnasio, su servidor consumidor y el intercambio económico continúan pendientes; [ACUERDO-GIMNASIO](../ACUERDO-GIMNASIO.md) contiene el perfil semántico propuesto y los acuerdos operativos pendientes. El escenario de contrato clínico se adapta al gateway original de `c0b65f4`, con autenticación e idempotencia; sus resultados se registran al ejecutarlo. Los resultados previos de `5e4c210` no acreditan esta adaptación. La prueba conjunta y la operación pública siguen pendientes.
 
-La capacidad compartida deberá permanecer accesible hasta finalizar la evaluación una vez publicada. La URL pública y fecha de publicación se registrarán al disponer de ellas; la forma de publicación (HTTPS mediante Caddy delante del gateway) está en [DESPLIEGUE](../DESPLIEGUE.md). La API de reservas del mock conserva su historial y no se utiliza como integración actual del gimnasio.
+La capacidad compartida deberá permanecer accesible hasta finalizar la evaluación una vez publicada. La URL pública y la fecha de publicación figuran en la revisión del 7 de diciembre, al comienzo de este documento; la forma de publicación (HTTPS mediante Caddy delante del gateway) está en [DESPLIEGUE](../DESPLIEGUE.md). La API de reservas del mock conserva su historial y no se utiliza como integración actual del gimnasio.

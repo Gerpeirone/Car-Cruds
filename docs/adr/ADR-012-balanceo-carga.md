@@ -1,5 +1,7 @@
 # ADR-012 — Balanceo interno de Flota con NGINX
 
+> **Observabilidad del balanceo — 07/12/2026:** el tablero «Car Cruds · Operación» agrega «Flota: solicitudes por réplica (balanceo)» (`sum by (instance)` sobre `car_cruds_http_requests_total{service="fleet"}`) y «Flota: réplicas disponibles» (`up` por instancia). La distribución y el estado de `fleet-a` y `fleet-b` se comprueban sin inspeccionar contenedores. En vivo, ambas réplicas recibieron la misma tasa. La caída de una réplica activa `ServicioCaido` ([D11](ADR-011-observabilidad.md)).
+
 > **Auditoría final — 07/12/2026:** el reparto round-robin puede asignar momentáneamente más de 32 lecturas a una réplica cuando la caché no está disponible; se observaron 3 respuestas `SOURCE_BUSY` en 31.851 a 64 trabajadores. `least_conn` es una mitigación evaluable, no aplicada; ver [auditoría final](../AUDITORIA-FINAL.md).
 
 | Campo | Valor |

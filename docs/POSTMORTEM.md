@@ -52,15 +52,15 @@ Se verificó la identidad exacta del mensaje antes de confirmarlo en la cola de 
 
 ## 5. Acciones de mejora y límites
 
-| Acción | Estado |
+| Acción | Estado al 14/10/2026 → estado al 07/12/2026 |
 | --- | --- |
 | Documentar errores iniciales y límites de detección pasiva | Incorporado en D12 y componente LB |
-| Calibrar retirada/recuperación y observar p95 bajo falla y carga sostenida | Pendiente de ensayos ampliados |
-| Implementar Circuit Breaker donde corresponda por dependencia/operación | Pendiente; no se atribuye al timeout |
-| Añadir colector, tableros y alertas sobre outbox, DLQ y errores | Pendiente |
-| Definir y ensayar reproceso controlado de mensajes de negocio fallidos | Pendiente |
-| Ensayar caída del LB, fuente compartida y pérdida de Redis | Pendiente |
-| Ensayar los proveedores externos | Bloqueado por contratos/accesos; no se simula su aprobación |
+| Calibrar retirada/recuperación y observar p95 bajo falla y carga sostenida | Pendiente → **Realizado en parte:** carga con Redis detenido y bulkhead medidos ([auditoría final §5](AUDITORIA-FINAL.md#5-métricas-reales)); calibración de NGINX sin cambios |
+| Implementar Circuit Breaker donde corresponda por dependencia/operación | Pendiente → **Implementado** en la caché de Flota el 09/11/2026 ([D10](adr/ADR-010-resiliencia.md)) |
+| Añadir colector, tableros y alertas sobre outbox, DLQ y errores | Pendiente → **Implementado:** Prometheus, Grafana y nueve alertas, incluidas las de la cola de fallidos del historial ([D11](adr/ADR-011-observabilidad.md)). Sin alerta para el outbox de Flota |
+| Definir y ensayar reproceso controlado de mensajes de negocio fallidos | Pendiente → **Implementado y ensayado** con `cmd/historyreplay` el 07/12/2026 ([auditoría final §15](AUDITORIA-FINAL.md#15-correcciones-autorizadas-del-7-de-diciembre)) |
+| Ensayar caída del LB, fuente compartida y pérdida de Redis | Pendiente → **Parcial:** Redis detenido bajo carga y base de Clientes caída ensayados; caída del LB y de MongoDB sin nueva evidencia |
+| Ensayar los proveedores externos | Bloqueado → **Pendiente externo:** el comportamiento ante falla del Hospital está probado con simuladores (pruebas del adaptador); falta la jornada conjunta con el proveedor ([guía de defensa](GUIA-DEFENSA.md)) |
 
 Los escenarios no acreditan alta disponibilidad, latencia sostenida ni frescura de 5 s desde commit. El fallback observado no autoriza cargas ilimitadas sobre MongoDB. La protección de caché por marcas sólo se mantiene después de invalidación exitosa y sin pérdida de los datos Redis.
 

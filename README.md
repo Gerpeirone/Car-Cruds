@@ -1,5 +1,13 @@
 # Car Cruds
 
+> **Estado al 07/12/2026 (defensa individual):** hay tres revisiones distintas en uso.
+>
+> - La rama `feature/auth-security-improvements` contiene la versión auditada: retirada de licencias, serialización de la agenda, reintentos diferidos del historial con reproceso, nueve alertas y balanceo visible en Grafana.
+> - `main` (`8f43bf5`) llega hasta la autenticación JWT (PR #19).
+> - Azure sigue en `309a443`.
+>
+> La integración en `main` y la actualización de Azure están pendientes de aprobación del equipo ([DESPLIEGUE §6.J](docs/DESPLIEGUE.md#j-actualizar-la-vm-a-la-revisión-final-de-la-rama-featureauth-security-improvements-preparado-no-ejecutado)). El cumplimiento requisito por requisito está en [CUMPLIMIENTO-ENUNCIADO](docs/CUMPLIMIENTO-ENUNCIADO.md), y el procedimiento de demostración en [GUIA-DEFENSA](docs/GUIA-DEFENSA.md).
+
 > **Cierre de la entrega 3 — 11/11/2026:** `main` `309a443` está desplegado en Azure (<https://57-156-56-201.sslip.io>) y aprobó todos los trabajos de GitHub Actions. El [estado del despliegue](#estado-del-despliegue) distingue lo verificado en Azure de lo probado en CI y laboratorio. La matriz del enunciado está en [ENTREGA-3](docs/ENTREGA-3.md). Los avisos de etapas anteriores se conservan en los documentos fechados y en el historial de Git.
 
 **Sistema de gestión de alquiler de vehículos**<br/>
@@ -119,6 +127,8 @@ Abrir [http://127.0.0.1:8090/api/](http://127.0.0.1:8090/api/). El menú reúne 
 go test -race -count=1 -v ./cmd/... ./internal/... ./services/...
 go vet ./cmd/... ./internal/... ./services/...
 go -C mocks/rentals test -race -count=1 ./...
+# Cobertura de servicios e internal (66,4 % el 07/12/2026 con dependencias reales)
+go test -count=1 -covermode=atomic -coverpkg=./services/...,./internal/... -coverprofile=cover.out ./services/... ./internal/... ./integration/... ./cmd/gateway/...
 ```
 
 Las pruebas de integración requieren variables `TEST_*` explícitas y dependencias reales, descritas en los README de cada servicio. Sin ellas, los casos correspondientes se omiten; una omisión no demuestra persistencia ni integración. Como antecedente, el 14 de octubre la suite final de componentes sobre el backend corregido aprobó 60 pruebas con todas las dependencias configuradas, sin omisiones; vet y el nuevo recorrido de 78 solicitudes también finalizaron satisfactoriamente.
@@ -160,6 +170,8 @@ Para presentar y reproducir el sistema, consultar [Arquitectura](docs/ARCHITECTU
 | [Índice ADR](docs/adr/README.md) | D1 a D13, decisiones actuales e historial |
 | [ESTADO-IMPLEMENTACION.md](docs/ESTADO-IMPLEMENTACION.md) | Código disponible, pruebas y límites de la evidencia |
 | [EVIDENCIA-E2.md](docs/EVIDENCIA-E2.md) y [POSTMORTEM.md](docs/POSTMORTEM.md) | Informes, reproducción y fallas controladas |
+| [CUMPLIMIENTO-ENUNCIADO.md](docs/CUMPLIMIENTO-ENUNCIADO.md) y [GUIA-DEFENSA.md](docs/GUIA-DEFENSA.md) | Matriz final contra el enunciado oficial (07/12/2026) y procedimiento reproducible de la defensa individual |
+| [AUDITORIA-FINAL.md](docs/AUDITORIA-FINAL.md) | Auditoría técnica final, correcciones y mediciones del 07/12/2026 |
 | [ENTREGA-3.md](docs/ENTREGA-3.md) y [GUION-PRESENTACION.md](docs/GUION-PRESENTACION.md) | Matriz del enunciado para la presentación grupal y guion de defensa |
 | [DESPLIEGUE.md](docs/DESPLIEGUE.md) | Despliegue en Azure, verificación, actualización y vuelta atrás |
 | [ENTREGA-2.md](docs/ENTREGA-2.md) | Matriz de cumplimiento para el 23 de octubre |

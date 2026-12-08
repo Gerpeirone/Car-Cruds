@@ -1,0 +1,151 @@
+{
+  "fecha": "2026-12-07",
+  "revision": "f737cec + cambios de esta revisión (prueba de Solr ampliada)",
+  "entorno": "Windows 11, Go 1.26.1, dependencias reales del proyecto aislado cc-final-audit-20261207 (PostgreSQL, MongoDB, Redis, Redis de presión, Solr, RabbitMQ)",
+  "comandos": [
+    "go test -count=1 -p 2 -covermode=atomic -coverprofile=cover.out -json ./...",
+    "go test -count=1 -p 2 -covermode=atomic -coverpkg=./services/...,./internal/... -coverprofile=coverpkg.out ./services/... ./internal/... ./integration/... ./cmd/gateway/..."
+  ],
+  "resultado_pruebas": {
+    "pass": 262,
+    "skip": 1
+  },
+  "omitida": "integration/cliniccontract TestCarCrudsConsumesUnmodifiedHospitalAppointments (requiere el código del proveedor; se ejecuta en CI)",
+  "cobertura_por_paquete_pruebas_propias": {
+    "cmd/auditcheck": 0.0,
+    "cmd/apidocs": 0.0,
+    "cmd/checkshared": 71.7,
+    "cmd/customers": 0.0,
+    "cmd/devsetup": 0.0,
+    "cmd/demoseed": 79.7,
+    "cmd/employees": 17.8,
+    "cmd/fleet": 0.0,
+    "cmd/healthcheck": 0.0,
+    "cmd/gateway": 82.0,
+    "cmd/historyreplay": 16.0,
+    "cmd/indexer": 0.0,
+    "cmd/load": 0.0,
+    "cmd/localup": 0.0,
+    "cmd/messagecheck": 17.3,
+    "cmd/rentals": 0.0,
+    "cmd/smoke": 15.8,
+    "docs": 89.5,
+    "internal/devconfig": 83.3,
+    "services/customers/business": 5.1,
+    "internal/platform": 43.6,
+    "services/customers/presentation": 34.9,
+    "services/customers/data": 74.5,
+    "services/employees/adapters/clinic": 95.0,
+    "services/employees/adapters/httpapi": 76.3,
+    "services/employees/application": 0.0,
+    "services/employees/domain": 71.6,
+    "services/employees/adapters/postgres": 80.9,
+    "services/fleet": 48.7,
+    "services/rentals/adapters/dependencies": 87.8,
+    "services/rentals/adapters/messaging": 12.8,
+    "services/rentals/adapters/httpapi": 48.3,
+    "services/rentals/adapters/wire": 0.0,
+    "services/rentals/application": 56.2,
+    "services/rentals/domain": 83.3,
+    "services/rentals/adapters/postgres": 76.4
+  },
+  "cobertura_cruzada_servicios_e_internal": {
+    "internal/devconfig": {
+      "sentencias": 42,
+      "cubiertas": 35,
+      "porcentaje": 83.3
+    },
+    "internal/platform": {
+      "sentencias": 296,
+      "cubiertas": 166,
+      "porcentaje": 56.1
+    },
+    "services/customers/business": {
+      "sentencias": 99,
+      "cubiertas": 66,
+      "porcentaje": 66.7
+    },
+    "services/customers/data": {
+      "sentencias": 423,
+      "cubiertas": 315,
+      "porcentaje": 74.5
+    },
+    "services/customers/presentation": {
+      "sentencias": 218,
+      "cubiertas": 121,
+      "porcentaje": 55.5
+    },
+    "services/employees/adapters/clinic": {
+      "sentencias": 161,
+      "cubiertas": 153,
+      "porcentaje": 95.0
+    },
+    "services/employees/adapters/httpapi": {
+      "sentencias": 350,
+      "cubiertas": 273,
+      "porcentaje": 78.0
+    },
+    "services/employees/adapters/postgres": {
+      "sentencias": 366,
+      "cubiertas": 296,
+      "porcentaje": 80.9
+    },
+    "services/employees/application": {
+      "sentencias": 161,
+      "cubiertas": 130,
+      "porcentaje": 80.7
+    },
+    "services/employees/domain": {
+      "sentencias": 95,
+      "cubiertas": 92,
+      "porcentaje": 96.8
+    },
+    "services/fleet": {
+      "sentencias": 714,
+      "cubiertas": 348,
+      "porcentaje": 48.7
+    },
+    "services/rentals/adapters/dependencies": {
+      "sentencias": 41,
+      "cubiertas": 36,
+      "porcentaje": 87.8
+    },
+    "services/rentals/adapters/httpapi": {
+      "sentencias": 205,
+      "cubiertas": 99,
+      "porcentaje": 48.3
+    },
+    "services/rentals/adapters/messaging": {
+      "sentencias": 109,
+      "cubiertas": 14,
+      "porcentaje": 12.8
+    },
+    "services/rentals/adapters/postgres": {
+      "sentencias": 178,
+      "cubiertas": 136,
+      "porcentaje": 76.4
+    },
+    "services/rentals/adapters/wire": {
+      "sentencias": 24,
+      "cubiertas": 16,
+      "porcentaje": 66.7
+    },
+    "services/rentals/application": {
+      "sentencias": 96,
+      "cubiertas": 66,
+      "porcentaje": 68.8
+    },
+    "services/rentals/domain": {
+      "sentencias": 48,
+      "cubiertas": 46,
+      "porcentaje": 95.8
+    }
+  },
+  "total_servicios_e_internal": {
+    "sentencias": 3626,
+    "cubiertas": 2408,
+    "porcentaje": 66.4
+  },
+  "frontend": "No medida: el proveedor @vitest/coverage-v8 no está instalado y su instalación no fue autorizada. Vitest: 81 pruebas aprobadas, 2 omitidas por defecto (recorridos live, ejecutados aparte).",
+  "nota": "El enunciado no fija un umbral numérico. La cobertura cruzada cuenta una sentencia como cubierta si la ejecuta cualquier prueba del módulo."
+}

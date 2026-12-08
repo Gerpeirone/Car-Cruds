@@ -11,9 +11,9 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D10: resiliencia |
-| Versión documental | 0.3 |
-| Fecha | 14 de octubre de 2026 |
-| Estado | Protecciones y fallas locales verificadas; Circuit Breaker y ampliaciones pendientes |
+| Versión documental | 0.4 |
+| Fecha | 7 de diciembre de 2026 (conservación del cupo de lectura de Flota) |
+| Estado | Protecciones, circuit breaker de caché, reintentos diferidos del historial y fallas locales verificados; falla del proveedor externo pendiente de ensayo conjunto |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
 ## 1. Contexto
@@ -55,6 +55,24 @@ Se agregan estados observables y configuración que requiere calibración. La se
 
 Se implementaron deadlines HTTP/AMQP, límites de concurrencia y pools, fallback Redis hacia MongoDB, outbox y colas de fallidos. El gateway rechaza sobre su límite de 64 solicitudes; la lectura autoritativa no depende de caché ni índice. Circuit Breaker no está implementado. La suite verifica cancelación/validación del transporte y publicación bloqueada; el recorrido confirma idempotencia y efecto único. El [ensayo real](../evidence/resilience.json) verificó fallback Redis, retirada/recuperación de Flota B y recuperación de RabbitMQ/Solr; [POSTMORTEM](../POSTMORTEM.md) registra impacto y acciones. El [mensaje incompatible](../evidence/message-failure.json) llegó a DLQ con motivo rejected. Quedan reproceso de negocios, alerta, fallas de fuentes compartidas y escenarios externos. Clínica/gimnasio siguen sin contrato ni ensayos.
 
+## Revisión — 7 de diciembre de 2026: cupo de lectura de Flota (`SOURCE_BUSY`)
+
+**Contexto.** Con Redis detenido, cada lectura de ficha va a MongoDB. Flota limita a 32 las lecturas concurrentes por réplica ([service.go](../../services/fleet/service.go)) y responde `503 SOURCE_BUSY` cuando el cupo está lleno. El gateway admite 64 solicitudes y NGINX reparte en round-robin: una réplica puede recibir momentáneamente más de 32. La auditoría final observó 3 rechazos sobre 31.851 lecturas con 64 trabajadores, ninguno con Redis activo y ninguno con 32 trabajadores.
+
+**Decisión.** Se conserva el cupo y su rechazo explícito.
+
+**Justificación.** Ante la pérdida de la caché, el cupo impide que todas las lecturas se trasladen a la base compartida, que también atiende a Alquileres (tarifa autoritativa) y al indexador. Un rechazo rápido y clasificado (`SOURCE_BUSY`, distinto de un error interno) es preferible a una espera sin límite. La frecuencia observada (0,009 %) no justifica eliminarlo.
+
+**Alternativas no adoptadas, con su costo.**
+
+| Alternativa | Costo |
+| --- | --- |
+| `least_conn` en el balanceador | Cambia D12, que se verificó con round-robin; no garantiza el cupo, sólo reduce la probabilidad |
+| Cupo de 64 por réplica (igual al gateway) | Duplica la presión máxima sobre MongoDB durante la caída de Redis |
+| Reintento único de la lectura en NGINX ante 503 | `proxy_next_upstream` con 503 reintentaría también errores de otro origen; requiere distinguirlos |
+
+**Consecuencias.** El cliente puede recibir un 503 breve durante una caída de Redis con alta concurrencia; la interfaz lo muestra como indisponibilidad temporal. Si cambian la flota o la carga esperada, la decisión se revisa con una medición equivalente.
+
 ## 5. Referencias e historial
 
 Material en `clases.zip`: `teoria/07-resiliencia.md`, `teoria/03-cache.md`, `teoria/04-comunicacion-asincrona.md` y `practica/clase-7-balanceo-nginx.md`. [D5](ADR-016-comunicacion-v2.md), [D9](ADR-009-consumo-clinica.md), [D12](ADR-012-balanceo-carga.md).
@@ -63,3 +81,4 @@ Material en `clases.zip`: `teoria/07-resiliencia.md`, `teoria/03-cache.md`, `teo
 | --- | --- | --- |
 | 0.2 | 10 de octubre de 2026 | Primera propuesta de protección y degradación por dependencia |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
+| 0.4 | 7 de diciembre de 2026 | Conservación justificada del cupo de lectura de Flota y estado actualizado |

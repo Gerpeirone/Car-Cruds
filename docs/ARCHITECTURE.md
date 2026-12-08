@@ -1,13 +1,15 @@
 # Documento de arquitectura — Car Cruds
 
+> **Estado al 07/12/2026:** este documento describe la rama `feature/auth-security-improvements` en `f737cec` y posteriores. Esa revisión incorpora la autenticación JWT, la retirada de licencias ([ADR-023](adr/ADR-023-retirada-licencias.md)), la serialización de la agenda por vehículo ([D4](adr/ADR-004-consistencia-concurrencia.md)), los reintentos diferidos del historial con reproceso ([D5](adr/ADR-016-comunicacion-v2.md)) y nueve alertas ([D11](adr/ADR-011-observabilidad.md)). Azure sigue ejecutando `309a443`; su actualización está preparada y no ejecutada ([DESPLIEGUE §6.J](DESPLIEGUE.md#j-actualizar-la-vm-a-la-revisión-final-de-la-rama-featureauth-security-improvements-preparado-no-ejecutado)). El cumplimiento requisito por requisito está en [CUMPLIMIENTO-ENUNCIADO](CUMPLIMIENTO-ENUNCIADO.md).
+
 > **Cierre de la entrega 3 — 11/11/2026:** `main` `309a443` está desplegado en Azure (`https://57-156-56-201.sslip.io`) con CI aprobada. Caddy publica la interfaz, la API y el contrato de Empleados 0.5.0. El balanceador de Flota resuelve sus réplicas por DNS ([D12](adr/ADR-012-balanceo-carga.md)). Lo verificado en Azure y lo probado en CI o laboratorio se distingue en [DESPLIEGUE](DESPLIEGUE.md#verificación-en-azure-del-11112026). Los avisos del 8 y 9 de noviembre se conservan en [ENTREGA-3](ENTREGA-3.md) y en el historial de Git.
 
 **Alcance vigente — 23/10/2026:** [ADR-018](adr/ADR-018-empleados-sin-candidatos.md) sustituye D1/D3 en el alcance de personal: Empleados se limita a personal registrado, membresías y seguimiento administrativo de turnos; las tablas, migraciones y referencias históricas se conservan sin acceso activo. Los cuatro servicios y sus tecnologías se mantienen. Nuevos vínculos, intenciones y primer envío de turnos requieren empleado activo; historia y actualización de evidencia previa de inactivos continúan disponibles. Las evidencias fechadas corresponden a sus revisiones.
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.6 |
-| Fecha | 11 de noviembre de 2026 |
+| Versión documental | 0.7 |
+| Fecha | 7 de diciembre de 2026 |
 | Estado | Backend, frontend y entrada pública desplegados en Azure (`main` `309a443`); aceptación desde el backend de Gimnasio pendiente |
 | Hito | Presentación grupal — 11 o 13 de noviembre de 2026 |
 | Decisiones | D1–D13, con historial de reemplazos en [el índice ADR](adr/README.md) |
@@ -234,7 +236,7 @@ El flujo clínico conserva vínculo explícito con paciente, intención durable,
 
 ## 7. Mensajería, índice y caché
 
-Flota utiliza outbox embebido en el documento MongoDB, con máximo 128 pendientes: si está lleno se rechaza el cambio antes de confirmar. El indexador consulta la versión vigente y actualiza Solr condicionalmente; duplicados y mensajes atrasados no deben retroceder la proyección. Se configuraron colas y entrega durable; reproceso operativo y alertas requieren cierre.
+Flota utiliza outbox embebido en el documento MongoDB, con máximo 128 pendientes: si está lleno se rechaza el cambio antes de confirmar. El indexador consulta la versión vigente y actualiza Solr condicionalmente; duplicados y mensajes atrasados no deben retroceder la proyección. Se configuraron colas y entrega durable. El historial de Clientes reintenta con esperas diferidas, aparta los fallidos con su motivo, alerta y se reprocesa con `cmd/historyreplay`. La cola `fleet.indexer.dlq` del indexador no tiene herramienta de reproceso: el índice se reconstruye desde MongoDB.
 
 Solr se actualiza ante cambios sin esperar búsquedas. El [recorrido de CI](adr/ADR-006-busqueda.md#medición-de-operación-normal--9-de-noviembre-de-2026) midió alta, actualización y baja desde antes de cada escritura HTTP: las tres quedaron visibles en menos de 5 s, una cota superior del retraso desde commit en operación normal. Faltan distribuciones bajo carga y recuperación. La reconstrucción inicial reencola la fuente en el mismo core y se verificó su resultado; el índice nuevo con intercambio controlado permanece previsto.
 
@@ -246,31 +248,31 @@ NGINX distribuye a dos réplicas con detección pasiva. Los tiempos e intentos e
 
 Se implementaron deadlines, bulkheads, pools, fallback, outbox y un circuit breaker en la caché de Flota (cinco fallas consecutivas lo abren por 2 s; después pasa una sola sonda). Solr caído afecta búsqueda; Redis caído permite lectura fuente; broker detenido conserva pendientes. Los ensayos completos y sus límites se registran en [D10](adr/ADR-010-resiliencia.md). La prueba real histórica del Hospital y la aceptación aún pendiente de Gimnasio están documentadas en la matriz de Entrega 3.
 
-Logs JSON y trazas HTTP propagan request ID, identidad de instancia y contexto. Jaeger exportó una traza de reserva con siete spans en cuatro servicios. Las métricas tienen rutas estables y exposición interna. La superposición de observabilidad agrega Prometheus (recolección cada 5 s y cinco reglas de alerta) y un tablero de Grafana; el contexto de traza por AMQP sigue pendiente. [D11](adr/ADR-011-observabilidad.md) diferencia instrumentación de operación.
+Logs JSON y trazas HTTP propagan request ID, identidad de instancia y contexto. Jaeger exportó una traza de reserva con siete spans en cuatro servicios. Las métricas tienen rutas estables y exposición interna. La superposición de observabilidad agrega Prometheus (recolección cada 5 s y nueve reglas de alerta, con objetivos de servicio en D11) y un tablero de Grafana con distribución por réplica de Flota; el contexto de traza por AMQP sigue pendiente. [D11](adr/ADR-011-observabilidad.md) diferencia instrumentación de operación.
 
 [D13](adr/ADR-013-capacidad-costos.md) registra la primera carga de disponibilidad, el límite de admisión de gateway, una alternativa y estimación de laboratorio cloud. No extrapola el entorno local de 12 CPU a las VM propuestas.
 
 ## 9. Limitaciones conocidas y deuda técnica aceptada
 
-Actualizado el 11 de noviembre de 2026 para la presentación grupal. Cada fila indica si es una limitación externa, una deuda aceptada conscientemente o un pendiente de operación.
+Actualizado el 11 de noviembre de 2026 para la presentación grupal y revisado el 7 de diciembre de 2026 para la defensa (las filas marcadas «07/12» reemplazan el texto anterior, conservado en Git). Cada fila indica si es una limitación externa, una deuda aceptada conscientemente o un pendiente de operación.
 
 | Tema | Situación actual | Tipo | Mitigación o próximo paso |
 | --- | --- | --- | --- |
-| Publicación cloud | Azure ejecuta `main` `309a443` con 16 contenedores; HTTPS, interfaz, API y OpenAPI 0.5.0 en JSON verificados ([DESPLIEGUE](DESPLIEGUE.md#verificación-en-azure-del-11112026)) | Resuelto | Mantener la VM disponible hasta finalizar la evaluación |
+| Publicación cloud | Azure ejecuta `main` `309a443` con 16 contenedores; HTTPS, interfaz, API y OpenAPI 0.5.0 en JSON verificados ([DESPLIEGUE](DESPLIEGUE.md#verificación-en-azure-del-11112026)). 07/12: la revisión final de la rama no está desplegada | Pendiente de operación | Integrar en `main` y aplicar [DESPLIEGUE §6.J](DESPLIEGUE.md#j-actualizar-la-vm-a-la-revisión-final-de-la-rama-featureauth-security-improvements-preparado-no-ejecutado); mantener la VM hasta finalizar la evaluación |
 | Gimnasio | Lista propia, estado, recepción de evidencia e informe publicados en Azure; las consultas responden. Falta la evidencia de aceptación desde el backend del Gimnasio | Externa | Ejecutar la [prueba conjunta](contracts/INTEGRACION_GIMNASIO.md#prueba-conjunta) desde su backend y registrar la evidencia |
 | Hospital | Conectado a la API publicada del grupo de Octi: un turno real reservado, confirmado, consultado y facturado una sola vez ([evidencia](evidence/hospital-live-2026-11-10.json)) | Resuelto | Configurado en Azure; las consultas se verificaron. Falta la aceptación formal |
 | Caída de Redis | Las lecturas siguen respondiendo desde MongoDB. Un circuit breaker evita esperar el deadline de 150 ms en cada lectura: con concurrencia 1 pasó de p50 155 ms a 1,6 ms ([antes](evidence/cache-comparison-2026-11-09.json), [después](evidence/cache-breaker-2026-11-09.json)) | Resuelto | La invalidación no se omite nunca; alerta `CacheFlotaSinRedis` |
 | Marcas de versión en Redis | No tienen TTL y crecen con la cantidad de vehículos | Deuda aceptada | Política de limpieza; aceptable con la flota de laboratorio |
-| Identidad | Tokens por aplicación (cliente, operador, gimnasio, servicio). Las cuentas personales de clientes solo habilitan el catálogo; reservar sigue requiriendo la credencial de alquiler. No hay auditoría por persona | Deuda aceptada | Proveedor de identidad; la interfaz mantiene el token solo en memoria |
-| Escrituras sin idempotencia | Alta de empleado, alta de mantenimiento y edición de empleado (sin versión, último escritor gana) | Deuda aceptada | La interfaz bloquea reenvíos inciertos y pide verificar antes de repetir |
-| API incompleta | El listado de reservas es por conductor (Mis alquileres); no hay listado general, ni edición/baja de clientes, ni consulta/cancelación de mantenimiento | Deuda aceptada | Consulta por código o ID; la interfaz no simula operaciones inexistentes |
+| Identidad | 07/12: cuentas personales con JWT Ed25519 de 15 min y refresh rotativo; roles `client`, `employee` y `admin` ([ADR-022](adr/ADR-022-autenticacion-jwt.md)). El access JWT sigue válido hasta vencer tras el logout o un cambio de rol. Las credenciales por aplicación se conservan para integraciones y no vencen | Deuda aceptada | Lista de revocación o TTL menor si se requiere revocación inmediata; rotar credenciales técnicas por despliegue |
+| Escrituras sin idempotencia | 07/12: alta de empleado y edición de empleado (sin versión, último escritor gana). El mantenimiento admite `Idempotency-Key` opcional | Deuda aceptada | La interfaz bloquea reenvíos inciertos y pide verificar antes de repetir |
+| API incompleta | 07/12: el listado de reservas es por conductor; no hay listado general ni cancelación de mantenimiento. Clientes ya admite edición de nombre y estado (baja lógica) y el mantenimiento tiene consulta de agenda | Deuda aceptada | Consulta por código o ID; la interfaz no simula operaciones inexistentes |
 | Puntos únicos de falla | Una VM, un gateway, un balanceador y una instancia de cada almacén | Deuda aceptada (D13) | Dos réplicas de Flota; la alta disponibilidad queda fuera del laboratorio |
 | Direcciones del balanceador | NGINX conservaba las IP del arranque; tras una actualización parcial, una IP reasignada a Clientes recibía tráfico de Flota (síntoma en Azure, causa reproducida en laboratorio) | Resuelto | Resolución DNS dinámica cada 10 s ([D12](adr/ADR-012-balanceo-carga.md)); durante esa validez puede persistir una dirección vieja |
-| Observabilidad | Logs JSON, trazas HTTP en Jaeger, Prometheus con cinco alertas y tablero de Grafana ([compose.observability.yaml](../compose.observability.yaml), [simulacro](evidence/alert-drill-2026-11-09.json)); no hay notificación saliente ni contexto de traza por AMQP | Deuda aceptada | Canal de notificación y propagación de trazas por mensajería (D11) |
+| Observabilidad | 07/12: logs JSON, trazas HTTP en Jaeger, Prometheus con nueve alertas, objetivos de servicio y tablero de Grafana ([D11](adr/ADR-011-observabilidad.md)). Sin canal de notificación saliente (decisión de D11), sin contexto de traza por AMQP y sin alerta de retraso del índice. No habilitado en Azure | Deuda aceptada | Propagación de trazas por mensajería; habilitar la superposición en la VM si el equipo lo decide |
 | CI y kernel | El runner `ubuntu-24.04` usa el kernel `7.0.0-1017-azure` y MongoDB 8.x se niega a iniciar en kernels 6.19 o superiores ([SERVER-121912](https://jira.mongodb.org/browse/SERVER-121912), [SERVER-136848](https://jira.mongodb.org/browse/SERVER-136848)). La CI usa MongoDB 7.0 mediante [compose.ci.yaml](../compose.ci.yaml); sobre `main` `309a443` aprobaron todos los trabajos ([backend](https://github.com/Gerpeirone/Car-Cruds/actions/runs/43055829684), [frontend](https://github.com/Gerpeirone/Car-Cruds/actions/runs/43055829457)) | Externa, mitigada | La CI prueba una versión mayor distinta de la de local y VM; volver a 8 cuando MongoDB corrija la detección. La VM debe usar un kernel menor que 6.19 ([DESPLIEGUE](DESPLIEGUE.md)) |
-| Operación | Respaldo manual documentado en [DESPLIEGUE §6](DESPLIEGUE.md#6-actualizar-la-vm-de-azure); sin respaldos programados, retención de eventos ni reproceso operativo de DLQ | Pendiente | D10 y D11 |
-| Evidencia | La caché se midió caliente y con Redis detenido en laboratorio; Solr cumplió una cota de 5 s para alta, cambio y baja en CI. La evidencia de fallas provocadas proviene de laboratorio, no de Azure. Faltan fase fría y carga sostenida | Pendiente | Ampliar en la defensa individual |
-| Revisión | Aceptación del equipo y de la cátedra; toda integración a `main` requiere aprobación del equipo mediante pull request | Pendiente | Ver [AGENTS.md](../AGENTS.md) |
+| Operación | Respaldo manual documentado en [DESPLIEGUE §6](DESPLIEGUE.md#6-actualizar-la-vm-de-azure); sin respaldos programados ni retención de eventos. 07/12: el reproceso de la cola de fallidos del historial existe (`cmd/historyreplay`); la del indexador se resuelve reconstruyendo el índice | Pendiente | D10 y D11 |
+| Evidencia | 07/12: caché fría, caliente y deshabilitada; frescura bajo carga (máx. 1,32 s); carga hasta 128 trabajadores; caídas de Redis, RabbitMQ y la base de Clientes, medidas en laboratorio ([auditoría final](AUDITORIA-FINAL.md)). Nada de esto se midió en Azure. La cobertura del frontend no está medida | Deuda aceptada | Repetir en Azure sólo si la cátedra lo requiere |
+| Revisión | Aceptación del equipo y de la cátedra; toda integración a `main` requiere aprobación del equipo mediante pull request. 07/12: la retirada de licencias ([ADR-023](adr/ADR-023-retirada-licencias.md)) modifica el alcance aprobado y no tiene aprobación docente registrada | Pendiente | Ver [AGENTS.md](../AGENTS.md); confirmar el cambio de alcance con la cátedra |
 
 ## 10. Referencias e historial
 
@@ -285,6 +287,7 @@ Los ADR-001/003/005/008 conservan su cuerpo histórico y fueron reemplazados por
 | 0.3 | 14 de octubre de 2026 | Arquitectura del backend implementado y límites de evidencia/operación |
 | 0.5 | 9 de noviembre de 2026 | Frontend completo, Caddy con interfaz y limitaciones/deuda técnica para la presentación grupal |
 | 0.6 | 11 de noviembre de 2026 | Despliegue en Azure verificado, CI de `309a443`, resolución DNS del balanceador y diferencia entre Azure y laboratorio |
+| 0.7 | 7 de diciembre de 2026 | Estado de la rama frente a Azure, historial con reproceso, nueve alertas y limitaciones revisadas para la defensa |
 
 ## Identidad y autorización
 

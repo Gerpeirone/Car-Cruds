@@ -8,7 +8,7 @@
 | --- | --- |
 | Decisiones afectadas | D1: límites; D3: persistencia; revisión de alcance de D5, D8 y D9 |
 | Fecha | 23 de octubre de 2026 |
-| Estado | Cambio implementado en rama de propuesta; pendiente de revisión del equipo |
+| Estado | Implementado e integrado en `main` mediante PR #5 (estado actualizado el 07/12/2026; el 23/10 figuraba «pendiente de revisión del equipo») |
 | Sustituye en el alcance de personal | [ADR-014](ADR-014-limites-servicios-v2.md) y [ADR-015](ADR-015-persistencia-v2.md) |
 | Complementa | [ADR-016](ADR-016-comunicacion-v2.md), [ADR-017](ADR-017-contrato-empleados.md) y [ADR-009](ADR-009-consumo-clinica.md) |
 

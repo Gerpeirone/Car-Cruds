@@ -1,5 +1,7 @@
 # ADR-002 — Arquitectura interna y patrones de diseño
 
+> **Verificación académica — 07/12/2026:** los dos estilos se reconocen en el código así. **Capas**, en Clientes, por paquetes con dependencia descendente: `services/customers/presentation` importa `business`; `data` implementa los repositorios de `business`, y ningún archivo de producción de `business` importa HTTP ni SQL. En Flota las capas están en un único paquete Go, separadas por archivo (`http.go` → `service.go` → `mongo.go`, `solr.go`, `cache.go`), sin una frontera verificada por el compilador. **Hexagonal**, en Alquileres y Empleados: `domain` no importa paquetes de infraestructura, `application` depende sólo de `domain` y de sus puertos, y los adaptadores están en `adapters/` (`httpapi`, `postgres`, `dependencies`, `messaging`, `clinic`). Las carpetas `services/*/src/` contienen sólo marcadores `.gitkeep` de la estructura inicial de la entrega 1 y no tienen código. Ver [matriz de cumplimiento](../CUMPLIMIENTO-ENUNCIADO.md).
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D2: arquitectura interna |
