@@ -1,0 +1,95 @@
+{
+  "run": "79052fd8128a",
+  "scenario": "two-users round=1",
+  "observation": "First-attempt 503 during PostgreSQL exclusion-constraint deadlock; no duplicate or partial reservation. No production architecture modified.",
+  "http": [
+    {
+      "method": "POST",
+      "path": "/v1/me/reservations",
+      "key": "proof-79052fd8128a-0bdacc3cb62eb82b",
+      "status": 201,
+      "body": {
+        "id": "696ba8fd-f004-46eb-a9b8-da3b7d074fe7",
+        "status": "RESERVED",
+        "vehicleId": "proof-79052fd8128a-v0",
+        "customerId": "508b170c-7f38-4229-b34c-5d1f225414b9",
+        "startsOn": "2026-12-17",
+        "endsOn": "2026-12-19",
+        "days": 2,
+        "dailyRateMinor": 1000000,
+        "totalMinor": 2000000,
+        "currency": "ARS"
+      },
+      "requestID": "proof-79052fd8128a-91509ea80777b58c",
+      "elapsedMs": 1052.62
+    },
+    {
+      "method": "POST",
+      "path": "/v1/me/reservations",
+      "key": "proof-79052fd8128a-a496ae7136ea34e9",
+      "status": 503,
+      "body": {
+        "code": "DEPENDENCY_UNAVAILABLE",
+        "message": "El almacenamiento no está disponible."
+      },
+      "requestID": "proof-79052fd8128a-3e9c3f7ff010bf67",
+      "elapsedMs": 1041.39
+    }
+  ],
+  "databaseBeforeCleanup": {
+    "reservations": [
+      {
+        "id": "696ba8fd-f004-46eb-a9b8-da3b7d074fe7",
+        "owner_app": "508b170c-7f38-4229-b34c-5d1f225414b9",
+        "vehicle_id": "proof-79052fd8128a-v0",
+        "customer_id": "508b170c-7f38-4229-b34c-5d1f225414b9",
+        "starts_on": "2026-12-17",
+        "ends_on": "2026-12-19",
+        "status": "RESERVED",
+        "daily_rate_minor": 1000000,
+        "total_minor": 2000000,
+        "currency": "ARS"
+      }
+    ],
+    "agenda": [
+      {
+        "id": "696ba8fd-f004-46eb-a9b8-da3b7d074fe7",
+        "reservation_id": "696ba8fd-f004-46eb-a9b8-da3b7d074fe7",
+        "vehicle_id": "proof-79052fd8128a-v0",
+        "starts_on": "2026-12-17",
+        "ends_on": "2026-12-19",
+        "occupied": true,
+        "kind": "RESERVATION",
+        "period": "[2026-12-17,2026-12-19)"
+      }
+    ],
+    "idempotency": [
+      {
+        "app": "508b170c-7f38-4229-b34c-5d1f225414b9",
+        "operation": "create-reservation",
+        "key": "proof-79052fd8128a-0bdacc3cb62eb82b",
+        "fingerprint": "b413907bfa0bd14ac744324e8df8d59655ea2f6e675a641ec165e5d87b935c84",
+        "response_status": 201,
+        "response_json": {
+          "id": "696ba8fd-f004-46eb-a9b8-da3b7d074fe7",
+          "days": 2,
+          "endsOn": "2026-12-19",
+          "status": "RESERVED",
+          "currency": "ARS",
+          "startsOn": "2026-12-17",
+          "vehicleId": "proof-79052fd8128a-v0",
+          "customerId": "508b170c-7f38-4229-b34c-5d1f225414b9",
+          "totalMinor": 2000000,
+          "dailyRateMinor": 1000000
+        }
+      }
+    ],
+    "outbox": 0
+  },
+  "finalInvariants": {
+    "overlaps": 0,
+    "missingAgenda": 0,
+    "inconsistentState": 0,
+    "multipleActive": 0
+  }
+}

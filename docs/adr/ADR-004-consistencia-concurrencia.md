@@ -1,5 +1,7 @@
 # ADR-004 — Consistencia y concurrencia
 
+> **Verificación HTTP + PostgreSQL — 07/12/2026:** el [informe de concurrencia e idempotencia](../CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md) registra las pruebas y sus límites. Un conflicto de exclusión 23P01 produce 409; también se observó un deadlock durante la comprobación GiST, que abortó una transacción y se propagó como 503 transitorio. Se conserva la clave para reintentar una respuesta incierta. No se modificaron arquitectura ni implementación para esta auditoría.
+
 > **Serialización por vehículo — 07/12/2026:** la auditoría final reprodujo una cascada de deadlocks en la comprobación GiST. Con 32 reservas simultáneas, una ronda de cada diez devolvía 503 a todas las solicitudes, incluida la que debía ganar. Alquileres serializa ahora por vehículo las inserciones en la agenda, sin cambiar la restricción ni el contrato HTTP; ver la [revisión](#revisión--7-de-diciembre-de-2026-serialización-por-vehículo-de-la-agenda).
 
 | Campo | Valor |
