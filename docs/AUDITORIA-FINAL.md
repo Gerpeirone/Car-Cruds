@@ -420,8 +420,55 @@ Se contrastó el proyecto con el PDF oficial del enunciado (10 páginas, seccion
 | --- | --- |
 | Canal de notificación de alertas | Decidido no agregarlo ([ADR-011](adr/ADR-011-observabilidad.md)) |
 | `SOURCE_BUSY` | Se conserva, con justificación ([ADR-010](adr/ADR-010-resiliencia.md)) |
-| Scripts para PowerShell 7 | Sin ejecutar: el equipo tiene PowerShell 5.1 y la instalación requiere autorización |
-| Cobertura del frontend | Sin medir: requiere instalar `@vitest/coverage-v8`, que no fue autorizado |
+| Scripts para PowerShell 7 | Resuelto en §17 |
+| Cobertura del frontend | Resuelto en §17 |
 | CI, pull request e integración en `main` | Pendientes; no se hizo push |
 | Hospital, Gimnasio y Azure | Pendientes externos; no se contactaron ni se desplegó |
 | Nota local del equipo en ADR-004 | Conservada sin commit |
+
+## 17. PowerShell 7 y cobertura del frontend (7 de diciembre, autorizado)
+
+### 17.1 Scripts de PowerShell 7
+
+PowerShell 7.7.0 se instaló con `winget install --id Microsoft.PowerShell --source winget --exact`. Es el paquete oficial, firmado por Microsoft Corporation. Windows PowerShell 5.1.26100 sigue disponible. Los dos scripts detienen dependencias, por eso se ejecutaron sólo contra `cc-final-audit-20261207`. Antes se verificó el proyecto y el puerto del gateway (127.0.0.1:62190).
+
+```text
+pwsh -NoProfile -File ./scripts/verify-resilience.ps1 -ProjectName cc-final-audit-20261207 -EnvFile ./tmp/final-audit-20261207/.env -ReportPath tmp/academic/ps7-verify-resilience.json
+pwsh -NoProfile -File ./scripts/measure-cache.ps1 -ProjectName cc-final-audit-20261207 -EnvFile ./tmp/final-audit-20261207/.env -DurationSeconds 5
+```
+
+| Script | Resultado | Detalle | Evidencia |
+| --- | --- | --- | --- |
+| `verify-resilience.ps1` | PASS, 76,8 s, 11/11 pasos | Ambas réplicas observadas. Con `fleet-b` detenida: 3 respuestas 503 `SERVICE_UNAVAILABLE` del gateway durante la detección pasiva (el límite del script es 3; coincide con D12) y luego 12 lecturas consecutivas en `fleet-a`. `fleet-b` vuelve a recibir tráfico a los 9,6 s. Sin Redis, la ficha y la disponibilidad responden. Sin RabbitMQ, el vehículo se crea y no aparece en el índice; al volver el broker se indexa en 15,1 s. Sin Solr, la búsqueda da 503 `SEARCH_UNAVAILABLE` y la ficha y la disponibilidad siguen respondiendo. Las 4 dependencias se restauraron y quedaron saludables; los 2 vehículos de prueba quedaron inactivos | [ps7-verify-resilience-aislado.json](evidence/cumplimiento-2026-12-07/ps7-verify-resilience-aislado.json) |
+| `measure-cache.ps1` | PASS, 39,4 s | En caliente: 7975 aciertos, 0 fallos y 0 lecturas de fichas a MongoDB. Con 1 y 8 trabajadores: 237 y 1356 sol./s, p95 de 7,7 y 10,1 ms. Con Redis detenido: 6191 lecturas a MongoDB, 18 errores de caché antes de abrir el breaker y todas las respuestas 200; 106 y 1119 sol./s, p95 de 10,5 y 12,0 ms. Redis quedó restaurado | [ps7-measure-cache-aislado.json](evidence/cumplimiento-2026-12-07/ps7-measure-cache-aislado.json) |
+
+No hubo errores en los scripts, así que no se modificaron.
+
+### 17.2 Cobertura del frontend
+
+Se instaló `@vitest/coverage-v8` **5.1.0** como dependencia de desarrollo exacta. Es la versión que exige `vitest` 5.1.0 como dependencia par.
+
+- `package-lock.json` agrega 11 paquetes. Sólo cambia una versión existente: `@babel/helper-validator-identifier` pasa de 7.29.7 a 7.29.17, porque el nuevo `@babel/types` 7.29.17 exige `^7.29.17`. Es una dependencia de desarrollo, y `@babel/code-frame` (`^7.29.7`) sigue satisfecha.
+- `vite.config.ts` define la cobertura (v8, `src/**`, sin pruebas) y `package.json` agrega el script `coverage`.
+- `coverage/` se ignora en Git y en la imagen.
+
+| Métrica | Medición inicial | Con las pruebas nuevas |
+| --- | --- | --- |
+| Sentencias | 71,87 % | 75,63 % (1186/1568) |
+| Ramas | 72,20 % | 74,96 % (1192/1590) |
+| Funciones | 70,52 % | 73,79 % (338/458) |
+| Líneas | 73,18 % | 77,26 % (1115/1443) |
+
+La medición inicial mostró dos reglas críticas sin pruebas:
+
+- `operator/Booking.tsx` (40 %): conservar la `Idempotency-Key` ante un resultado incierto, reutilizarla al recuperar, descartarla ante 409 o 422, y rechazar una respuesta de otro cliente.
+- `operator/Accounts.tsx` (4 %): enviar `expectedRole` y avisar que debe conservarse al menos un administrador.
+
+Se agregaron `Booking.test.tsx` (5 casos) y `Accounts.test.tsx` (2 casos). Cuatro mutaciones temporales del código de producción las hicieron fallar (2, 2, 1 y 1 pruebas fallidas), y el código quedó restaurado. Resultado final: Vitest con 88 pruebas aprobadas, 2 omitidas y 0 fallidas; `tsc --noEmit` correcto; `vite build` correcto. El detalle por archivo está en [cobertura-frontend.json](evidence/cumplimiento-2026-12-07/cobertura-frontend.json) y en [CUMPLIMIENTO-ENUNCIADO](CUMPLIMIENTO-ENUNCIADO.md#cobertura-de-pruebas).
+
+### 17.3 Entorno `cc-own-rentals`
+
+No se ejecutó ninguna acción destructiva sobre `cc-own-rentals`. Antes y después de estas verificaciones se tomó el recuento exacto de las 17 tablas de `customers`, `rentals` y `employees`, de los vehículos de MongoDB (81) y de los seis volúmenes. **Ambos recuentos son idénticos**: por ejemplo, `rental_reservations` 102, `rental_agenda` 123, `customers` 62, `customer_rental_history` 25 y `employees` 12.
+
+Al terminar, los 17 contenedores estaban en ejecución: todos los que tienen chequeo de salud figuraban como saludables, y `fleet-lb` y `jaeger` no tienen chequeo. La búsqueda por el gateway respondió 200 y la interfaz web también.
+

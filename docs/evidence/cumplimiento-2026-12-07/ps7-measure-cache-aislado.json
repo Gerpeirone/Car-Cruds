@@ -1,0 +1,233 @@
+{
+  "result": "PASS",
+  "startedAtUtc": "2026-12-08T00:37:52.4283373+00:00",
+  "completedAtUtc": "2026-12-08T00:38:31.8698469+00:00",
+  "elapsedMs": 39438.01,
+  "project": "cc-final-audit-20261207",
+  "gateway": "http://127.0.0.1:62190",
+  "route": "GET /v1/vehicles/auto-001",
+  "role": "client",
+  "concurrency": [
+    1,
+    8
+  ],
+  "requestedStageSeconds": 5,
+  "model": "Carga cerrada local; generador y servicios comparten recursos",
+  "notes": "Scrapes secuenciales suman ambas réplicas; los deltas incluyen el preflight y posible tráfico simultáneo. No es una fase sin dependencia de caché: fallback incluye su falla. No se midió caché fría.",
+  "commands": [
+    "go build -mod=readonly -o tmp/cache-load.exe ./cmd/load",
+    "tmp/cache-load.exe -path /v1/vehicles/auto-001 -role client -concurrency 1,8 -duration 5s",
+    "docker compose stop --timeout 5 redis",
+    "docker compose start redis"
+  ],
+  "warmup": {
+    "startedAt": "2026-12-08T00:37:55Z",
+    "revision": "4309906a7d5ebb5bd37fb69af543de757915a68f",
+    "workingTreeDirty": true,
+    "goVersion": "go1.26.1",
+    "generatorOS": "windows",
+    "generatorLogicalCPUs": 22,
+    "route": "/v1/vehicles/auto-001",
+    "role": "client",
+    "model": "closed-loop GET, sin espera entre solicitudes; duración incluye finalización de solicitudes en vuelo; percentiles incluyen todos los resultados",
+    "requestedStageSeconds": 1,
+    "stages": [
+      {
+        "concurrency": 1,
+        "elapsedSeconds": 1.0037373,
+        "requests": 187,
+        "requestsPerSecond": 186.303727080781,
+        "p50Ms": 4.885,
+        "p95Ms": 9.068,
+        "p99Ms": 13.06,
+        "successfulRequestsPerSecond": 186.303727080781,
+        "successfulP95Ms": 9.068,
+        "httpStatuses": {
+          "200": 187
+        },
+        "transportErrors": 0,
+        "invalidJSON": 0
+      }
+    ]
+  },
+  "phases": [
+    {
+      "name": "warm",
+      "startedAtUtc": "2026-12-08T00:37:56.5242781+00:00",
+      "status": "PASS",
+      "before": {
+        "instances": [
+          "fleet-a",
+          "fleet-b"
+        ],
+        "sum": {
+          "detail": 7.0,
+          "hit": 230.0,
+          "error": 2.0,
+          "miss": 5.0
+        },
+        "sampledAtUtc": "2026-12-08T00:37:57.8017048+00:00"
+      },
+      "after": {
+        "instances": [
+          "fleet-a",
+          "fleet-b"
+        ],
+        "sum": {
+          "detail": 7.0,
+          "hit": 8205.0,
+          "error": 2.0,
+          "miss": 5.0
+        },
+        "sampledAtUtc": "2026-12-08T00:38:09.4386192+00:00"
+      },
+      "delta": {
+        "detail": 0.0,
+        "hit": 7975.0,
+        "error": 0.0,
+        "miss": 0.0
+      },
+      "loadReport": "cache-warm.json",
+      "hitRate": 1.0,
+      "completedAtUtc": "2026-12-08T00:38:09.4515227+00:00"
+    },
+    {
+      "name": "fallback",
+      "startedAtUtc": "2026-12-08T00:38:11.7400127+00:00",
+      "status": "PASS",
+      "before": {
+        "instances": [
+          "fleet-a",
+          "fleet-b"
+        ],
+        "sum": {
+          "detail": 7.0,
+          "hit": 8205.0,
+          "error": 2.0,
+          "miss": 5.0
+        },
+        "sampledAtUtc": "2026-12-08T00:38:12.8982151+00:00"
+      },
+      "after": {
+        "instances": [
+          "fleet-a",
+          "fleet-b"
+        ],
+        "sum": {
+          "detail": 6198.0,
+          "hit": 8205.0,
+          "error": 20.0,
+          "miss": 5.0
+        },
+        "sampledAtUtc": "2026-12-08T00:38:24.9554162+00:00"
+      },
+      "delta": {
+        "detail": 6191.0,
+        "hit": 0.0,
+        "error": 18.0,
+        "miss": 0.0
+      },
+      "loadReport": "cache-fallback.json",
+      "hitRate": null,
+      "completedAtUtc": "2026-12-08T00:38:24.9598378+00:00"
+    }
+  ],
+  "redisRestored": true,
+  "redisRestoreError": null,
+  "errorCode": null,
+  "loadReports": {
+    "warm": {
+      "startedAt": "2026-12-08T00:37:58Z",
+      "revision": "4309906a7d5ebb5bd37fb69af543de757915a68f",
+      "workingTreeDirty": true,
+      "goVersion": "go1.26.1",
+      "generatorOS": "windows",
+      "generatorLogicalCPUs": 22,
+      "route": "/v1/vehicles/auto-001",
+      "role": "client",
+      "model": "closed-loop GET, sin espera entre solicitudes; duración incluye finalización de solicitudes en vuelo; percentiles incluyen todos los resultados",
+      "requestedStageSeconds": 5,
+      "stages": [
+        {
+          "concurrency": 1,
+          "elapsedSeconds": 5.00325,
+          "requests": 1186,
+          "requestsPerSecond": 237.04592015190124,
+          "p50Ms": 3.638,
+          "p95Ms": 7.671,
+          "p99Ms": 11.143,
+          "successfulRequestsPerSecond": 237.04592015190124,
+          "successfulP95Ms": 7.671,
+          "httpStatuses": {
+            "200": 1186
+          },
+          "transportErrors": 0,
+          "invalidJSON": 0
+        },
+        {
+          "concurrency": 8,
+          "elapsedSeconds": 5.0061729,
+          "requests": 6788,
+          "requestsPerSecond": 1355.9260008778363,
+          "p50Ms": 5.328,
+          "p95Ms": 10.138,
+          "p99Ms": 13.289,
+          "successfulRequestsPerSecond": 1355.9260008778363,
+          "successfulP95Ms": 10.138,
+          "httpStatuses": {
+            "200": 6788
+          },
+          "transportErrors": 0,
+          "invalidJSON": 0
+        }
+      ]
+    },
+    "fallback": {
+      "startedAt": "2026-12-08T00:38:13Z",
+      "revision": "4309906a7d5ebb5bd37fb69af543de757915a68f",
+      "workingTreeDirty": true,
+      "goVersion": "go1.26.1",
+      "generatorOS": "windows",
+      "generatorLogicalCPUs": 22,
+      "route": "/v1/vehicles/auto-001",
+      "role": "client",
+      "model": "closed-loop GET, sin espera entre solicitudes; duración incluye finalización de solicitudes en vuelo; percentiles incluyen todos los resultados",
+      "requestedStageSeconds": 5,
+      "stages": [
+        {
+          "concurrency": 1,
+          "elapsedSeconds": 5.0010051,
+          "requests": 528,
+          "requestsPerSecond": 105.57877655433704,
+          "p50Ms": 5.879,
+          "p95Ms": 10.516,
+          "p99Ms": 156.357,
+          "successfulRequestsPerSecond": 105.57877655433704,
+          "successfulP95Ms": 10.516,
+          "httpStatuses": {
+            "200": 528
+          },
+          "transportErrors": 0,
+          "invalidJSON": 0
+        },
+        {
+          "concurrency": 8,
+          "elapsedSeconds": 5.0601859,
+          "requests": 5662,
+          "requestsPerSecond": 1118.9312234556444,
+          "p50Ms": 6.113,
+          "p95Ms": 12.006,
+          "p99Ms": 18.769,
+          "successfulRequestsPerSecond": 1118.9312234556444,
+          "successfulP95Ms": 12.006,
+          "httpStatuses": {
+            "200": 5662
+          },
+          "transportErrors": 0,
+          "invalidJSON": 0
+        }
+      ]
+    }
+  },
+  "powershell": "7.7.0 (Microsoft.PowerShell, winget, firmado por Microsoft); Windows PowerShell 5.1 conservado"
+}

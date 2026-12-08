@@ -56,11 +56,11 @@ go test -race -count=1 -timeout 600s ./...
 go test -count=1 -covermode=atomic -coverpkg=./services/...,./internal/... -coverprofile=tmp/defensa/cover.out ./services/... ./internal/... ./integration/... ./cmd/gateway/...
 go tool cover -func=tmp/defensa/cover.out | tail -1
 
-# Frontend.
-cd frontend && npx vitest run && npx tsc --noEmit
+# Frontend, con cobertura por archivo, función, línea y rama.
+cd frontend && npm run coverage && npx tsc --noEmit
 ```
 
-Resultado registrado el 07/12/2026: 262 PASS, 0 FAIL y 1 SKIP; cobertura total de 66,4 % ([detalle](evidence/cumplimiento-2026-12-07/cobertura-backend.json)). Ejemplos de integración real:
+Resultado registrado el 07/12/2026: el backend dio 262 PASS, 0 FAIL y 1 SKIP, con cobertura total de 66,4 % ([detalle](evidence/cumplimiento-2026-12-07/cobertura-backend.json)). El frontend dio 88 PASS, con 75,6 % de sentencias y 77,3 % de líneas ([detalle](evidence/cumplimiento-2026-12-07/cobertura-frontend.json)). Ejemplos de integración real:
 
 - `TestRealBrokerHistoryRetryDeadLetterAndReplay`: RabbitMQ y PostgreSQL.
 - `TestSolrRealVersionFiltersAndVisibility`: Solr, con paginación y orden.
@@ -76,7 +76,7 @@ for i in $(seq 1 10); do curl -s -o /dev/null -D - "$GW/v1/vehicles/auto-001" -H
 
 - Esperado: `fleet-a` y `fleet-b` alternados.
 - En Grafana, tablero «Car Cruds · Operación», paneles «Flota: solicitudes por réplica (balanceo)» y «Flota: réplicas disponibles».
-- Disponibilidad: `docker stop $PROJ-fleet-b-1` [aislado]: NGINX retira la réplica tras fallas pasivas, y el panel de disponibles muestra `fleet-b` caída. Después `docker start $PROJ-fleet-b-1`.
+- Disponibilidad: `docker stop $PROJ-fleet-b-1` [aislado]: NGINX retira la réplica tras fallas pasivas, y el panel de disponibles muestra `fleet-b` caída. Después `docker start $PROJ-fleet-b-1`. El ensayo completo y automatizado (balanceo, retirada, recuperación, Redis, RabbitMQ y Solr) es `pwsh -File ./scripts/verify-resilience.ps1 -ProjectName $PROJ -EnvFile <.env del proyecto>`, que restaura todo al terminar ([evidencia](evidence/cumplimiento-2026-12-07/ps7-verify-resilience-aislado.json)).
 - Límite que se debe explicar: la detección es pasiva y puede dejar respuestas 503 aisladas durante la retirada ([D12](adr/ADR-012-balanceo-carga.md)).
 
 ## 4. Falla controlada de una dependencia propia [aislado]
