@@ -70,10 +70,10 @@ func TestRealPostgresCustomerPersistenceAndInbox(t *testing.T) {
 		t.Fatal("missing customer found")
 	}
 	c, err := r.Get(ctx, "cli-001")
-	if err != nil || !c.Active || c.LicenseValidUntil != "2030-12-31" {
+	if err != nil || !c.Active {
 		t.Fatal(c, err)
 	}
-	if err = r.Create(ctx, business.Customer{ID: "cli-extra", Name: "Persistido", Active: true, LicenseValidUntil: "2031-01-01"}); err != nil {
+	if err = r.Create(ctx, business.Customer{ID: "cli-extra", Name: "Persistido", Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	r = &Repository{Pool: pool}
@@ -90,5 +90,77 @@ func TestRealPostgresCustomerPersistenceAndInbox(t *testing.T) {
 	pool.QueryRow(ctx, "SELECT count(*) FROM customer_inbox").Scan(&inbox)
 	if history != 1 || inbox != 1 {
 		t.Fatal("duplicate event effects", history, inbox)
+	}
+}
+
+func TestProfileVersionAndAccountRolePersistence(t *testing.T) {
+	pool, _ := isolatedCustomers(t)
+	repo := &Repository{Pool: pool}
+	ctx := context.Background()
+	if err := repo.Create(ctx, business.Customer{ID: "driver", Name: "Conductor", Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := repo.Get(ctx, "driver")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := c
+	c.Active = false
+	updated, err := repo.Update(ctx, c)
+	if err != nil || updated.Version != c.Version+1 {
+		t.Fatal(updated, err)
+	}
+	if _, err = repo.Update(ctx, old); err == nil {
+		t.Fatal("stale profile overwrote newer state")
+	}
+	stored, err := repo.Get(ctx, "driver")
+	if err != nil || stored.Active {
+		t.Fatal(stored, err)
+	}
+	id := platform.UUID()
+	if err = repo.InsertAccount(ctx, business.Account{ID: id, FirstName: "Test", LastName: "Admin", Email: "admin@example.test", DNI: "12345678", Phone: "3511234567"}, "fixture-hash"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.ChangeRole(ctx, id, "client", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.ChangeRole(ctx, id, "admin", "client"); err == nil {
+		t.Fatal("last admin removed")
+	}
+	if _, err = repo.ChangeRole(ctx, id, "employee", "client"); err == nil {
+		t.Fatal("stale role accepted")
+	}
+}
+
+func TestRetiredFieldPreservesHistoryAndDoesNotAffectProfileUpdates(t *testing.T) {
+	pool, _ := isolatedCustomers(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "INSERT INTO customers(id,name,active,license_valid_until) VALUES('historical','Histórico',true,'2000-01-01')"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := Migrate(ctx, pool); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repo := &Repository{Pool: pool}
+	profile, err := repo.Get(ctx, "historical")
+	if err != nil || !profile.Active {
+		t.Fatal(profile, err)
+	}
+	profile.Name, profile.Active = "Actualizado", false
+	if _, err = repo.Update(ctx, profile); err != nil {
+		t.Fatal(err)
+	}
+	var historicalDate string
+	if err = pool.QueryRow(ctx, "SELECT license_valid_until::text FROM customers WHERE id='historical'").Scan(&historicalDate); err != nil || historicalDate != "2000-01-01" {
+		t.Fatal(historicalDate, err)
+	}
+	if err = repo.Create(ctx, business.Customer{ID: "new-profile", Name: "Nuevo", Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	var empty bool
+	if err = pool.QueryRow(ctx, "SELECT license_valid_until IS NULL FROM customers WHERE id='new-profile'").Scan(&empty); err != nil || !empty {
+		t.Fatal(empty, err)
 	}
 }

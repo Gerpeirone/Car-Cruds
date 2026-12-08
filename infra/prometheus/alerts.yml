@@ -34,3 +34,26 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Una invalidación de caché falló en {{ $labels.instance }}; puede servirse una ficha anterior hasta el TTL"
+      - alert: HistorialMensajesFallidos
+        expr: max(customers_history_queue_messages{queue="failed"}) > 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} mensajes en customers.rental-history.failed: historial sin aplicar; inspeccionar y reprocesar con cmd/historyreplay"
+      - alert: HistorialReintentosAgotados
+        expr: sum(increase(customers_history_dead_letters_total{reason="retries_exhausted"}[15m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Un RentalCompleted.v1 agotó los reintentos diferidos: Clientes no pudo escribir el historial y el evento quedó en la cola de fallidos"
+      - alert: HistorialReintentosPendientes
+        expr: max(customers_history_queue_messages{queue="retry"}) > 0
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} eventos de historial esperan reintento: el almacenamiento de Clientes está fallando"
+      - alert: ConsumidorHistorialDesconectado
+        expr: max(customers_history_consumer_up) == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "El consumidor de historial de Clientes no tiene sesión con RabbitMQ"

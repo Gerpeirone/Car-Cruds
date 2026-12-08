@@ -3,7 +3,10 @@
 .SYNOPSIS
 Ensaya balanceo, degradación y recuperación de los componentes propios.
 .DESCRIPTION
-Requiere el proyecto car-cruds iniciado desde compose.yaml y .env local.
+Requiere un proyecto Compose iniciado (por defecto car-cruds, de compose.yaml y
+.env local; otro con -ProjectName y, si fue creado con otra configuración,
+-EnvFile). El gateway se toma del puerto publicado por ese proyecto: la carga
+y las detenciones siempre alcanzan el mismo stack.
 Utiliza únicamente el gateway de loopback. Detiene servicios específicos,
 los restaura en finally y desactiva los vehículos de prueba sin borrar datos.
 El informe contiene estados, tiempos y correlación, sin credenciales ni cuerpos.
@@ -11,10 +14,14 @@ El informe contiene estados, tiempos y correlación, sin credenciales ni cuerpos
 pwsh -File ./scripts/verify-resilience.ps1
 .EXAMPLE
 pwsh -File ./scripts/verify-resilience.ps1 -ReportPath output/resilience-run.json
+.EXAMPLE
+pwsh -File ./scripts/verify-resilience.ps1 -ProjectName cc-ejemplo -EnvFile ./tmp/cc-ejemplo/.env
 #>
 [CmdletBinding()]
 param(
     [ValidatePattern('(?i)\.json$')] [string] $ReportPath = 'output/resilience.json',
+    [ValidatePattern('^[a-z0-9][a-z0-9_-]*$')] [string] $ProjectName = 'car-cruds',
+    [string] $EnvFile = '',
     [string] $BaseUrl = '',
     [ValidateRange(5, 45)] [int] $RecoveryTimeoutSeconds = 45,
     [ValidateRange(5, 30)] [int] $DockerTimeoutSeconds = 30
@@ -24,8 +31,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $script:ComposePath = Join-Path $script:RepoRoot 'compose.yaml'
-$script:EnvPath = Join-Path $script:RepoRoot '.env'
-$script:ProjectName = 'car-cruds'
+$script:EnvPath = if ([string]::IsNullOrWhiteSpace($EnvFile)) { Join-Path $script:RepoRoot '.env' } else { [IO.Path]::GetFullPath($EnvFile) }
+$script:ProjectName = $ProjectName
 $script:RunId = [Guid]::NewGuid().ToString('N')
 $script:ShortId = $script:RunId.Substring(0, 12)
 $script:RequestNumber = 0
@@ -358,23 +365,26 @@ try {
         $settings = Read-LocalSettings
         Assert-Condition ($settings.ContainsKey('AUTH_ADMIN_TOKEN') -and $settings['AUTH_ADMIN_TOKEN'].Length -ge 24) 'ADMIN_CREDENTIAL_MISSING'
         $script:Token = $settings['AUTH_ADMIN_TOKEN']
-        $port = if ($settings.ContainsKey('APP_PORT')) { $settings['APP_PORT'] } else { '8080' }
-        $address = if ([string]::IsNullOrWhiteSpace($BaseUrl)) { 'http://127.0.0.1:' + $port } else { $BaseUrl }
-        $uri = $null
-        Assert-Condition ([Uri]::TryCreate($address, [UriKind]::Absolute, [ref]$uri)) 'GATEWAY_ADDRESS_INVALID'
-        Assert-Condition ($uri.Scheme -eq 'http' -and $uri.IsLoopback -and $uri.UserInfo.Length -eq 0 -and $uri.AbsolutePath -eq '/' -and $uri.Query.Length -eq 0 -and $uri.Fragment.Length -eq 0) 'GATEWAY_MUST_BE_LOCAL'
-        $script:GatewayBase = $uri.GetLeftPart([UriPartial]::Authority)
-        $transport = [Net.Http.HttpClientHandler]::new()
-        $transport.AllowAutoRedirect = $false
-        $transport.UseProxy = $false
-        $script:Client = [Net.Http.HttpClient]::new($transport)
-        $script:Client.Timeout = [TimeSpan]::FromSeconds($script:RequestTimeoutSeconds)
+        # Sin servicios del proyecto en ejecución no se detiene ni se consulta nada.
         $states = [ordered]@{}
         foreach ($service in $script:RequiredServices) {
             $state = Get-ServiceState $service
             Assert-Condition ($state['State'] -eq 'running') 'COMPOSE_PRECONDITION_NOT_RUNNING'
             $states[$service] = 'running'
         }
+        $published = (Invoke-LocalCompose @('port', 'gateway', '8080')).Trim()
+        Assert-Condition ($published -match '^(127\.0\.0\.1|localhost):[0-9]+$') 'GATEWAY_NOT_PUBLISHED_ON_LOOPBACK'
+        $address = if ([string]::IsNullOrWhiteSpace($BaseUrl)) { 'http://' + $published } else { $BaseUrl }
+        $uri = $null
+        Assert-Condition ([Uri]::TryCreate($address, [UriKind]::Absolute, [ref]$uri)) 'GATEWAY_ADDRESS_INVALID'
+        Assert-Condition ($uri.Scheme -eq 'http' -and $uri.IsLoopback -and $uri.UserInfo.Length -eq 0 -and $uri.AbsolutePath -eq '/' -and $uri.Query.Length -eq 0 -and $uri.Fragment.Length -eq 0) 'GATEWAY_MUST_BE_LOCAL'
+        Assert-Condition ($uri.Port -eq [int]($published.Split(':')[-1])) 'GATEWAY_NOT_IN_PROJECT'
+        $script:GatewayBase = $uri.GetLeftPart([UriPartial]::Authority)
+        $transport = [Net.Http.HttpClientHandler]::new()
+        $transport.AllowAutoRedirect = $false
+        $transport.UseProxy = $false
+        $script:Client = [Net.Http.HttpClient]::new($transport)
+        $script:Client.Timeout = [TimeSpan]::FromSeconds($script:RequestTimeoutSeconds)
         $ready = Invoke-OwnApi -Method GET -Path '/internal/ready' -AllowedInstances @('gateway')
         Assert-Condition ($ready.Status -eq 200 -and $ready.Json['status'] -eq 'ok') 'GATEWAY_PRECONDITION_NOT_READY'
         try { $branch = [TimeZoneInfo]::FindSystemTimeZoneById('America/Buenos_Aires') }
@@ -505,7 +515,7 @@ finally {
         startedAtUtc = $script:StartedAt.ToString('o')
         completedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
         elapsedMs = [Math]::Round($script:TotalClock.Elapsed.TotalMilliseconds, 2)
-        project = @{ name = $script:ProjectName; composeFile = 'compose.yaml'; gateway = 'local-loopback' }
+        project = @{ name = $script:ProjectName; composeFile = 'compose.yaml'; gateway = $script:GatewayBase }
         scope = 'Componentes propios; sin integraciones de gimnasio o clínica'
         limits = @{ requestTimeoutSeconds = $script:RequestTimeoutSeconds; dockerTimeoutSeconds = $DockerTimeoutSeconds; recoveryTimeoutSeconds = $RecoveryTimeoutSeconds }
         steps = @($script:Steps.ToArray())

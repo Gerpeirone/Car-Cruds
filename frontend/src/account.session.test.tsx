@@ -24,7 +24,7 @@ const vehicle = {
   version: 1,
 };
 
-let session: "valid" | "revoked";
+let session: "valid" | "revoked" | "unavailable";
 let detail: "ok" | "unauthorized";
 let calls: { path: string; init: RequestInit }[];
 beforeEach(() => {
@@ -38,10 +38,10 @@ beforeEach(() => {
       calls.push({ path, init });
       const unauthorized = () =>
         Response.json({ code: "UNAUTHORIZED" }, { status: 401 });
-      if (path === "/v1/customers/"+account.id) return Response.json({id:account.id,name:"Ana",active:true,licenseValidUntil:""});
+      if (path === "/v1/customers/"+account.id) return Response.json({id:account.id,name:"Ana",active:true});
       if (path === "/v1/auth/me")
-        return session === "valid" ? Response.json(account) : unauthorized();
-      if (path === "/v1/auth/refresh") return session === "valid" ? Response.json(account) : unauthorized();
+        return session === "unavailable" ? Response.json({code:"SERVICE_UNAVAILABLE"},{status:503}) : session === "valid" ? Response.json(account) : unauthorized();
+      if (path === "/v1/auth/refresh") return session === "unavailable" ? Response.json({code:"SERVICE_UNAVAILABLE"},{status:503}) : session === "valid" ? Response.json(account) : unauthorized();
       if (path === "/v1/auth/logout") {
         session = "revoked";
         return new Response(null, { status: 204 });
@@ -153,4 +153,29 @@ it("redirige un visitante al login al intentar alquilar",async()=>{
  session="revoked";
  mount("/cuenta/reservar");
  await screen.findByRole("heading",{name:"Bienvenido de nuevo"});
+});
+
+
+it("muestra indisponibilidad al cargar y recupera la sesión sin pedir otro login",async()=>{
+  session="unavailable";
+  const user=userEvent.setup();
+  mount("/perfil");
+  await screen.findByRole("heading",{name:"No pudimos verificar tu sesión"});
+  expect(screen.queryByRole("link",{name:"Iniciar sesión"})).toBeNull();
+  expect(screen.queryByRole("link",{name:"Crear cuenta"})).toBeNull();
+  session="valid";
+  await user.click(screen.getByRole("button",{name:"Volver a intentar"}));
+  await screen.findByText("ana@example.test");
+  expect(within(accountNav()).getByRole("button",{name:"Cerrar sesión"})).toBeTruthy();
+});
+
+it("conserva el usuario cuando falla temporalmente la renovación",async()=>{
+  const user=userEvent.setup();
+  mount("/catalogo");
+  await screen.findAllByRole("link",{name:/Corolla/});
+  session="unavailable";detail="unauthorized";
+  await user.click((await screen.findAllByRole("link",{name:/Corolla/}))[0]);
+  await screen.findByRole("alert");
+  expect(within(accountNav()).getByRole("button",{name:"Cerrar sesión"})).toBeTruthy();
+  expect(screen.queryByRole("heading",{name:"Bienvenido de nuevo"})).toBeNull();
 });

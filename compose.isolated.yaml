@@ -1,0 +1,23 @@
+# Optional isolated test ports. Use a unique -project name with cmd/localup.
+# Requires Docker Compose 2.24.4+ for !override. Volumes keep the project prefix.
+services:
+  postgres:
+    ports: !override ["127.0.0.1::5432"]
+  mongo:
+    ports: !override ["127.0.0.1::27017"]
+  redis:
+    ports: !override ["127.0.0.1::6379"]
+  rabbitmq:
+    ports: !override ["127.0.0.1::5672"]
+  solr:
+    ports: !override ["127.0.0.1::8983"]
+  jaeger:
+    ports: !override ["127.0.0.1::16686"]
+  gateway:
+    ports: !override ["127.0.0.1::8080"]
+  web:
+    ports: !override ["127.0.0.1::8080"]
+  prometheus:
+    ports: !override ["127.0.0.1::9090"]
+  grafana:
+    ports: !override ["127.0.0.1::3000"]

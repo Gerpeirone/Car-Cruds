@@ -1,0 +1,101 @@
+{
+  "startedAtUtc": "2026-12-07T22:26:03Z",
+  "finishedAtUtc": "2026-12-07T22:27:33Z",
+  "gateway": "http://127.0.0.1:52218",
+  "project": "cc-final-audit-20261207",
+  "run": "1e8bcf6e3cab",
+  "scenarios": [
+    "load"
+  ],
+  "checks": [
+    {
+      "scenario": "load",
+      "name": "clasificacion_503",
+      "status": "INFO",
+      "observed": "ver metrics.load.stages[].responses"
+    }
+  ],
+  "metrics": {
+    "load": {
+      "model": "carga cerrada local; generador y servicios en el mismo equipo",
+      "path": "/v1/vehicles/auto-001",
+      "role": "client",
+      "stageSeconds": 15,
+      "stages": [
+        {
+          "concurrency": 1,
+          "ok200": 4740,
+          "p50Ms": 2.412,
+          "p95Ms": 6.892,
+          "p99Ms": 10.639,
+          "requests": 4740,
+          "responses": {
+            "200": 4740
+          },
+          "rps": 315.9902422213202,
+          "successRps": 315.9902422213202,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 8,
+          "ok200": 24075,
+          "p50Ms": 4.25,
+          "p95Ms": 9.012,
+          "p99Ms": 18.023,
+          "requests": 24075,
+          "responses": {
+            "200": 24075
+          },
+          "rps": 1604.6568494815945,
+          "successRps": 1604.6568494815945,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 16,
+          "ok200": 28564,
+          "p50Ms": 7.175,
+          "p95Ms": 16.621,
+          "p99Ms": 25.315,
+          "requests": 28564,
+          "responses": {
+            "200": 28564
+          },
+          "rps": 1901.4374165246243,
+          "successRps": 1901.4374165246243,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 32,
+          "ok200": 31307,
+          "p50Ms": 12.934,
+          "p95Ms": 30.292,
+          "p99Ms": 47.865,
+          "requests": 31307,
+          "responses": {
+            "200": 31307
+          },
+          "rps": 2085.195269442103,
+          "successRps": 2085.195269442103,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 64,
+          "ok200": 41556,
+          "p50Ms": 20.461,
+          "p95Ms": 44.019,
+          "p99Ms": 64.472,
+          "requests": 41556,
+          "responses": {
+            "200": 41556
+          },
+          "rps": 2767.66309486766,
+          "successRps": 2767.66309486766,
+          "transportErrors": 0
+        }
+      ]
+    }
+  },
+  "summary": {
+    "INFO": 1
+  }
+}

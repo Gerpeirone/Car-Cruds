@@ -37,7 +37,7 @@ El alquiler de autos conserva su flujo principal de clientes. El seguimiento de 
 - **Empleados** conserva empleados y evidencia administrativa de intercambios externos. La lista del gimnasio mantiene solo empleados activos.
 - **Gimnasio** es la fuente del uso de membresías. Car Cruds no inventa asistencia, tarifas ni facturación del gimnasio.
 - **Clínica** es la fuente de disponibilidad y confirmación de turnos. Car Cruds no deduce asistencia, diagnóstico ni aptitud médica a partir de un turno.
-- **Clientes** administra conductores y licencias; **Alquileres** administra reservas y agenda; **Flota** administra vehículos y tarifas. Ninguno necesita consultar a gimnasio o clínica para confirmar una reserva.
+- **Clientes** administra perfiles de clientes y su estado activo/inactivo; **Alquileres** administra reservas y agenda; **Flota** administra vehículos y tarifas. Ninguno necesita consultar a gimnasio o clínica para confirmar una reserva.
 - El acceso entrante pasa por el gateway y la autorización del recurso se aplica en Empleados. La llamada saliente a la clínica se origina en Empleados mediante su adaptador del proveedor, sin recorrer el punto de entrada propio.
 
 ## 3. Gimnasio: lista y devolución de uso

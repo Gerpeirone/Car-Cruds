@@ -50,6 +50,7 @@ def implemented_routes():
     for name in (
         "services/fleet/http.go",
         "services/customers/presentation/http.go",
+        "services/customers/presentation/account_admin.go",
         "services/rentals/adapters/httpapi/handler.go",
         "internal/platform/runtime.go",
         "internal/platform/account.go",

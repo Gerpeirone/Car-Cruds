@@ -38,6 +38,17 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
         throw new Error(`Fixture API ${response.status}: ${data.code}`);
       return data;
     };
+
+    const email = process.env.OPERATOR_TEST_EMAIL;
+    const password = process.env.OPERATOR_TEST_PASSWORD;
+    if (!email || !password) throw new Error("Definir correo y contraseña de la cuenta local de prueba.");
+    const signedIn = await nativeFetch(new URL("/v1/auth/login", base), {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({email, password}),
+    });
+    if (!signedIn.ok) throw new Error("No se pudo iniciar sesión con la cuenta de prueba.");
+    const account = await signedIn.clone().json();
+    const cookie = signedIn.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
     let vehicleID: string | undefined;
     let reservationID: string | undefined;
     const rates: { sent: number; received: number }[] = [];
@@ -52,7 +63,7 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
         options?: RequestInit,
       ) => {
         if (typeof path !== "string") throw new Error("Ruta inesperada");
-        const response = await nativeFetch(new URL(path, base), options);
+        const response = await nativeFetch(new URL(path, base), {...options, headers: {...options?.headers, Cookie: cookie}});
         if (path.startsWith("/v1/vehicles/") && options?.method === "PUT") {
           const data = await response.clone().json();
           rates.push({
@@ -68,8 +79,7 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
           <App />
         </MemoryRouter>,
       );
-      await user.type(screen.getByLabelText("Credencial del operador"), token);
-      await user.click(screen.getByRole("button", { name: /Entrar al panel/ }));
+      await screen.findByRole("navigation", { name: "Navegación del operador" });
       vehicleID = (
         (await screen.findByLabelText("Identificador")) as HTMLInputElement
       ).value;
@@ -88,7 +98,7 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
       await user.click(
         screen.getByRole("button", { name: /Registrar vehículo/ }),
       );
-      await screen.findByText("Vehículo registrado.");
+      await screen.findByText(/Vehículo registrado.*puede demorar/);
       const price = await screen.findByLabelText(
         "Tarifa diaria en pesos (ARS)",
       );
@@ -116,9 +126,6 @@ it.runIf(process.env.OPERATOR_LIVE_TEST === "true")(
         screen.getByLabelText("Nombre completo"),
         "Cliente prueba operador",
       );
-      fireEvent.change(screen.getByLabelText("Licencia válida hasta"), {
-        target: { value: "2030-12-31" },
-      });
       await user.click(
         screen.getByRole("button", { name: /Registrar cliente/ }),
       );

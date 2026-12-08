@@ -396,6 +396,57 @@ Verificación: `curl -s -o /dev/null -w '%{http_code}
 
 **Volver atrás:** `for s in rentals web; do docker tag car-cruds-$s:antes-$FECHA car-cruds-$s:latest; done && docker compose $F up -d --no-deps --wait rentals web`.
 
+### J. Actualizar la VM a la revisión final de la rama `feature/auth-security-improvements` (preparado, no ejecutado)
+
+**Estado al 7 de diciembre de 2026.** La VM ejecuta `309a443` (PR #17). `main` (`8f43bf5`) ya incorpora la autenticación JWT (PR #19), pero no los commits posteriores de esta rama: retirada de licencias, `localup`, correcciones de rutas, serialización de la agenda por vehículo, reintentos diferidos del historial y paneles de observabilidad. **Este procedimiento no se ejecutó.** Requiere tres condiciones previas: aprobación del equipo, integración en `main` mediante pull request y CI aprobada sobre el commit a desplegar.
+
+Diferencias respecto de `309a443` que afectan la operación:
+
+| Aspecto | Cambio |
+| --- | --- |
+| Variables nuevas | `JWT_PUBLIC_KEY` y `JWT_SIGNING_SEED`, obligatorias (sin ellas Compose no inicia); `JWT_ACCESS_TTL` y `HISTORY_RETRY_DELAYS`, opcionales |
+| Migraciones | Clientes aplica `003_identity`, `004_account_rentals`, `005_profile_version` y `006_retire_driving_license` al iniciar. Son aditivas y conservan los datos; `006` vuelve opcional la columna histórica de licencia |
+| MongoDB | Índice único y disperso sobre `plate`; los vehículos sin patente no lo afectan |
+| RabbitMQ | Clientes declara seis colas `customers.rental-history.retry.*`; las colas existentes conservan sus argumentos |
+| Imágenes | Se reconstruyen todas las aplicaciones (cambió `internal/platform`) y `web` |
+
+**Integraciones con Hospital y Gimnasio: se preservan, no se reconfiguran.** Ambas ya funcionan en la VM. Entre `309a443` y la revisión final no cambian:
+
+- el código de Empleados (`services/employees`, `cmd/employees`);
+- los contratos (`employees-openapi.json` 0.5.0, `clinic-integration-openapi.json` y la copia fijada del proveedor);
+- los nombres de variables (`CLINIC_BASE_URL`, `CLINIC_API_KEY`, `CLINIC_ALLOW_HTTP`, `CLINIC_TIMEOUT`, `AUTH_GYM_TOKEN`, `AUTH_GYM_TOKEN_EXPIRES_AT`);
+- el origen `gimnasio-pablo` del token del Gimnasio.
+
+En consecuencia:
+
+- Se conserva el `.env` de la VM tal como está. Sólo se le **agregan** las claves JWT con `devsetup -add-jwt`, que no modifica ni rota valores existentes y se niega a actuar si ya hay claves JWT.
+- No se ejecuta `devsetup` sin esa opción ni `localup` en la VM, y no se copia un `.env` local.
+- Las URL públicas (`PUBLIC_HOST`, `/v1/employees` y `/contracts/employees-openapi.json`) se mantienen, porque Caddy y el contrato no cambian.
+- Antes de actualizar, conviene confirmar, sin mostrar valores, que `AUTH_GYM_TOKEN_EXPIRES_AT` no venció: `grep -c '^AUTH_GYM_TOKEN_EXPIRES_AT=' .env` y su fecha. Si venció, el Gimnasio recibe 401 con cualquier versión; renovarlo requiere coordinar con su equipo ([INTEGRACION_GIMNASIO](contracts/INTEGRACION_GIMNASIO.md#emitir-y-entregar-el-token-de-prueba)).
+
+**Archivos Compose.** El script de instalación (`deploy-vm.sh`), la CI y `check-deploy-config.py` usan `compose.yaml` + `compose.deploy.yaml`, porque `compose.deploy.yaml` ya define `web`. Los procedimientos de actualización de esta sección usan además `compose.frontend.yaml`, que también publica `web` en `127.0.0.1:8081`: sólo es accesible desde la propia VM, pero el validador rechaza esa combinación. Se deben usar **los mismos archivos que informe `docker compose ls`** en la VM y no cambiar de combinación durante la actualización; así se evita recrear contenedores con otra configuración.
+
+```bash
+# En la VM, después de ejecutar el paso B (respaldo completo, incluido pg_dumpall).
+cd ~/Car-Cruds
+F="-f compose.yaml -f compose.frontend.yaml -f compose.deploy.yaml"
+for s in gateway customers rentals employees fleet-a fleet-b indexer web; do docker tag car-cruds-$s:latest car-cruds-$s:antes-$FECHA 2>/dev/null; done
+git fetch origin && git checkout --detach <COMMIT_APROBADO> && git log -1 --oneline
+grep -c '^JWT_' .env                     # si da 0, generar las claves sin rotar las demás:
+docker run --rm -v "$PWD":/src -w /src golang:1.26.1-alpine go run ./cmd/devsetup -add-jwt
+chmod 600 .env
+docker compose $F config --quiet
+docker compose $F build
+docker compose $F up -d --wait --wait-timeout 600
+docker compose $F up -d --no-deps --force-recreate --wait fleet-lb
+docker compose $F logs customers | grep -i migr | tail -5
+docker compose $F ps
+```
+
+**Verificación desde afuera:** `/v1/auth/me` y `/v1/admin/employees` sin credencial dan 401; `/internal/*` da 404. Además se comprueban registro, inicio de sesión, catálogo y Mis alquileres con una cuenta ficticia autorizada, y el contrato `/contracts/employees-openapi.json` en 0.5.0. Las integraciones se verifican sólo en modo lectura, sin crear turnos ni evidencias: `docker run --rm --network host -v "$PWD":/src -w /src golang:1.26.1-alpine go run ./cmd/checkshared -url https://<PUBLIC_HOST> -env .env` (Gimnasio: 401 sin credencial y lista mínima con su token) y la consulta de médicos del Hospital desde Personal → Hospital.
+
+**Volver atrás.** Antes de que se registren cuentas o perfiles nuevos, alcanza con volver a etiquetar las imágenes `antes-$FECHA`, ejecutar `git checkout --detach "$(cat ~/respaldos/$FECHA/commit-anterior.txt)"` y `up -d --wait`. Después, la versión `309a443` no lee perfiles sin la fecha de licencia (`006`). En ese caso hay dos opciones: mantener la versión nueva, o restaurar el `pg_dumpall` del paso B, lo que descarta los datos posteriores y requiere acuerdo del equipo. Prometheus y Grafana siguen sin habilitarse en la VM, salvo decisión explícita (sección 7).
+
 ## 7. Pendientes
 
 1. Evidencia de aceptación desde el backend del grupo de Gimnasio contra la URL pública ([prueba conjunta](contracts/INTEGRACION_GIMNASIO.md#prueba-conjunta)).

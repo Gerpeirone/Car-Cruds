@@ -1,0 +1,341 @@
+{
+  "startedAtUtc": "2026-12-07T22:19:33Z",
+  "finishedAtUtc": "2026-12-07T22:19:38Z",
+  "gateway": "http://127.0.0.1:62604",
+  "project": "cc-final-audit-20261207",
+  "run": "6929da2fb019",
+  "scenarios": [
+    "freshness"
+  ],
+  "checks": [
+    {
+      "scenario": "freshness",
+      "name": "altas_modificaciones_bajas_16_vehiculos_bajo_32_lectores",
+      "status": "PASS",
+      "expected": "48 transiciones visibles en \u003c 5 s desde antes de la escritura",
+      "observed": "ok=48 fallidas=0; alta=map[maxMs:1250.221 n:16 p50Ms:1244.042 p95Ms:1250.221] modificación=map[maxMs:1324.663 n:16 p50Ms:1239.091 p95Ms:1324.663] baja=map[maxMs:1288.462 n:16 p50Ms:1160.237 p95Ms:1288.462]; carga de fondo=map[non200:0 non200ByStatus:map[] readers:32 requests:4003]"
+    }
+  ],
+  "metrics": {
+    "freshness": {
+      "alta": {
+        "maxMs": 1250.221,
+        "n": 16,
+        "p50Ms": 1244.042,
+        "p95Ms": 1250.221
+      },
+      "backgroundLoad": {
+        "non200": 0,
+        "non200ByStatus": {},
+        "readers": 32,
+        "requests": 4003
+      },
+      "baja": {
+        "maxMs": 1288.462,
+        "n": 16,
+        "p50Ms": 1160.237,
+        "p95Ms": 1288.462
+      },
+      "modificación": {
+        "maxMs": 1324.663,
+        "n": 16,
+        "p50Ms": 1239.091,
+        "p95Ms": 1324.663
+      },
+      "results": [
+        {
+          "vehicleId": "audit-6929da2fb019-v6",
+          "transition": "alta",
+          "msFromWrite": 1227.572,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v3",
+          "transition": "alta",
+          "msFromWrite": 1233.25,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v13",
+          "transition": "alta",
+          "msFromWrite": 1228.647,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v8",
+          "transition": "alta",
+          "msFromWrite": 1228.647,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v11",
+          "transition": "alta",
+          "msFromWrite": 1238.935,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v5",
+          "transition": "alta",
+          "msFromWrite": 1248.587,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v12",
+          "transition": "alta",
+          "msFromWrite": 1243.453,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v16",
+          "transition": "alta",
+          "msFromWrite": 1243.453,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v15",
+          "transition": "alta",
+          "msFromWrite": 1244.042,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v7",
+          "transition": "alta",
+          "msFromWrite": 1244.564,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v2",
+          "transition": "alta",
+          "msFromWrite": 1249.697,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v9",
+          "transition": "alta",
+          "msFromWrite": 1244.564,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v10",
+          "transition": "alta",
+          "msFromWrite": 1244.564,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v14",
+          "transition": "alta",
+          "msFromWrite": 1244.564,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v4",
+          "transition": "alta",
+          "msFromWrite": 1249.697,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v1",
+          "transition": "alta",
+          "msFromWrite": 1250.221,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v16",
+          "transition": "modificación",
+          "msFromWrite": 1167.301,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v1",
+          "transition": "modificación",
+          "msFromWrite": 1169.842,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v2",
+          "transition": "modificación",
+          "msFromWrite": 1170.365,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v5",
+          "transition": "modificación",
+          "msFromWrite": 1223.541,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v13",
+          "transition": "modificación",
+          "msFromWrite": 1252.862,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v12",
+          "transition": "modificación",
+          "msFromWrite": 1238.584,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v9",
+          "transition": "modificación",
+          "msFromWrite": 1237.473,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v10",
+          "transition": "modificación",
+          "msFromWrite": 1238.517,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v14",
+          "transition": "modificación",
+          "msFromWrite": 1239.091,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v3",
+          "transition": "modificación",
+          "msFromWrite": 1257.602,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v8",
+          "transition": "modificación",
+          "msFromWrite": 1258.519,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v6",
+          "transition": "modificación",
+          "msFromWrite": 1271.585,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v7",
+          "transition": "modificación",
+          "msFromWrite": 1254.593,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v4",
+          "transition": "modificación",
+          "msFromWrite": 1255.602,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v11",
+          "transition": "modificación",
+          "msFromWrite": 1261.231,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v15",
+          "transition": "modificación",
+          "msFromWrite": 1324.663,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v16",
+          "transition": "baja",
+          "msFromWrite": 1229.942,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v10",
+          "transition": "baja",
+          "msFromWrite": 1157.616,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v12",
+          "transition": "baja",
+          "msFromWrite": 1159.709,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v7",
+          "transition": "baja",
+          "msFromWrite": 1142.589,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v13",
+          "transition": "baja",
+          "msFromWrite": 1160.237,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v11",
+          "transition": "baja",
+          "msFromWrite": 1141.581,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v4",
+          "transition": "baja",
+          "msFromWrite": 1148.266,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v3",
+          "transition": "baja",
+          "msFromWrite": 1163.727,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v6",
+          "transition": "baja",
+          "msFromWrite": 1150.288,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v15",
+          "transition": "baja",
+          "msFromWrite": 1084.43,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v2",
+          "transition": "baja",
+          "msFromWrite": 1272.961,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v5",
+          "transition": "baja",
+          "msFromWrite": 1221.311,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v8",
+          "transition": "baja",
+          "msFromWrite": 1210.826,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v14",
+          "transition": "baja",
+          "msFromWrite": 1216.895,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v1",
+          "transition": "baja",
+          "msFromWrite": 1288.462,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6929da2fb019-v9",
+          "transition": "baja",
+          "msFromWrite": 1221.354,
+          "ok": true
+        }
+      ],
+      "vehicles": 16
+    }
+  },
+  "summary": {
+    "PASS": 1
+  }
+}

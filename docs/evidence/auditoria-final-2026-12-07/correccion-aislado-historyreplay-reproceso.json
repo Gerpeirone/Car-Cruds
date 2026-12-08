@@ -1,0 +1,49 @@
+{
+  "apply": true,
+  "generatedAt": "2026-12-07T23:37:08Z",
+  "report": {
+    "failedBefore": 4,
+    "inspected": 4,
+    "replayed": 1,
+    "discarded": 0,
+    "items": [
+      {
+        "eventId": "4fcddd30-c57a-4aa0-a7f2-313be2b93b18",
+        "reservationId": "b3cbb997-568a-4dec-9d72-3f70e2bf10ad",
+        "reason": "legacy",
+        "failedAt": "2026-12-07T22:11:36Z",
+        "attempts": 0,
+        "replays": 0,
+        "valid": true,
+        "action": "replayed"
+      },
+      {
+        "reason": "invalid_contract",
+        "lastError": "contract",
+        "failedAt": "2026-12-07T23:32:36Z",
+        "attempts": 1,
+        "replays": 0,
+        "valid": false,
+        "action": "kept-invalid"
+      },
+      {
+        "reason": "invalid_contract",
+        "lastError": "contract",
+        "failedAt": "2026-12-07T23:32:36Z",
+        "attempts": 1,
+        "replays": 0,
+        "valid": false,
+        "action": "kept-invalid"
+      },
+      {
+        "reason": "invalid_contract",
+        "lastError": "contract",
+        "failedAt": "2026-12-07T23:32:36Z",
+        "attempts": 1,
+        "replays": 0,
+        "valid": false,
+        "action": "kept-invalid"
+      }
+    ]
+  }
+}

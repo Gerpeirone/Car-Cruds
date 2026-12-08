@@ -1,0 +1,42 @@
+{
+  "apply": true,
+  "generatedAt": "2026-12-07T23:37:11Z",
+  "report": {
+    "failedBefore": 3,
+    "inspected": 3,
+    "replayed": 0,
+    "discarded": 3,
+    "items": [
+      {
+        "reason": "invalid_contract",
+        "lastError": "contract",
+        "failedAt": "2026-12-07T23:32:36Z",
+        "attempts": 1,
+        "replays": 0,
+        "valid": false,
+        "action": "discarded-invalid",
+        "discardedBodyBytes": 43
+      },
+      {
+        "reason": "invalid_contract",
+        "lastError": "contract",
+        "failedAt": "2026-12-07T23:32:36Z",
+        "attempts": 1,
+        "replays": 0,
+        "valid": false,
+        "action": "discarded-invalid",
+        "discardedBodyBytes": 126
+      },
+      {
+        "reason": "invalid_contract",
+        "lastError": "contract",
+        "failedAt": "2026-12-07T23:32:36Z",
+        "attempts": 1,
+        "replays": 0,
+        "valid": false,
+        "action": "discarded-invalid",
+        "discardedBodyBytes": 75
+      }
+    ]
+  }
+}

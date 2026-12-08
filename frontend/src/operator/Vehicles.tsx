@@ -8,7 +8,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Plus, Search } from "lucide-react";
-import { money, validID } from "../domain";
+import { money, validID, parseVehicleYear, vehicleYearMax } from "../domain";
 import type { Vehicle, VehiclePage } from "../domain";
 import { ApiError } from "../api";
 import {
@@ -32,10 +32,13 @@ const isPage = (p: VehiclePage) =>
   Array.isArray(p.items) &&
   p.items.every(isVehicle) &&
   Number.isSafeInteger(p.total);
+const vehicleCreatedMessage =
+  "Vehículo registrado. La ficha ya está guardada; puede demorar en aparecer en el buscador mientras se actualiza el índice.";
+
 export function Fleet() {
   const [params, setParams] = useSearchParams();
   const [brand, setBrand] = useState(params.get("brand") || "");
-  const { call } = useOperator();
+  const { call, role } = useOperator();
   const command = useCommand();
   const [reindex, setReindex] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -77,10 +80,12 @@ export function Fleet() {
   return (
     <>
       <Heading title="La flota, a punto.">
-        <Link className="button" to="/operador/flota/nuevo">
-          <Plus size={17} />
-          Registrar vehículo
-        </Link>
+        {role === "admin" && (
+          <Link className="button" to="/operador/flota/nuevo">
+            <Plus size={17} />
+            Registrar vehículo
+          </Link>
+        )}
       </Heading>
       <form
         className="operator-toolbar"
@@ -112,14 +117,16 @@ export function Fleet() {
             <option value="price_desc">Mayor tarifa</option>
           </select>
         </label>
-        <Action
-          type="button"
-          className="secondary"
-          busy={command.busy}
-          onClick={() => void rebuild()}
-        >
-          Actualizar índice
-        </Action>
+        {role === "admin" && (
+          <Action
+            type="button"
+            className="secondary"
+            busy={command.busy}
+            onClick={() => void rebuild()}
+          >
+            Actualizar índice
+          </Action>
+        )}
       </form>
       <p className="field-hint operator-hint">
         Incluye vehículos activos e inactivos. Desactivar un auto conserva sus
@@ -153,9 +160,12 @@ export function Fleet() {
                     <th>Características</th>
                     <th>Tarifa diaria</th>
                     <th>Estado</th>
-                    <th>
-                      <span className="sr-only">Acciones</span>
-                    </th>
+                    <th>Reserva</th>
+                    {role === "admin" && (
+                      <th>
+                        <span className="sr-only">Acciones</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -186,12 +196,23 @@ export function Fleet() {
                       </td>
                       <td>
                         <Link
-                          className="text-button"
-                          to={`/operador/flota/${v.vehicleId}`}
+                          to={
+                            "/operador/reservas/nueva?vehicleId=" + v.vehicleId
+                          }
                         >
-                          Editar <ArrowUpRight size={15} />
+                          Reservar para un cliente
                         </Link>
                       </td>
+                      {role === "admin" && (
+                        <td>
+                          <Link
+                            className="text-button"
+                            to={`/operador/flota/${v.vehicleId}`}
+                          >
+                            Editar <ArrowUpRight size={15} />
+                          </Link>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -199,7 +220,7 @@ export function Fleet() {
               {!data.items.length && (
                 <div className="empty-state">
                   <h2>No hay vehículos con esa marca.</h2>
-                  <p>Probá otro filtro o registrá un vehículo.</p>
+                  <p>Probá otro filtro.</p>
                 </div>
               )}
             </div>
@@ -284,7 +305,7 @@ export function VehicleEditor({
   const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
   const [error, setError] = useState<unknown>();
   const [success, setSuccess] = useState(() =>
-    location.state?.vehicleCreated ? "Vehículo registrado." : "",
+    location.state?.vehicleCreated ? vehicleCreatedMessage : "",
   );
   const [unknown, setUnknown] = useState(false);
   const command = useCommand();
@@ -299,6 +320,14 @@ export function VehicleEditor({
         seats: String(data.seats),
         rate: (data.dailyRateMinor / 100).toFixed(2),
         active: data.active,
+      });
+      setDetails({
+        plate: data.plate ?? "",
+        year: data.year ? String(data.year) : "",
+        mileage: String(data.mileage ?? 0),
+        color: data.color ?? "",
+        fuel: data.fuel ?? "",
+        description: data.description ?? "",
       });
       setUnknown(false);
       setLoadedVersion(data.version);
@@ -332,14 +361,11 @@ export function VehicleEditor({
           dailyRateMinor: parseRate(form.rate),
           currency: "ARS",
           active: form.active,
-          ...(creating
-            ? {
-                ...details,
-                plate: details.plate.trim().toUpperCase(),
-                year: Number(details.year),
-                mileage: Number(details.mileage),
-              }
-            : { version: data?.version }),
+          ...details,
+          plate: details.plate.trim().toUpperCase(),
+          year: parseVehicleYear(details.year, creating || !!details.plate),
+          mileage: Number(details.mileage),
+          ...(creating ? {} : { version: data?.version, updateDetails: true }),
         };
         const result = checked(
           await call<Vehicle>(
@@ -357,7 +383,7 @@ export function VehicleEditor({
           throw new ApiError(0, "INVALID_RESPONSE");
         if (creating) {
           if (accountFlow) {
-            setSuccess("Vehículo registrado.");
+            setSuccess(vehicleCreatedMessage);
             setForm(initial());
             setDetails({
               plate: "",
@@ -375,7 +401,7 @@ export function VehicleEditor({
             state: { vehicleCreated: true },
           });
         } else reload();
-        setSuccess(creating ? "Vehículo registrado." : "Ficha actualizada.");
+        setSuccess(creating ? vehicleCreatedMessage : "Ficha actualizada.");
       } catch (err) {
         setError(err);
         if (uncertain(err)) setUnknown(true);
@@ -435,7 +461,7 @@ export function VehicleEditor({
               required
             />
           </label>
-          {creating && (
+          {
             <>
               <label>
                 Patente
@@ -447,7 +473,8 @@ export function VehicleEditor({
                   pattern="([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})"
                   placeholder="AA123BB"
                   maxLength={7}
-                  required
+                  required={creating}
+                  disabled={!creating && !!data?.plate}
                 />
               </label>
               <label>
@@ -455,10 +482,11 @@ export function VehicleEditor({
                 <input
                   type="number"
                   min={1900}
-                  max={new Date().getFullYear() + 1}
+                  max={vehicleYearMax()}
+                  step={1}
                   value={details.year}
                   onChange={(e) => detail("year", e.target.value)}
-                  required
+                  required={creating || !!details.plate}
                 />
               </label>
               <label>
@@ -498,11 +526,11 @@ export function VehicleEditor({
                 <input
                   value={details.description}
                   onChange={(e) => detail("description", e.target.value)}
-                  maxLength={300}
+                  maxLength={1200}
                 />
               </label>
             </>
-          )}
+          }
           <label>
             Marca
             <input

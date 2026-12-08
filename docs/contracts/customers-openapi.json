@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Car Cruds — Clientes",
-    "version": "0.2.0",
+    "version": "0.4.0",
     "description": "Perfiles de conductor y cuentas personales con sesión. Los empleados se administran en otro servicio."
   },
   "servers": [
@@ -27,12 +27,13 @@
       "get": {
         "operationId": "listCustomers",
         "summary": "Listar perfiles de clientes",
-        "description": "Solo admin y service. Consulta PostgreSQL y devuelve hasta 200 perfiles, ordenados por id. No filtra por actividad; no ofrece parámetros de paginación ni búsqueda.",
+        "description": "ADMIN, EMPLOYEE y service. Página de hasta 50 perfiles ordenados por identificador, incluidos perfiles inactivos.",
         "tags": [
           "Clientes"
         ],
         "x-roles": [
           "admin",
+          "employee",
           "service"
         ],
         "responses": {
@@ -48,8 +49,7 @@
                     {
                       "id": "cli-001",
                       "name": "Persona ficticia de demostración",
-                      "active": true,
-                      "licenseValidUntil": "2030-12-31"
+                      "active": true
                     }
                   ]
                 }
@@ -98,7 +98,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página desde 1. Se admiten hasta 10000 páginas.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "example": 1
+          }
+        ]
       },
       "post": {
         "operationId": "createCustomer",
@@ -108,11 +122,12 @@
           "Clientes"
         ],
         "x-roles": [
-          "admin"
+          "admin",
+          "employee"
         ],
         "responses": {
           "201": {
-            "description": "Cliente persistido con su actividad y fecha de licencia.",
+            "description": "Cliente persistido con su nombre, estado y versión.",
             "content": {
               "application/json": {
                 "schema": {
@@ -121,8 +136,7 @@
                 "example": {
                   "id": "cli-001",
                   "name": "Persona ficticia de demostración",
-                  "active": true,
-                  "licenseValidUntil": "2030-12-31"
+                  "active": true
                 }
               }
             }
@@ -209,8 +223,7 @@
               "example": {
                 "id": "cli-001",
                 "name": "Persona ficticia de demostración",
-                "active": true,
-                "licenseValidUntil": "2030-12-31"
+                "active": true
               }
             }
           }
@@ -239,6 +252,7 @@
         ],
         "x-roles": [
           "admin",
+          "employee",
           "client",
           "service"
         ],
@@ -253,8 +267,7 @@
                 "example": {
                   "id": "cli-001",
                   "name": "Persona ficticia de demostración",
-                  "active": true,
-                  "licenseValidUntil": "2030-12-31"
+                  "active": true
                 }
               }
             }
@@ -330,6 +343,85 @@
             }
           }
         }
+      },
+      "put": {
+        "operationId": "updateCustomerProfile",
+        "summary": "Actualizar perfil y estado",
+        "description": "ADMIN y EMPLOYEE. Requiere la versión leída. Un conflicto exige recargar el perfil.",
+        "tags": [
+          "Clientes"
+        ],
+        "x-roles": [
+          "admin",
+          "employee"
+        ],
+        "security": [
+          {
+            "AccountCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada con los datos persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                },
+                "example": {
+                  "id": "cli-001",
+                  "name": "Cliente",
+                  "active": true,
+                  "version": 2
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol carece de permiso para esta operación."
+          },
+          "409": {
+            "description": "El perfil o rol cambió, o se intentó quitar el último administrador."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "active",
+                  "version"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "example": {
+                "name": "Cliente",
+                "active": true,
+                "version": 1
+              }
+            }
+          }
+        }
       }
     },
     "/v1/auth/register": {
@@ -376,7 +468,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible, o acceso momentáneamente ocupado (`AUTH_BUSY`, con `Retry-After`).",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes. AUTH_BUSY indica capacidad de autenticación ocupada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -409,9 +501,6 @@
           },
           "403": {
             "description": "Origen de solicitud rechazado."
-          },
-          "500": {
-            "description": "Error interno sin información sensible."
           }
         },
         "requestBody": {
@@ -545,7 +634,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible, o acceso momentáneamente ocupado (`AUTH_BUSY`, con `Retry-After`).",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes. AUTH_BUSY indica capacidad de autenticación ocupada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -566,9 +655,6 @@
           },
           "403": {
             "description": "Origen de solicitud rechazado."
-          },
-          "500": {
-            "description": "Error interno sin información sensible."
           }
         },
         "requestBody": {
@@ -613,7 +699,9 @@
           "Clientes"
         ],
         "x-roles": [
-          "client"
+          "client",
+          "employee",
+          "admin"
         ],
         "security": [
           {
@@ -635,7 +723,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible.",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -646,9 +734,6 @@
           },
           "403": {
             "description": "Origen de solicitud rechazado."
-          },
-          "500": {
-            "description": "Error interno sin información sensible."
           }
         }
       }
@@ -662,7 +747,9 @@
           "Clientes"
         ],
         "x-roles": [
-          "client"
+          "client",
+          "employee",
+          "admin"
         ],
         "security": [
           {
@@ -728,7 +815,7 @@
             }
           },
           "503": {
-            "description": "Persistencia no disponible.",
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -774,8 +861,8 @@
           "403": {
             "description": "Origen de solicitud rechazado."
           },
-          "500": {
-            "description": "Error interno sin información sensible."
+          "503": {
+            "description": "Servicio de cuentas temporalmente no disponible (SERVICE_UNAVAILABLE). No invalida ni elimina las cookies existentes."
           }
         },
         "requestBody": {
@@ -794,6 +881,175 @@
         "x-roles": [
           "public"
         ]
+      }
+    },
+    "/v1/admin/accounts": {
+      "get": {
+        "operationId": "listAccountRoles",
+        "summary": "Listar cuentas de acceso",
+        "description": "Solo ADMIN. Hasta 50 cuentas por página, sin hashes ni secretos.",
+        "tags": [
+          "Clientes"
+        ],
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "AccountCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada con los datos persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Account"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "12345678-1234-4234-8234-123456789012",
+                      "firstName": "Ana",
+                      "lastName": "Prueba",
+                      "email": "ana@example.test",
+                      "role": "employee"
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 50
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol carece de permiso para esta operación."
+          },
+          "409": {
+            "description": "El perfil o rol cambió, o se intentó quitar el último administrador."
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página desde 1. Se admiten hasta 10000 páginas.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "example": 1
+          }
+        ]
+      }
+    },
+    "/v1/admin/accounts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Identificador de cuenta registrado.",
+          "schema": {
+            "type": "string"
+          },
+          "example": "12345678-1234-4234-8234-123456789012"
+        }
+      ],
+      "put": {
+        "operationId": "updateAccountRole",
+        "summary": "Asignar rol de acceso",
+        "description": "Solo ADMIN. expectedRole evita sobreescritura concurrente. Se conserva al menos un administrador. El cambio se aplica al renovar el JWT o volver a ingresar. El registro laboral es independiente.",
+        "tags": [
+          "Clientes"
+        ],
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "AccountCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada con los datos persistidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "12345678-1234-4234-8234-123456789012",
+                  "firstName": "Ana",
+                  "lastName": "Prueba",
+                  "email": "ana@example.test",
+                  "role": "employee"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol carece de permiso para esta operación."
+          },
+          "409": {
+            "description": "El perfil o rol cambió, o se intentó quitar el último administrador."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role",
+                  "expectedRole"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "employee",
+                      "client"
+                    ]
+                  },
+                  "expectedRole": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "employee",
+                      "client"
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "expectedRole": "client",
+                "role": "employee"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -857,29 +1113,22 @@
             "type": "boolean",
             "description": "Estado administrativo del perfil. Se conserva el bloqueo de perfiles inactivos."
           },
-          "licenseValidUntil": {
-            "type": "string",
-            "description": "YYYY-MM-DD cuando la licencia está registrada. Cadena vacía para cuentas sin licencia verificada. Se exige licencia al retirar el vehículo.",
-            "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
-          },
-          "registeredAccount": {
-            "type": "boolean",
-            "readOnly": true,
-            "description": "La identidad está asociada a una cuenta persistida. Permite reservar con sesión personal sin habilitación manual previa."
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versión necesaria para actualizar sin sobrescribir cambios concurrentes."
           }
         },
         "required": [
           "id",
           "name",
-          "active",
-          "licenseValidUntil"
+          "active"
         ],
         "additionalProperties": false,
         "example": {
           "id": "cli-001",
           "name": "Persona ficticia de demostración",
-          "active": true,
-          "licenseValidUntil": "2030-12-31"
+          "active": true
         }
       },
       "CustomerList": {

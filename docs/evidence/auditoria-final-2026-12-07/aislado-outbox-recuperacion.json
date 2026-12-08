@@ -1,0 +1,49 @@
+{
+  "startedAtUtc": "2026-12-07T22:11:07Z",
+  "finishedAtUtc": "2026-12-07T22:11:24Z",
+  "gateway": "http://127.0.0.1:62604",
+  "project": "cc-final-audit-20261207",
+  "run": "b0a23b54b647",
+  "revision": "c3b50af",
+  "scenarios": [
+    "outbox-recovery",
+    "consumer-stall"
+  ],
+  "checks": [
+    {
+      "scenario": "outbox-recovery",
+      "name": "devolucion_aceptada_con_broker_detenido",
+      "status": "PASS",
+      "expected": "outbox=1",
+      "observed": "outbox=1",
+      "detail": {
+        "reservationId": "2545ff28-feab-466d-b3d8-8f20ed4b1568"
+      }
+    },
+    {
+      "scenario": "outbox-recovery",
+      "name": "evento_pendiente_sin_publicar",
+      "status": "PASS",
+      "expected": "published_at nulo e historial ausente",
+      "observed": "publicados=0 historial=0"
+    },
+    {
+      "scenario": "outbox-recovery",
+      "name": "publicacion_y_aplicacion_tras_recuperar_broker",
+      "status": "PASS",
+      "expected": "publicado, inbox=1 e historial=1",
+      "observed": "publicados=1 inbox=1 historial=1; desdeInicioBrokerMs=9246 desdeSaludMs=1611 brokerDetenidoMs=5747"
+    },
+    {
+      "scenario": "consumer-stall",
+      "name": "ejecución",
+      "status": "FAIL",
+      "expected": "escenario completo",
+      "observed": "broker local no disponible"
+    }
+  ],
+  "summary": {
+    "FAIL": 1,
+    "PASS": 3
+  }
+}

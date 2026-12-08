@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { ApiError, errorMessage, request } from "./api";
+import OperatorApp from "./operator/OperatorApp";
 import CarArt from "./CarArt";
 import "./account.css";
 
@@ -34,7 +35,7 @@ export function AccountPortal({
 }: {
   catalog: (account: Account, expire: () => void) => ReactNode;
 }) {
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const [account, setAccount] = useState<Account | null>();
   const [error, setError] = useState("");
@@ -52,9 +53,12 @@ export function AccountPortal({
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setAccount((current) => (current === undefined ? null : current));
-        if (!(err instanceof ApiError && err.status === 401))
+        if (err instanceof ApiError && err.status === 401) {
+          setAccount(null);
+          setError("");
+        } else {
           setError(errorMessage(err));
+        }
       });
     return () => controller.abort();
   }, [reload]);
@@ -76,7 +80,39 @@ export function AccountPortal({
       setLoggingOut(false);
     }
   }
-  if (form && account) return <Navigate to="/panel" replace />;
+  const panelFor = (value: Account) =>
+    value.role === "client" ? "/panel" : "/operador";
+  const afterLogin = (value: Account) =>
+    typeof state?.from === "string" &&
+    /^\/operador(?:[/?]|$)/.test(state.from) &&
+    value.role !== "client"
+      ? state.from
+      : panelFor(value);
+  if (form && account) return <Navigate to={afterLogin(account)} replace />;
+  if (pathname === "/panel" && account && account.role !== "client")
+    return <Navigate to="/operador" replace />;
+  if (account === undefined && error)
+    return (
+      <main className="account-layout" id="contenido">
+        <section className="account-card">
+          <h1>No pudimos verificar tu sesión</h1>
+          <p role="alert">{error}</p>
+          <p>
+            La verificación está temporalmente no disponible. Volvé a intentar
+            cuando se restablezca el servicio.
+          </p>
+          <button
+            className="button"
+            onClick={() => {
+              setError("");
+              setReload((value) => value + 1);
+            }}
+          >
+            Volver a intentar
+          </button>
+        </section>
+      </main>
+    );
   if (!form && pathname !== "/" && account === undefined)
     return (
       <main className="account-layout">
@@ -84,7 +120,27 @@ export function AccountPortal({
       </main>
     );
   if (!form && pathname !== "/" && account === null && !error)
-    return <Navigate to="/iniciar-sesion" replace />;
+    return (
+      <Navigate
+        to="/iniciar-sesion"
+        state={{ from: pathname + search }}
+        replace
+      />
+    );
+  if (/^\/operador(?:\/|$)/.test(pathname) && account) {
+    if (account.role !== "admin" && account.role !== "employee")
+      return <Navigate to="/acceso-denegado" replace />;
+    return (
+      <OperatorApp
+        key={account.id}
+        accountID={account.id}
+        role={account.role}
+        expire={expire}
+        logout={logout}
+        error={error}
+      />
+    );
+  }
   return (
     <div className="account-page">
       <a href="#contenido" className="skip-link">
@@ -102,14 +158,12 @@ export function AccountPortal({
         <nav aria-label="Cuenta">
           {account ? (
             <>
-              <Link to="/panel">Panel</Link>
+              <Link to={panelFor(account)}>Panel</Link>
               <Link to="/catalogo">Catálogo</Link>
               <Link to="/cuenta/mis-alquileres">Mis alquileres</Link>
-              {account.role !== "client" && (
-                <Link to="/flota/alta">Registrar vehículo</Link>
-              )}
+              <Link to="/cuenta/reservas/consultar">Consultar reserva</Link>
               {account.role === "admin" && (
-                <Link to="/operador">Administración</Link>
+                <Link to="/flota/alta">Registrar vehículo</Link>
               )}
               <span className="account-name">{account.firstName}</span>
               <Link to="/perfil">Mi perfil</Link>
@@ -156,7 +210,7 @@ export function AccountPortal({
             onLogin={(value) => {
               setError("");
               setAccount(value);
-              navigate("/panel", {
+              navigate(afterLogin(value), {
                 replace: true,
                 state: { created: registration },
               });
@@ -189,9 +243,6 @@ export function AccountPortal({
                 Para explorar el catálogo y alquilar necesitás iniciar sesión.
               </p>
             )}
-            <Link className="account-alternate" to="/acceso">
-              Ya tengo una credencial de alquiler
-            </Link>
           </section>
           <div className="account-visual">
             <CarArt hero />
@@ -206,19 +257,9 @@ export function AccountPortal({
               </p>
             )}
             <h1>Hola, {account.firstName}</h1>
-            <p>
-              {account.role === "client"
-                ? "Consultá la flota y administrá tus alquileres."
-                : "Administrá los vehículos de la flota."}
-            </p>
-            <Link
-              className="button"
-              to={account.role === "client" ? "/catalogo" : "/flota/alta"}
-            >
-              {account.role === "client"
-                ? "Explorar el catálogo"
-                : "Registrar vehículo"}{" "}
-              <ArrowRight size={18} />
+            <p>Consultá la flota y administrá tus alquileres.</p>
+            <Link className="button" to="/catalogo">
+              Explorar el catálogo <ArrowRight size={18} />
             </Link>
           </section>
           <div className="account-visual">
@@ -227,7 +268,7 @@ export function AccountPortal({
         </main>
       ) : account &&
         (pathname === "/acceso-denegado" ||
-          (pathname === "/flota/alta" && account.role === "client")) ? (
+          (pathname === "/flota/alta" && account.role !== "admin")) ? (
         <main className="account-layout" id="contenido">
           <section className="account-card">
             <h1>Acceso denegado</h1>

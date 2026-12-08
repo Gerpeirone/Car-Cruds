@@ -1,0 +1,10 @@
+2026-12-07 19:04:25.843 UTC [55] ERROR:  deadlock detected
+2026-12-07 19:04:25.843 UTC [55] DETAIL:  Process 55 waits for ShareLock on transaction 1034; blocked by process 56.
+	Process 56 waits for ShareLock on transaction 1036; blocked by process 55.
+	Process 55: INSERT INTO rental_agenda(id,reservation_id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$1,$2,$3::date,$4::date,'RESERVATION')
+	Process 56: INSERT INTO rental_agenda(id,reservation_id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$1,$2,$3::date,$4::date,'RESERVATION')
+2026-12-07 19:04:25.843 UTC [55] HINT:  See server log for query details.
+2026-12-07 19:04:25.843 UTC [55] CONTEXT:  while checking exclusion constraint on tuple (0,10) in relation "rental_agenda"
+2026-12-07 19:04:25.843 UTC [55] STATEMENT:  INSERT INTO rental_agenda(id,reservation_id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$1,$2,$3::date,$4::date,'RESERVATION')
+2026-12-07 19:04:26.425 UTC [55] ERROR:  conflicting key value violates exclusion constraint "rental_no_overlap"
+2026-12-07 19:04:26.425 UTC [55] DETAIL:  Key (vehicle_id, period)=(proof-79052fd8128a-v1, [2026-12-17,2026-12-19)) conflicts with existing key (vehicle_id, period)=(proof-79052fd8128a-v1, [2026-12-17,2026-12-19)).

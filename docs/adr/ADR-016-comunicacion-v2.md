@@ -1,5 +1,7 @@
 # ADR-016 — Comunicación entre servicios, revisión 2
 
+> **Auditoría final — 07/12/2026:** tres reentregas del mismo evento y otro `eventId` para la misma devolución conservaron una sola entrada de historial y no afectaron la DLQ. La política de tres intentos seguida de DLQ carece de alerta y de reproceso: una demora transitoria de almacenamiento deja el historial sin escribir. Requiere decisión del equipo; ver [auditoría final](../AUDITORIA-FINAL.md). **Resuelto el mismo día** por la [revisión de reintentos diferidos](#revisión--7-de-diciembre-de-2026-reintentos-diferidos-del-historial), autorizada por el equipo.
+
 > **Complemento vigente — 23/10/2026:** [ADR-019](ADR-019-consumo-turnos-socios.md) actualiza el tramo HTTP clínico a Turnos para socios 1.0.0, con clave privada, idempotencia persistida y recuperación explícita. Las notas de migración pendiente siguientes pertenecen al corte anterior; el resto de la comunicación interna y los eventos se conserva.
 
 > **Revisión de alcance — 23/10/2026:** [ADR-018](ADR-018-empleados-sin-candidatos.md) retira candidatos y limita nuevas vinculaciones, intenciones y primer envío de turnos a empleados activos; conserva historia y seguimiento previo de inactivos. Los cuerpos y resultados siguientes mantienen sus fechas históricas. Los contratos propios actuales son personal/gimnasio 0.3.0 y clínica 0.2.0; la lista y membresías del gimnasio no cambian. La migración al contrato Turnos para socios publicado posteriormente por el hospital queda pendiente.
@@ -7,8 +9,8 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D5: comunicación |
-| Versión documental | 0.3 |
-| Fecha | 14 de octubre de 2026 |
+| Versión documental | 0.4 |
+| Fecha | 7 de diciembre de 2026 (revisión de reintentos del historial) |
 | Estado | Comunicación propia implementada; acuerdos externos pendientes |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 | Sustituye | [ADR-005](ADR-005-comunicacion.md) |
@@ -58,6 +60,43 @@ Se aceptan consistencia eventual en lecturas derivadas y operación del broker/r
 
 El recorrido HTTP por gateway/LB fue verificado con autorizaciones y deadlines. Alquileres aplica máximo 1 s por validación interna de confirmación y conserva respuesta idempotente en PostgreSQL. RabbitMQ transporta VehicleChanged.v1 y RentalCompleted.v1 mediante outbox, mensajes persistentes y confirmación del publicador; ACK se realiza después del efecto. La finalización publicó el evento y produjo un único inbox/historial real en Clientes. No se emite un evento de reserva sin consumidor. El ensayo de detención de RabbitMQ conservó un cambio en MongoDB y permitió observarlo en Solr al recuperar el broker. El mensaje incompatible propio terminó en la cola de fallidos de Clientes; el reproceso de negocios y la política propuesta de esperas/reintentos requieren validación adicional. Los adaptadores externos y la propagación de traza por AMQP siguen pendientes; los presupuestos externos solo se fijarán con el contrato. Ver [POSTMORTEM](../POSTMORTEM.md).
 
+## Revisión — 7 de diciembre de 2026: reintentos diferidos del historial
+
+### Contexto
+
+La sección 2 proponía reintentos con espera creciente, cola de fallidos con alerta y reproceso controlado. La implementación de Clientes hacía tres intentos inmediatos de 1 s (esperas de 100, 200 y 300 ms; ≈ 3,6 s en total) y luego rechazaba el mensaje hacia `customers.rental-history.failed`. La auditoría final demostró que un bloqueo de 5 s del almacenamiento enviaba a la cola de fallidos un `RentalCompleted.v1` válido. El outbox de Alquileres ya figuraba publicado, no existía alerta ni reproceso y el historial quedaba sin escribir de forma silenciosa.
+
+### Decisión
+
+1. **Clasificación.** Un mensaje fuera del contrato (`invalid_contract`) o un error de datos o integridad de PostgreSQL (SQLSTATE clases 22 y 23, por ejemplo un cliente inexistente: `permanent_storage`) no puede resolverse reintentando y va directamente a la cola de fallidos. Cualquier otra falla (conexión, tiempo agotado, base que no admite conexiones, bloqueos, reinicio o configuración) se trata como transitoria.
+2. **Un intento por entrega y reintento diferido.** Cada entrega ejecuta un solo intento con plazo de 2 s. Ante una falla transitoria, el consumidor publica una copia persistente en una cola de espera `customers.rental-history.retry.<ms>`, con TTL propio y destino de expiración en la cola principal. Registra `x-carcruds-attempts` y el código del error, espera la confirmación del broker y recién entonces confirma el original. No hay esperas dentro del proceso, reencolado inmediato ni ciclos de reintento que consuman CPU o conexiones.
+3. **Política acotada.** Por defecto, esperas de 5 s, 15 s, 30 s, 1 min, 2 min y 5 min: siete intentos en unos 9 minutos. `HISTORY_RETRY_DELAYS` la ajusta con 1 a 10 esperas de entre 1 s y 1 h. El nombre de cada cola incluye su espera, de modo que un cambio de política declara colas nuevas en lugar de entrar en conflicto con las existentes. Las colas principal y de fallidos conservan los argumentos originales.
+4. **Cola de fallidos durable con motivo.** Al agotarse la política, el mensaje se publica en la cola de fallidos con `x-carcruds-failure-reason`, `x-carcruds-attempts`, `x-carcruds-last-error` y `x-carcruds-failed-at`, sin contenido sensible adicional. Allí queda hasta una decisión explícita.
+5. **Observabilidad.** Métricas `customers_history_messages_total{outcome}`, `customers_history_dead_letters_total{reason}`, `customers_history_queue_messages{queue=main|retry|failed}` y `customers_history_consumer_up`. Alertas `HistorialMensajesFallidos`, `HistorialReintentosAgotados` (crítica), `HistorialReintentosPendientes` y `ConsumidorHistorialDesconectado`, con paneles en el tablero de Grafana.
+6. **Reproceso seguro.** `go run ./cmd/historyreplay` inspecciona sin cambios por defecto. Con `-apply`, reenvía a la cola principal los mensajes válidos seleccionados (`-event-id`), con el contador de intentos reiniciado y `x-carcruds-replays` incrementado, y confirma cada copia antes de retirar el original. Los mensajes fuera del contrato nunca se reprocesan; solo se retiran con `-apply -discard-invalid -output`, que guarda su contenido. Solo admite un broker de loopback, salvo `-allow-remote` explícito.
+7. **Idempotencia.** `customer_inbox` (por `eventId`) y la unicidad de `customer_rental_history.reservation_id` conservan una sola entrada por devolución ante duplicados de broker, una caída entre la copia y la confirmación, reprocesos repetidos o eventos distintos de la misma devolución.
+
+### Alternativas evaluadas
+
+| Alternativa | Motivo para no adoptarla sola |
+| --- | --- |
+| Ampliar los intentos en proceso | Retiene la entrega y el prefetch durante la caída y sigue perdiendo el evento si la caída supera el total |
+| Reencolar con `Nack(requeue)` | Reintento inmediato sin espera: ciclo caliente mientras la base está caída |
+| Conservar la política y agregar solo alerta y reproceso | Convierte cada demora breve en una intervención manual |
+| Plugin de mensajes demorados de RabbitMQ | Dependencia adicional de infraestructura; las colas con TTL y destino de expiración son nativas |
+| Cola de espera única con TTL por mensaje | RabbitMQ expira solo por la cabeza de la cola: una espera larga bloquearía a las cortas |
+
+### Consecuencias
+
+- Una caída del almacenamiento de Clientes menor que la política (≈ 9 min) se recupera sola; una mayor queda visible y durable hasta el reproceso.
+- El historial puede retrasarse hasta la siguiente espera programada (como máximo 5 min) después de restaurado el almacenamiento.
+- Se agregan seis colas durables y una herramienta de operación. Durante un reintento, el orden de los eventos de distintas devoluciones puede variar; el historial no depende del orden.
+- Un mensaje inválido retirado con `-discard-invalid` deja de estar en el broker; su contenido queda en el informe local de la herramienta.
+
+### Evidencia
+
+Pruebas unitarias de clasificación, política y encabezados, más `TestRealBrokerHistoryRetryDeadLetterAndReplay` contra RabbitMQ y PostgreSQL reales. Ensayos en el entorno aislado: bloqueo de 5 s, caídas de 10 s y 75 s de la base `customers`, mensajes inválidos, agotamiento con política corta y reproceso, y activación y recuperación de alertas. Resultados en la [auditoría final](../AUDITORIA-FINAL.md#15-correcciones-autorizadas-del-7-de-diciembre).
+
 ## 5. Referencias e historial
 
 Material en `clases.zip`: `teoria/04-comunicacion-asincrona.md`, `teoria/06-gateway-lb-discovery.md`, `teoria/07-resiliencia.md` y `practica/clase-4-rabbitmq.md`. [D9](ADR-009-consumo-clinica.md), [D10](ADR-010-resiliencia.md), [D12](ADR-012-balanceo-carga.md).
@@ -66,6 +105,7 @@ Material en `clases.zip`: `teoria/04-comunicacion-asincrona.md`, `teoria/06-gate
 | --- | --- | --- |
 | 0.2 | 10 de octubre de 2026 | Actualiza integración administrativa, destino externo y ruta balanceada |
 | 0.3 | 14 de octubre de 2026 | Registra implementación propia, evidencia local y pendientes externos |
+| 0.4 | 7 de diciembre de 2026 | Reintentos diferidos del historial, cola de fallidos con motivo, alertas y reproceso |
 
 
 ## Revisión de alcance — 11 de octubre de 2026

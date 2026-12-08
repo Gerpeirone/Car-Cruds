@@ -1,0 +1,74 @@
+{
+  "startedAtUtc": "2026-12-07T22:41:38Z",
+  "finishedAtUtc": "2026-12-07T22:41:43Z",
+  "gateway": "http://127.0.0.1:64591",
+  "run": "53a9ba88f7bc",
+  "scenarios": [
+    "history",
+    "duplicates"
+  ],
+  "checks": [
+    {
+      "scenario": "history",
+      "name": "devolucion_repetida_un_evento_outbox",
+      "status": "PASS",
+      "expected": "1 RentalCompleted.v1 en outbox",
+      "observed": "outbox=1",
+      "detail": {
+        "reservationId": "b775a359-e47b-42f8-ac59-e2f5ebefd368"
+      }
+    },
+    {
+      "scenario": "history",
+      "name": "outbox_publicado",
+      "status": "PASS",
+      "expected": "published_at definido",
+      "observed": "publicados=1"
+    },
+    {
+      "scenario": "history",
+      "name": "inbox_un_registro",
+      "status": "PASS",
+      "expected": "1 event_id en inbox",
+      "observed": "inbox=1"
+    },
+    {
+      "scenario": "history",
+      "name": "historial_una_entrada_por_devolucion",
+      "status": "PASS",
+      "expected": "1 entrada",
+      "observed": "historial=1; observadoEnMs=317",
+      "detail": {
+        "eventId": "03f2a789-3a5f-4484-be28-c6d60456c28e"
+      }
+    },
+    {
+      "scenario": "duplicates",
+      "name": "mismo_evento_tres_reentregas",
+      "status": "PASS",
+      "expected": "inbox conserva 1 registro del eventId original",
+      "observed": "inbox=1",
+      "detail": {
+        "eventId": "03f2a789-3a5f-4484-be28-c6d60456c28e",
+        "reservationId": "b775a359-e47b-42f8-ac59-e2f5ebefd368"
+      }
+    },
+    {
+      "scenario": "duplicates",
+      "name": "evento_distinto_misma_devolucion",
+      "status": "PASS",
+      "expected": "historial conserva 1 entrada con el evento original",
+      "observed": "historial=1 eventoHistorial=original:true inboxVariante=1"
+    },
+    {
+      "scenario": "duplicates",
+      "name": "duplicados_sin_DLQ",
+      "status": "PASS",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=0 después=0"
+    }
+  ],
+  "summary": {
+    "PASS": 7
+  }
+}

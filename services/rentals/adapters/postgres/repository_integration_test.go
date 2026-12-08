@@ -21,7 +21,7 @@ func (d *fixtureDeps) Get(context.Context, string) (domain.Customer, error) {
 	if d.unavailable {
 		return domain.Customer{}, errors.New("offline")
 	}
-	return domain.Customer{ID: "cli-001", Active: true, LicenseValidUntil: "2099-12-31"}, nil
+	return domain.Customer{ID: "cli-001", Active: true}, nil
 }
 func (d *fixtureDeps) Quote(context.Context, string) (domain.Quote, error) {
 	if d.unavailable {
@@ -166,6 +166,115 @@ func TestRealPostgresConcurrentSameKeyReturnsOneDurableResponse(t *testing.T) {
 	}
 	if seen != count || reservations != 1 || keys != 1 {
 		t.Fatalf("responses=%d reservations=%d keys=%d", seen, reservations, keys)
+	}
+}
+
+// Concurrent inserts checked by the same GiST exclusion constraint can form
+// deadlock cycles that PostgreSQL resolves one per deadlock_timeout (1 s). With
+// enough contenders the queue exceeded the 5 s request budget and every request,
+// including the winner, failed as unavailable. Each request keeps that budget.
+func TestRealPostgresManyConcurrentReservationsResolveAsConflicts(t *testing.T) {
+	pool := testPool(t)
+	deps := &fixtureDeps{}
+	svc := service(pool, deps)
+	request := input()
+	const count = 32
+	for round := 0; round < 20; round++ {
+		request.VehicleID = "auto-race-" + platform.UUID()[:8]
+		start := make(chan struct{})
+		results := make(chan application.Result, count)
+		failures := make(chan error, count)
+		var wg sync.WaitGroup
+		began := time.Now()
+		for i := 0; i < count; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				result, err := svc.Create(ctx, adminActor, platform.UUID(), request)
+				if err != nil {
+					failures <- err
+				} else {
+					results <- result
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+		close(results)
+		close(failures)
+		unavailable := 0
+		for range failures {
+			unavailable++
+		}
+		winners, conflicts := 0, 0
+		for result := range results {
+			switch {
+			case result.Reservation != nil:
+				winners++
+			case result.Problem != nil && result.Problem.Code == "VEHICLE_UNAVAILABLE":
+				conflicts++
+			default:
+				t.Errorf("unexpected result %+v", result)
+			}
+		}
+		if winners != 1 || conflicts != count-1 || unavailable != 0 {
+			t.Fatalf("round %d: winners=%d conflicts=%d unavailable=%d elapsed=%s", round, winners, conflicts, unavailable, time.Since(began))
+		}
+	}
+}
+
+// The agenda lock is per vehicle: while one vehicle's lock is held, a
+// reservation for another vehicle commits, and the blocked one proceeds as
+// soon as the holder ends its transaction.
+func TestRealPostgresAgendaLockIsPerVehicle(t *testing.T) {
+	pool := testPool(t)
+	svc := service(pool, &fixtureDeps{})
+	ctx := context.Background()
+	blocked, free := input(), input()
+	blocked.VehicleID = "auto-lock-a-" + platform.UUID()[:8]
+	free.VehicleID = "auto-lock-b-" + platform.UUID()[:8]
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback(ctx)
+	if err = lockVehicleAgenda(ctx, holder, blocked.VehicleID); err != nil {
+		t.Fatal(err)
+	}
+	type outcome struct {
+		result application.Result
+		err    error
+		at     time.Duration
+	}
+	began := time.Now()
+	waiting := make(chan outcome, 1)
+	go func() {
+		work, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		result, err := svc.Create(work, adminActor, platform.UUID(), blocked)
+		waiting <- outcome{result, err, time.Since(began)}
+	}()
+	work, cancel := context.WithTimeout(ctx, 2*time.Second)
+	other, err := svc.Create(work, adminActor, platform.UUID(), free)
+	cancel()
+	if err != nil || other.Reservation == nil {
+		t.Fatalf("other vehicle must not wait: result=%+v err=%v", other, err)
+	}
+	select {
+	case got := <-waiting:
+		t.Fatalf("locked vehicle committed while its lock was held: %+v", got)
+	case <-time.After(300 * time.Millisecond):
+	}
+	released := time.Since(began)
+	if err = holder.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := <-waiting
+	if got.err != nil || got.result.Reservation == nil || got.at < released {
+		t.Fatalf("blocked vehicle after release: result=%+v err=%v at=%s released=%s", got.result, got.err, got.at, released)
 	}
 }
 
@@ -329,5 +438,35 @@ func TestRealPostgresOverduePickupAndCompletedOutbox(t *testing.T) {
 	}
 	if _, err = s.Pickup(ctx, adminActor, second.Reservation.ID); err != nil {
 		t.Fatal("return did not allow next pickup", err)
+	}
+}
+
+func TestMaintenanceRetryAndAgendaPersistence(t *testing.T) {
+	pool := testPool(t)
+	repo := &Repository{Pool: pool}
+	ctx := context.Background()
+	period := domain.Period{StartsOn: "2028-02-01", EndsOn: "2028-02-03", Days: 2}
+	const count = 8
+	results := make(chan error, count)
+	var group sync.WaitGroup
+	for i := 0; i < count; i++ {
+		group.Go(func() { _, err := repo.Maintenance(ctx, "maintenance-one", "vehicle-one", period); results <- err })
+	}
+	group.Wait()
+	close(results)
+	for err := range results {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := repo.ListMaintenance(ctx, "vehicle-one", 1)
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	if _, err = repo.Maintenance(ctx, "maintenance-one", "vehicle-two", period); err == nil {
+		t.Fatal("idempotency key reused with different vehicle")
+	}
+	if _, err = repo.Maintenance(ctx, "maintenance-two", "vehicle-one", period); err == nil {
+		t.Fatal("overlapping maintenance accepted")
 	}
 }

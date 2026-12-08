@@ -19,7 +19,8 @@ func Handler(service *Service) http.Handler {
 			respondError(w, err)
 			return
 		}
-		q.IncludeInactive = r.URL.Query().Get("includeInactive") == "true" && platform.PrincipalFrom(r.Context()).Role == "admin"
+		role := platform.PrincipalFrom(r.Context()).Role
+		q.IncludeInactive = r.URL.Query().Get("includeInactive") == "true" && (role == "admin" || role == "employee")
 		result, err := service.List(r.Context(), q)
 		if err != nil {
 			respondError(w, err)
@@ -71,7 +72,7 @@ func Handler(service *Service) http.Handler {
 		platform.WriteJSON(w, http.StatusOK, v)
 	})
 	mux.HandleFunc("POST /v1/vehicles", func(w http.ResponseWriter, r *http.Request) {
-		if !platform.RequireRole(w, r, "admin", "employee", "service") {
+		if !platform.RequireRole(w, r, "admin", "service") {
 			return
 		}
 		var input Input
@@ -141,6 +142,8 @@ func readQuery(r *http.Request) (Query, error) {
 }
 func respondError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, ErrInvalidYear):
+		platform.Error(w, 400, "INVALID_VEHICLE_YEAR", "El año de fabricación debe ser un entero entre 1900 y el año actual más uno, según America/Buenos_Aires.")
 	case errors.Is(err, ErrInvalid):
 		platform.Error(w, 400, "INVALID_VEHICLE", "Vehículo o consulta inválidos")
 	case errors.Is(err, ErrNotFound):

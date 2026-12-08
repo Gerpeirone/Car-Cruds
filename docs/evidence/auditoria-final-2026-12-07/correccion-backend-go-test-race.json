@@ -1,0 +1,14 @@
+{
+  "command": "go test -race -count=1 -timeout 900s -json ./...",
+  "environment": "Windows 11, Go 1.26.1; dependencias reales del proyecto aislado cc-final-audit-20261207 (PostgreSQL, MongoDB, Redis, Redis de presión dedicado, Solr y RabbitMQ con TEST_AMQP_URL)",
+  "revision": "508a803 + correcciones autorizadas (sin commit al momento de la ejecución)",
+  "tests": {
+    "pass": 262,
+    "skip": 1
+  },
+  "skipped": [
+    "integration/cliniccontract TestCarCrudsConsumesUnmodifiedHospitalAppointments"
+  ],
+  "buildIncident": "cmd/customers (sin pruebas) no compiló en la primera ejecución por falta de memoria del equipo (runtime: cannot allocate memory); repetido de forma aislada: compila con -race, sin archivos de prueba",
+  "vet": "go vet ./... sin hallazgos"
+}

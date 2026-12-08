@@ -1,0 +1,46 @@
+{
+  "fecha": "2026-12-08T00:17:46+00:00",
+  "entorno": "cc-own-rentals, gateway 127.0.0.1:64591, rol client, sólo lecturas",
+  "checks": [
+    {
+      "name": "orden_ascendente_pagina_1",
+      "status": "PASS",
+      "observed": "total=9 tarifas=[500, 1000000, 1000000, 4000000, 5000000]"
+    },
+    {
+      "name": "paginas_consecutivas_sin_solapamiento",
+      "status": "PASS",
+      "observed": "pagina2=[5000000, 5000000, 6500000, 8000000]"
+    },
+    {
+      "name": "orden_descendente",
+      "status": "PASS",
+      "observed": "tarifas=[8000000, 6500000, 5000000, 5000000, 5000000]"
+    },
+    {
+      "name": "pagina_posterior_al_final_vacia",
+      "status": "PASS",
+      "observed": "page=3 items=0"
+    },
+    {
+      "name": "filtro_categoria",
+      "status": "PASS",
+      "observed": "category=rural total=1"
+    },
+    {
+      "name": "filtro_plazas",
+      "status": "PASS",
+      "observed": "total=9"
+    },
+    {
+      "name": "pageSize_fuera_de_rango_rechazado",
+      "status": "PASS",
+      "observed": "400"
+    },
+    {
+      "name": "orden_desconocido_rechazado",
+      "status": "PASS",
+      "observed": "400"
+    }
+  ]
+}

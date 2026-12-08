@@ -6,6 +6,8 @@ import {
   readPending,
   savePending,
   today,
+  parseVehicleYear,
+  vehicleYearMax,
   validPrice,
 } from "./domain";
 import type { Pending } from "./domain";
@@ -54,7 +56,7 @@ describe("operación pendiente de reserva", () => {
     expect(readPending("cli-001")).toEqual(operation);
     expect(readPending("cli-other")).toBeNull();
     expect(sessionStorage.getItem("carcruds.pending.v1:cli-001")).not.toMatch(
-      /token|credential|license|name/,
+      /token|credential|name/,
     );
     clearPending("cli-001");
     expect(readPending("cli-001")).toBeNull();
@@ -122,4 +124,17 @@ describe("transporte HTTP", () => {
       new ApiError(409, "PRICE_CHANGED"),
     );
   });
+});
+
+
+it("valida años y usa el calendario de Buenos Aires",()=>{
+  expect(vehicleYearMax(new Date("2030-01-01T01:00:00Z"))).toBe(2030);
+  vi.useFakeTimers();vi.setSystemTime(new Date("2030-01-01T01:00:00Z"));
+  try {
+    expect(parseVehicleYear("1900",true)).toBe(1900);
+    expect(parseVehicleYear("2030",true)).toBe(2030);
+    expect(parseVehicleYear("",false)).toBe(0);
+    for(const value of ["","0","-1","1899","2031","2029.5","2e3"])
+      expect(()=>parseVehicleYear(value,true)).toThrow(/año de fabricación/);
+  }finally{vi.useRealTimers();}
 });

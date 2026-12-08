@@ -5,20 +5,20 @@ import (
 	"github.com/Gerpeirone/Car-Cruds/internal/platform"
 	"github.com/Gerpeirone/Car-Cruds/services/customers/business"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
 type Handler struct{ Service *business.Service }
 type Customer struct {
-	RegisteredAccount bool   `json:"registeredAccount,omitempty"`
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Active            bool   `json:"active"`
-	LicenseValidUntil string `json:"licenseValidUntil"`
+	Version int64  `json:"version"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Active  bool   `json:"active"`
 }
 
 func dto(c business.Customer) Customer {
-	return Customer{ID: c.ID, Name: c.Name, Active: c.Active, LicenseValidUntil: c.LicenseValidUntil, RegisteredAccount: c.RegisteredAccount}
+	return Customer{Version: c.Version, ID: c.ID, Name: c.Name, Active: c.Active}
 }
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
@@ -34,10 +34,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case r.URL.Path == "/v1/customers" && r.Method == "GET":
-		if !platform.RequireRole(w, r, "admin", "service") {
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
-		values, err := h.Service.List(r.Context())
+		page := 1
+		if raw := r.URL.Query().Get("page"); raw != "" {
+			var err error
+			page, err = strconv.Atoi(raw)
+			if err != nil {
+				page = 0
+			}
+		}
+		values, err := h.Service.List(r.Context(), page)
 		if err != nil {
 			respondError(w, err)
 			return
@@ -46,31 +54,51 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, c := range values {
 			result = append(result, dto(c))
 		}
-		platform.WriteJSON(w, 200, map[string]any{"items": result})
+		platform.WriteJSON(w, 200, map[string]any{"items": result, "page": page, "pageSize": 50})
 	case r.URL.Path == "/v1/customers" && r.Method == "POST":
-		if !platform.RequireRole(w, r, "admin") {
+		if !platform.RequireRole(w, r, "admin", "employee") {
 			return
 		}
 		var input struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
-			Active  *bool  `json:"active"`
-			License string `json:"licenseValidUntil"`
+			ID     string `json:"id"`
+			Name   string `json:"name"`
+			Active *bool  `json:"active"`
 		}
 		if err := platform.Decode(w, r, &input); err != nil || input.Active == nil {
 			platform.Error(w, 400, "INVALID_INPUT", "Objeto JSON completo requerido.")
 			return
 		}
-		c, err := h.Service.Create(r.Context(), business.Customer{ID: input.ID, Name: input.Name, Active: *input.Active, LicenseValidUntil: input.License})
+		c, err := h.Service.Create(r.Context(), business.Customer{ID: input.ID, Name: input.Name, Active: *input.Active})
 		if err != nil {
 			respondError(w, err)
 			return
 		}
+		c.Version = 1
 		platform.WriteJSON(w, 201, dto(c))
+	case strings.HasPrefix(r.URL.Path, "/v1/customers/") && r.Method == "PUT":
+		r.Pattern = "PUT /v1/customers/{id}"
+		if !platform.RequireRole(w, r, "admin", "employee") {
+			return
+		}
+		var input struct {
+			Name    string `json:"name"`
+			Active  *bool  `json:"active"`
+			Version int64  `json:"version"`
+		}
+		if err := platform.Decode(w, r, &input); err != nil || input.Active == nil {
+			platform.Error(w, 400, "INVALID_INPUT", "Datos completos requeridos.")
+			return
+		}
+		c, err := h.Service.Update(r.Context(), business.Customer{ID: strings.TrimPrefix(r.URL.Path, "/v1/customers/"), Name: input.Name, Active: *input.Active, Version: input.Version})
+		if err != nil {
+			respondError(w, err)
+			return
+		}
+		platform.WriteJSON(w, 200, dto(c))
 	case strings.HasPrefix(r.URL.Path, "/v1/customers/") && r.Method == "GET":
 		id := strings.TrimPrefix(r.URL.Path, "/v1/customers/")
 		p := platform.PrincipalFrom(r.Context())
-		if (p.Role == "client" || p.Role == "employee") && p.CustomerID != id {
+		if p.Role == "client" && p.CustomerID != id {
 			platform.Error(w, 404, "NOT_FOUND", "Cliente inexistente.")
 			return
 		}
@@ -93,7 +121,7 @@ func respondError(w http.ResponseWriter, err error) {
 			status = 400
 		case "NOT_FOUND":
 			status = 404
-		case "CONFLICT":
+		case "CONFLICT", "VERSION_CONFLICT":
 			status = 409
 		}
 		platform.Error(w, status, p.Code, p.Message)

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Mide caché fría/caliente/fallback y frescura de Solr bajo carga local.
+# Uso: [CARCRUDS_PROJECT=cc-ejemplo] bash scripts/measure-sustained.sh [segundos 10-30] [concurrencia 1-64]
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
@@ -20,6 +21,10 @@ done
 [[ -f .env ]] || { echo "Falta .env; ejecutar go run ./cmd/devsetup" >&2; exit 2; }
 
 mkdir -p output tmp
+# Proyecto: CARCRUDS_PROJECT o COMPOSE_PROJECT_NAME; vacío usa el de Compose (CI).
+# shellcheck source=lib/target.sh
+source scripts/lib/target.sh
+carcruds_target
 # Un if y no $( [[ ... ]] && ... ): fuera de Windows esa sustitución termina
 # con código 1 y set -e cortaría el script sin mensaje.
 suffix=
@@ -76,7 +81,7 @@ counters() {
 phase() {
   local name=$1 before after
   before=$(counters)
-  "$bin" -path "$route" -role client -concurrency "$concurrency" -duration "${seconds}s" > "output/sustained-cache-$name.json"
+  "$bin" -gateway "$CARCRUDS_GATEWAY" -path "$route" -role client -concurrency "$concurrency" -duration "${seconds}s" > "output/sustained-cache-$name.json"
   after=$(counters)
   printf '{"name":"%s","countersBefore":%s,"countersAfter":%s}\n' "$name" "$before" "$after" > "output/sustained-cache-$name-metrics.json"
 }
@@ -97,7 +102,7 @@ redis_cli() {
 # para que un cambio de nombre no convierta la fase fría en una medición caliente sin aviso.
 reset_entry() {
   redis_cli DEL >/dev/null
-  "$bin" -path "$route" -role client -concurrency 1 -duration 1s >/dev/null
+  "$bin" -gateway "$CARCRUDS_GATEWAY" -path "$route" -role client -concurrency 1 -duration 1s >/dev/null
   if [[ $(redis_cli EXISTS | tr -d '\r') != 1 ]]; then
     echo "La entrada $cache_key no existe tras leer la ficha" >&2
     exit 1
@@ -133,7 +138,7 @@ search_loop() {
   local window=0
   while [[ ! -e tmp/sustained-search-stop ]]; do
     window=$((window + 1))
-    "$bin" -path '/v1/vehicles/search?page=1&pageSize=20&sort=price_asc' -role client       -concurrency "$concurrency" -duration 30s > "output/sustained-search-$window.json" || return 1
+    "$bin" -gateway "$CARCRUDS_GATEWAY" -path '/v1/vehicles/search?page=1&pageSize=20&sort=price_asc' -role client       -concurrency "$concurrency" -duration 30s > "output/sustained-search-$window.json" || return 1
   done
 }
 search_loop &

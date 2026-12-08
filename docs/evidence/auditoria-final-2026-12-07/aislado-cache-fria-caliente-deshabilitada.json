@@ -1,0 +1,248 @@
+{
+  "project": "cc-final-audit-20261207",
+  "vehicles": 200,
+  "concurrency": 8,
+  "sustainedSeconds": 20,
+  "route": "GET /v1/vehicles/{id} por gateway, rol client",
+  "phases": [
+    {
+      "phase": "cold-once",
+      "once": true,
+      "wallSeconds": 3.22,
+      "stage": {
+        "concurrency": 8,
+        "ok200": 200,
+        "p50Ms": 5.32,
+        "p95Ms": 9.935,
+        "p99Ms": 15.465,
+        "requests": 200,
+        "responses": {
+          "200": 200
+        },
+        "rps": 1301.7189198336403,
+        "successRps": 1301.7189198336403,
+        "transportErrors": 0
+      },
+      "fleetDelta": {
+        "hit": 0.0,
+        "miss": 200.0,
+        "error": 0.0,
+        "bypass": 0.0,
+        "write_error": 0.0,
+        "sourceDetail": 200.0
+      },
+      "mongoQueryDelta": 220,
+      "mongoOpcountersDelta": {
+        "insert": 0,
+        "query": 220,
+        "update": 0,
+        "delete": 0,
+        "getmore": 0,
+        "command": 20
+      },
+      "redisKeysAfter": 400
+    },
+    {
+      "phase": "warm-once",
+      "once": true,
+      "wallSeconds": 3.28,
+      "stage": {
+        "concurrency": 8,
+        "ok200": 200,
+        "p50Ms": 6.871,
+        "p95Ms": 14.548,
+        "p99Ms": 20.807,
+        "requests": 200,
+        "responses": {
+          "200": 200
+        },
+        "rps": 1036.326347457425,
+        "successRps": 1036.326347457425,
+        "transportErrors": 0
+      },
+      "fleetDelta": {
+        "hit": 200.0,
+        "miss": 0.0,
+        "error": 0.0,
+        "bypass": 0.0,
+        "write_error": 0.0,
+        "sourceDetail": 0.0
+      },
+      "mongoQueryDelta": 20,
+      "mongoOpcountersDelta": {
+        "insert": 0,
+        "query": 20,
+        "update": 0,
+        "delete": 0,
+        "getmore": 0,
+        "command": 20
+      },
+      "redisKeysAfter": 400
+    },
+    {
+      "phase": "warm-sustained",
+      "once": false,
+      "wallSeconds": 23.11,
+      "stage": {
+        "concurrency": 8,
+        "ok200": 32150,
+        "p50Ms": 4.363,
+        "p95Ms": 8.957,
+        "p99Ms": 13.776,
+        "requests": 32150,
+        "responses": {
+          "200": 32150
+        },
+        "rps": 1607.4122915483117,
+        "successRps": 1607.4122915483117,
+        "transportErrors": 0
+      },
+      "fleetDelta": {
+        "hit": 32150.0,
+        "miss": 0.0,
+        "error": 0.0,
+        "bypass": 0.0,
+        "write_error": 0.0,
+        "sourceDetail": 0.0
+      },
+      "mongoQueryDelta": 99,
+      "mongoOpcountersDelta": {
+        "insert": 0,
+        "query": 99,
+        "update": 0,
+        "delete": 0,
+        "getmore": 0,
+        "command": 57
+      },
+      "redisKeysAfter": 400
+    },
+    {
+      "phase": "cold-sustained",
+      "once": false,
+      "wallSeconds": 23.07,
+      "stage": {
+        "concurrency": 8,
+        "ok200": 30396,
+        "p50Ms": 4.487,
+        "p95Ms": 9.845,
+        "p99Ms": 15.244,
+        "requests": 30396,
+        "responses": {
+          "200": 30396
+        },
+        "rps": 1519.5881997967122,
+        "successRps": 1519.5881997967122,
+        "transportErrors": 0
+      },
+      "fleetDelta": {
+        "hit": 30196.0,
+        "miss": 200.0,
+        "error": 0.0,
+        "bypass": 0.0,
+        "write_error": 0.0,
+        "sourceDetail": 200.0
+      },
+      "mongoQueryDelta": 301,
+      "mongoOpcountersDelta": {
+        "insert": 0,
+        "query": 301,
+        "update": 0,
+        "delete": 0,
+        "getmore": 0,
+        "command": 63
+      },
+      "redisKeysAfter": 400
+    },
+    {
+      "phase": "disabled-once",
+      "once": true,
+      "wallSeconds": 3.17,
+      "stage": {
+        "concurrency": 8,
+        "ok200": 200,
+        "p50Ms": 4.075,
+        "p95Ms": 6.436,
+        "p99Ms": 12.243,
+        "requests": 200,
+        "responses": {
+          "200": 200
+        },
+        "rps": 1766.2555118211067,
+        "successRps": 1766.2555118211067,
+        "transportErrors": 0
+      },
+      "fleetDelta": {
+        "hit": 0.0,
+        "miss": 0.0,
+        "error": 0.0,
+        "bypass": 0.0,
+        "write_error": 0.0,
+        "sourceDetail": 200.0
+      },
+      "mongoQueryDelta": 219,
+      "mongoOpcountersDelta": {
+        "insert": 0,
+        "query": 219,
+        "update": 0,
+        "delete": 0,
+        "getmore": 0,
+        "command": 37
+      },
+      "redisKeysAfter": null
+    },
+    {
+      "phase": "disabled-sustained",
+      "once": false,
+      "wallSeconds": 23.08,
+      "stage": {
+        "concurrency": 8,
+        "ok200": 29880,
+        "p50Ms": 4.762,
+        "p95Ms": 9.426,
+        "p99Ms": 14.563,
+        "requests": 29880,
+        "responses": {
+          "200": 29880
+        },
+        "rps": 1493.8703245864745,
+        "successRps": 1493.8703245864745,
+        "transportErrors": 0
+      },
+      "fleetDelta": {
+        "hit": 0.0,
+        "miss": 0.0,
+        "error": 0.0,
+        "bypass": 0.0,
+        "write_error": 0.0,
+        "sourceDetail": 29880.0
+      },
+      "mongoQueryDelta": 29980,
+      "mongoOpcountersDelta": {
+        "insert": 0,
+        "query": 29980,
+        "update": 0,
+        "delete": 0,
+        "getmore": 0,
+        "command": 60
+      },
+      "redisKeysAfter": null
+    }
+  ],
+  "disabledEnv": {
+    "fleet-a": [
+      "REDIS_ADDR="
+    ],
+    "fleet-b": [
+      "REDIS_ADDR="
+    ]
+  },
+  "restoredEnv": {
+    "fleet-a": [
+      "REDIS_ADDR=redis:6379"
+    ],
+    "fleet-b": [
+      "REDIS_ADDR=redis:6379"
+    ]
+  },
+  "restoredEnvRedisSet": true
+}

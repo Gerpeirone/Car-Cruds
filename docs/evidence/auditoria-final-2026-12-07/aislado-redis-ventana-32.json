@@ -1,0 +1,45 @@
+{
+  "startedAtUtc": "2026-12-07T22:24:27Z",
+  "finishedAtUtc": "2026-12-07T22:25:00Z",
+  "gateway": "http://127.0.0.1:52218",
+  "project": "cc-final-audit-20261207",
+  "run": "ee0187d1b3d8",
+  "scenarios": [
+    "load"
+  ],
+  "checks": [
+    {
+      "scenario": "load",
+      "name": "clasificacion_503",
+      "status": "INFO",
+      "observed": "ver metrics.load.stages[].responses"
+    }
+  ],
+  "metrics": {
+    "load": {
+      "model": "carga cerrada local; generador y servicios en el mismo equipo",
+      "path": "/v1/vehicles/auto-001",
+      "role": "client",
+      "stageSeconds": 30,
+      "stages": [
+        {
+          "concurrency": 32,
+          "ok200": 69033,
+          "p50Ms": 11.968,
+          "p95Ms": 26.324,
+          "p99Ms": 38.813,
+          "requests": 69033,
+          "responses": {
+            "200": 69033
+          },
+          "rps": 2300.576181809164,
+          "successRps": 2300.576181809164,
+          "transportErrors": 0
+        }
+      ]
+    }
+  },
+  "summary": {
+    "INFO": 1
+  }
+}

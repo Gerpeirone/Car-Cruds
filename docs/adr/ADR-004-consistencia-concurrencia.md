@@ -1,10 +1,14 @@
 # ADR-004 — Consistencia y concurrencia
 
+> **Verificación HTTP + PostgreSQL — 07/12/2026:** el [informe de concurrencia e idempotencia](../CONCURRENCIA-CONSISTENCIA-IDEMPOTENCIA.md) registra las pruebas y sus límites. Un conflicto de exclusión 23P01 produce 409; también se observó un deadlock durante la comprobación GiST, que abortó una transacción y se propagó como 503 transitorio. Se conserva la clave para reintentar una respuesta incierta. No se modificaron arquitectura ni implementación para esta auditoría. *Aclaración posterior (07/12/2026):* ese comportamiento correspondía a `c3b50af` y **ya no está vigente**. La serialización por vehículo de `cf33f02` (nota siguiente) lo eliminó, y la repetición del mismo verificador sobre la versión actual dio 29/29 PASS sin ningún 503 en las carreras ([evidencia](../evidence/consistencia-http-postgresql-2026-12-07-cf33f02.json)).
+
+> **Serialización por vehículo — 07/12/2026:** la auditoría final reprodujo una cascada de deadlocks en la comprobación GiST. Con 32 reservas simultáneas, una ronda de cada diez devolvía 503 a todas las solicitudes, incluida la que debía ganar. Alquileres serializa ahora por vehículo las inserciones en la agenda, sin cambiar la restricción ni el contrato HTTP; ver la [revisión](#revisión--7-de-diciembre-de-2026-serialización-por-vehículo-de-la-agenda).
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D4: consistencia y concurrencia |
-| Versión documental | 0.3 |
-| Fecha | 14 de octubre de 2026 |
+| Versión documental | 0.4 |
+| Fecha | 7 de diciembre de 2026 (serialización por vehículo de la agenda) |
 | Estado | Garantías implementadas y probadas en PostgreSQL |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
@@ -66,6 +70,30 @@ Validar contra una base real y no un mock:
 
 La agenda utiliza exclusión de rangos, el retiro un índice único parcial y la idempotencia un registro durable con huella/respuesta. El flujo real produjo una ganadora 201 y un conflicto 409 ante dos reservas concurrentes; cancelación, retiro y devolución fueron repetibles. La devolución COMPLETED y RentalCompleted se guardan en una transacción: no se emite un evento de reserva sin consumidor. Clientes escribe inbox e historial juntos. Una reserva completada sobrevivió al reinicio. La evidencia externa de Empleados sigue pendiente; la tabla describe su garantía requerida, sin atribuir una implementación clínica. Ver [evidencia](../ESTADO-IMPLEMENTACION.md).
 
+## Revisión — 7 de diciembre de 2026: serialización por vehículo de la agenda
+
+**Problema.** Varias inserciones simultáneas sobre el mismo vehículo y período esperaban mutuamente al verificar `rental_no_overlap` y formaban ciclos de deadlock. PostgreSQL los resuelve de a uno por cada `deadlock_timeout` (1 s). Con decenas de competidores, la cola superaba el plazo de 5 s del handler y todas las solicitudes, incluida la ganadora, se cancelaban como `DEPENDENCY_UNAVAILABLE`/503. No había duplicación ni pérdida: la restricción seguía siendo la autoridad. Pero un conflicto de negocio se informaba como indisponibilidad y una reserva legítima podía rechazarse en un pico de demanda. Diagnóstico: duraciones en escalera de 1 s, `deadlock detected` cada segundo en PostgreSQL y trazas Jaeger con Clientes y Flota en unos 2 ms.
+
+**Decisión.** Antes de insertar en `rental_agenda`, tanto en reservas como en mantenimiento, la transacción toma `pg_advisory_xact_lock(hashtextextended('rental-agenda\n' || vehicleId, 0))`. Mantenimiento usa ahora una transacción explícita. Consecuencias:
+
+- **Alcance:** un vehículo. Las reservas de vehículos distintos no comparten el bloqueo; dos vehículos solo coinciden ante una colisión del hash de 64 bits, que serializaría sin afectar la corrección.
+- **Duración:** hasta el commit o el rollback de una transacción que solo inserta reserva, agenda y respuesta idempotente. La validación remota de Clientes y Flota ocurre antes de abrirla (revisión del 15 de octubre).
+- **Orden de bloqueos:** primero la clave de idempotencia y después el vehículo, siempre en ese orden. Cada transacción toma una sola clave y un solo vehículo, sin ciclos posibles entre bloqueos consultivos. Las transiciones (cancelar, devolver) no toman el bloqueo y no esperan a una inserción.
+- **Restricción:** sigue siendo la autoridad. El siguiente competidor ve la fila confirmada y recibe 23P01 → 409 `VEHICLE_UNAVAILABLE` de inmediato.
+
+**Alternativas.** Reintentar 40P01 en la aplicación conserva la espera de 1 s por ciclo. Reducir `deadlock_timeout` es una configuración global del servidor compartido. `SELECT … FOR UPDATE` de una fila de vehículo exige una tabla de vehículos que Alquileres no posee (D1). `SERIALIZABLE` agrega aborts y reintentos en todas las operaciones.
+
+**Evidencia.**
+
+| Prueba | Resultado |
+| --- | --- |
+| `TestRealPostgresManyConcurrentReservationsResolveAsConflicts` (20 rondas de 32) | Antes: falló 3 de 3. Después: pasó 3 de 3 |
+| `TestRealPostgresAgendaLockIsPerVehicle` | Con el bloqueo de un vehículo tomado, otro vehículo reserva sin esperar y el bloqueado continúa al liberarse. Una mutación con clave global hace fallar la prueba |
+| HTTP por gateway, 10 rondas de 32 | Antes: 64 respuestas 503 en 640. Después: 0 en 960 |
+| Logs de PostgreSQL | Sin deadlocks desde el arranque del servicio corregido |
+
+Detalle en la [auditoría final](../AUDITORIA-FINAL.md).
+
 ## 5. Referencias e historial
 
 ### Revisión del 15 de octubre de 2026
@@ -78,3 +106,4 @@ Material en `clases.zip`: `teoria/02-datos-en-microservicios.md`, `teoria/04-com
 | --- | --- | --- |
 | 0.1 | 11 de octubre de 2026 | Primera propuesta de garantías de consistencia y concurrencia |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
+| 0.4 | 7 de diciembre de 2026 | Serialización por vehículo de las inserciones en la agenda |

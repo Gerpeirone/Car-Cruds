@@ -1,0 +1,1245 @@
+{
+  "startedAtUtc": "2026-12-07T22:18:56Z",
+  "finishedAtUtc": "2026-12-07T22:19:08Z",
+  "gateway": "http://127.0.0.1:62604",
+  "project": "cc-final-audit-20261207",
+  "run": "6607d7bdee84",
+  "scenarios": [
+    "security",
+    "idempotency",
+    "history",
+    "duplicates",
+    "freshness"
+  ],
+  "checks": [
+    {
+      "scenario": "security",
+      "name": "registro_publico_asigna_client",
+      "status": "PASS",
+      "expected": "role=client",
+      "observed": "client"
+    },
+    {
+      "scenario": "security",
+      "name": "cuentas_de_prueba",
+      "status": "INFO",
+      "observed": "cuentas registradas por el flujo público; roles employee/admin asignados por la API administrativa y restablecidos a client al finalizar",
+      "detail": {
+        "admin": "37abd0f9-f694-4c7f-9e6e-096aa1383bb7",
+        "clientA": "62c6ec1a-4838-47f3-b756-1e4ad4a0a48c",
+        "clientB": "4a75affb-0567-4ac7-9db3-cdf65f547ed4",
+        "employee": "e6bb76f2-31ed-4fc5-9b65-fcd2b45546b0"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/vehicles?page=1\u0026pageSize=1",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-4bc52cff"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/me/reservations",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-719abf60"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/reservations",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-2804d973"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/admin/accounts",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-4d84f2c4"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/customers",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-cee1acde"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/admin/employees",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-7ea5dad0"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "sin_credencial GET /v1/session",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-e1d3d063"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "bearer_inexistente",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-1e06b0d1"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "esquema_basic",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-dc4f43ae"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_valido_como_bearer_no_admitido",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-88223505"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "cookie_basura",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-5e533067"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "auth_me_cookie_basura",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-de29816b"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "auth_me_sesion_valida",
+      "status": "PASS",
+      "expected": "200 con la cuenta propia",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-b8015f81"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "control_positivo_jwt_firmado_localmente",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-e2210f8f"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_vencido",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-7ec5898a"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_vencido_hace_1s",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-2eb1228b"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_emisor_incorrecto",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-0178935d"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_audiencia_incorrecta",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-77e72f45"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_rol_desconocido_gym",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-bc61546c"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_rol_service",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-f17f7e87"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_sujeto_no_uuid",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-6118ac6d"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_emitido_en_el_futuro",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-e52e71a8"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_firmado_con_otra_clave",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-789843bc"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_alg_none",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-ccb9bed1"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_rol_alterado_admin_firma_original",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-082149ed"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_rol_alterado_en_ruta_propia",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-4ca17a4a"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "encabezados_identidad_falsificados_admin",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-3179716c"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_lista_cuentas",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-2b7b9408"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_autoasigna_admin",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-b44de4f3"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_alta_vehiculo",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-1cde7745"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_personal_admin",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-58f2940c"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_lista_clientes",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-7ba3d377"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_ficha_cliente_ajeno",
+      "status": "PASS",
+      "expected": "403|404",
+      "observed": "404 NOT_FOUND",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-f6bf50bc"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_alta_cliente",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-70bfd03d"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_mantenimiento",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-7499e8be"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "client_lista_reservas_ajenas",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-67c4ba8c"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_lista_cuentas",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-a3c02c1d"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_cambia_rol",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-c3d7cbfc"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_alta_vehiculo",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-a534d13b"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_personal_admin",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-97118087"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_lista_clientes",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-2638a401"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_reservas_de_cliente",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-bf3b6011"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "admin_jwt_lista_cuentas",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-4946fffc"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "admin_jwt_personal_admin",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-eee2d25a"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "gym_reservas",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-6333e14d"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "gym_cuentas",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-e151945b"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "credencial_client_aplicacion_en_ruta_personal",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-fde73950"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "registro_con_rol",
+      "status": "PASS",
+      "expected": "400",
+      "observed": "400 INVALID_ACCOUNT_INPUT",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-7983ff88"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "reserva_propia_A_identidad_del_jwt",
+      "status": "PASS",
+      "expected": "customerId=cuenta A",
+      "observed": "62c6ec1a-4838-47f3-b756-1e4ad4a0a48c",
+      "detail": {
+        "reservationId": "5be06be2-66c3-4cb9-8112-96b89282ab28"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_consulta_reserva_de_A_ruta_propia",
+      "status": "PASS",
+      "expected": "404",
+      "observed": "404 NOT_FOUND",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-68d582c1"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_cancela_reserva_de_A_ruta_propia",
+      "status": "PASS",
+      "expected": "404",
+      "observed": "404 NOT_FOUND",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-8f7275e4"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_consulta_reserva_de_A_ruta_operativa",
+      "status": "PASS",
+      "expected": "404",
+      "observed": "404 NOT_FOUND",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-c405db10"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_cancela_reserva_de_A_ruta_operativa",
+      "status": "PASS",
+      "expected": "404",
+      "observed": "404 NOT_FOUND",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-e7f546fb"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_reserva_a_nombre_de_A_ruta_propia",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-c50ca1c0"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_reserva_a_nombre_de_A_ruta_operativa",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-36a68af2"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_lista_reservas_de_A_ruta_propia",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-76010e3d"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "B_lista_propia_no_incluye_A",
+      "status": "PASS",
+      "expected": "200 sin la reserva de A",
+      "observed": "200"
+    },
+    {
+      "scenario": "security",
+      "name": "admin_jwt_ruta_personal_reserva_ajena",
+      "status": "PASS",
+      "expected": "404",
+      "observed": "404 NOT_FOUND",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-d5b412ee"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "employee_ruta_operativa_reserva_de_A",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-2dc0db5e"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "A_retiro_propio_operacion_administrativa",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-065e1d05"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "A_retiro_ruta_operativa",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-dd681f92"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "campo_extra_status_en_reserva",
+      "status": "PASS",
+      "expected": "400",
+      "observed": "400 INVALID_INPUT",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-13a3fe22"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "reserva_de_A_intacta_tras_intentos_ajenos",
+      "status": "PASS",
+      "expected": "200 RESERVED de A",
+      "observed": "200 RESERVED"
+    },
+    {
+      "scenario": "security",
+      "name": "post_origen_cruzado_con_cookie",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-143206ff"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "delete_origen_cruzado_con_cookie",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-d54d427b"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "refresh_valido",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-c62dfc8e"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "refresh_rota_credenciales",
+      "status": "PASS",
+      "expected": "refresh nuevo distinto y access nuevo",
+      "observed": "nuevoRefresh=true nuevoAccess=true"
+    },
+    {
+      "scenario": "security",
+      "name": "refresh_reutilizado",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-c10ed95e"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "logout",
+      "status": "PASS",
+      "expected": "204",
+      "observed": "204",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-ef7ecca2"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "refresh_despues_de_logout",
+      "status": "PASS",
+      "expected": "401",
+      "observed": "401 UNAUTHORIZED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-70bbc927"
+      }
+    },
+    {
+      "scenario": "security",
+      "name": "access_jwt_tras_logout",
+      "status": "INFO",
+      "observed": "GET /v1/auth/me con el access previo: 200 (límite documentado: el access vale hasta exp)"
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_admin_previo_tras_degradar_rol",
+      "status": "INFO",
+      "observed": "GET /v1/admin/accounts con el JWT anterior: 200 (límite documentado: el rol cambia con el siguiente JWT; TTL configurado)"
+    },
+    {
+      "scenario": "security",
+      "name": "jwt_nuevo_tras_degradar_rol",
+      "status": "PASS",
+      "expected": "403",
+      "observed": "403 FORBIDDEN",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-a8fb608b"
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "name": "misma_clave_12_simultaneas",
+      "status": "PASS",
+      "expected": "todas 201 con el mismo id",
+      "observed": "201×12; ids distintos=1; reintentos503=0",
+      "detail": {
+        "reservationId": "07292c8d-6457-4861-b337-ee55c1f0d904"
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "name": "misma_clave_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda, 1 clave",
+      "observed": "reservas=1 agenda=1 claves=1"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "reintento_secuencial",
+      "status": "PASS",
+      "expected": "201 con el mismo id",
+      "observed": "201"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "misma_clave_otra_carga",
+      "status": "PASS",
+      "expected": "409 IDEMPOTENCY_KEY_REUSED",
+      "observed": "409 IDEMPOTENCY_KEY_REUSED"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "misma_clave_otra_cuenta",
+      "status": "PASS",
+      "expected": "201 independiente para la otra cuenta",
+      "observed": "201"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "misma_clave_cargas_distintas_simultaneas",
+      "status": "PASS",
+      "expected": "1×201 y 1×409 IDEMPOTENCY_KEY_REUSED",
+      "observed": "201×1, 409 IDEMPOTENCY_KEY_REUSED×1"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "cancelacion_propia",
+      "status": "PASS",
+      "expected": "200",
+      "observed": "200",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-5db15553"
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "name": "reintento_tras_cancelar_devuelve_respuesta_original",
+      "status": "PASS",
+      "expected": "201 con la respuesta original (RESERVED) sin nueva reserva",
+      "observed": "201 RESERVED"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "sin_reserva_nueva_tras_reintento",
+      "status": "PASS",
+      "expected": "1 reserva",
+      "observed": "reservas=1"
+    },
+    {
+      "scenario": "idempotency",
+      "name": "sin_clave",
+      "status": "PASS",
+      "expected": "400",
+      "observed": "400 INVALID_INPUT",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-a1236c99"
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "name": "clave_129_caracteres",
+      "status": "PASS",
+      "expected": "400",
+      "observed": "400 INVALID_INPUT",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-273f43ed"
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "name": "precio_esperado_incorrecto",
+      "status": "PASS",
+      "expected": "409",
+      "observed": "409 PRICE_CHANGED",
+      "detail": {
+        "requestId": "audit-6607d7bdee84-bdbd7ba5"
+      }
+    },
+    {
+      "scenario": "history",
+      "name": "devolucion_repetida_un_evento_outbox",
+      "status": "PASS",
+      "expected": "1 RentalCompleted.v1 en outbox",
+      "observed": "outbox=1",
+      "detail": {
+        "reservationId": "fb3e13f7-ddca-449a-baf4-24d384e90945"
+      }
+    },
+    {
+      "scenario": "history",
+      "name": "outbox_publicado",
+      "status": "PASS",
+      "expected": "published_at definido",
+      "observed": "publicados=1"
+    },
+    {
+      "scenario": "history",
+      "name": "inbox_un_registro",
+      "status": "PASS",
+      "expected": "1 event_id en inbox",
+      "observed": "inbox=1"
+    },
+    {
+      "scenario": "history",
+      "name": "historial_una_entrada_por_devolucion",
+      "status": "PASS",
+      "expected": "1 entrada",
+      "observed": "historial=1; observadoEnMs=265",
+      "detail": {
+        "eventId": "76ba8f2d-b4ce-4d63-9989-e156f4cdd305"
+      }
+    },
+    {
+      "scenario": "duplicates",
+      "name": "mismo_evento_tres_reentregas",
+      "status": "PASS",
+      "expected": "inbox conserva 1 registro del eventId original",
+      "observed": "inbox=1",
+      "detail": {
+        "eventId": "76ba8f2d-b4ce-4d63-9989-e156f4cdd305",
+        "reservationId": "fb3e13f7-ddca-449a-baf4-24d384e90945"
+      }
+    },
+    {
+      "scenario": "duplicates",
+      "name": "evento_distinto_misma_devolucion",
+      "status": "PASS",
+      "expected": "historial conserva 1 entrada con el evento original",
+      "observed": "historial=1 eventoHistorial=original:true inboxVariante=1"
+    },
+    {
+      "scenario": "duplicates",
+      "name": "duplicados_sin_DLQ",
+      "status": "PASS",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=1 después=1"
+    },
+    {
+      "scenario": "freshness",
+      "name": "altas_modificaciones_bajas_16_vehiculos_bajo_64_lectores",
+      "status": "FAIL",
+      "expected": "48 transiciones visibles en \u003c 5 s desde antes de la escritura",
+      "observed": "ok=42 fallidas=6; alta=map[maxMs:1551.403 n:16 p50Ms:1479.184 p95Ms:1551.403] modificación=map[maxMs:1720.577 n:16 p50Ms:1538.634 p95Ms:1720.577] baja=map[maxMs:1847.282 n:10 p50Ms:1650.419 p95Ms:1847.282]; carga de fondo=map[non200:356 non200ByStatus:map[503 SERVICE_UNAVAILABLE:356] readers:64 requests:5454]"
+    }
+  ],
+  "metrics": {
+    "freshness": {
+      "alta": {
+        "maxMs": 1551.403,
+        "n": 16,
+        "p50Ms": 1479.184,
+        "p95Ms": 1551.403
+      },
+      "backgroundLoad": {
+        "non200": 356,
+        "non200ByStatus": {
+          "503 SERVICE_UNAVAILABLE": 356
+        },
+        "readers": 64,
+        "requests": 5454
+      },
+      "baja": {
+        "maxMs": 1847.282,
+        "n": 10,
+        "p50Ms": 1650.419,
+        "p95Ms": 1847.282
+      },
+      "modificación": {
+        "maxMs": 1720.577,
+        "n": 16,
+        "p50Ms": 1538.634,
+        "p95Ms": 1720.577
+      },
+      "results": [
+        {
+          "vehicleId": "audit-6607d7bdee84-v15",
+          "transition": "alta",
+          "msFromWrite": 1462.858,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v20",
+          "transition": "alta",
+          "msFromWrite": 1463.379,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v17",
+          "transition": "alta",
+          "msFromWrite": 1469.254,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v12",
+          "transition": "alta",
+          "msFromWrite": 1470.534,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v13",
+          "transition": "alta",
+          "msFromWrite": 1477.381,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v11",
+          "transition": "alta",
+          "msFromWrite": 1479.184,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v14",
+          "transition": "alta",
+          "msFromWrite": 1477.904,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v18",
+          "transition": "alta",
+          "msFromWrite": 1477.904,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v10",
+          "transition": "alta",
+          "msFromWrite": 1487.098,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v8",
+          "transition": "alta",
+          "msFromWrite": 1495.22,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v21",
+          "transition": "alta",
+          "msFromWrite": 1493.664,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v19",
+          "transition": "alta",
+          "msFromWrite": 1494.189,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v6",
+          "transition": "alta",
+          "msFromWrite": 1497.639,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v7",
+          "transition": "alta",
+          "msFromWrite": 1497.071,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v16",
+          "transition": "alta",
+          "msFromWrite": 1495.727,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v9",
+          "transition": "alta",
+          "msFromWrite": 1551.403,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v17",
+          "transition": "modificación",
+          "msFromWrite": 1428.375,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v15",
+          "transition": "modificación",
+          "msFromWrite": 1441.128,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v15",
+          "transition": "baja",
+          "msFromWrite": 0,
+          "ok": false,
+          "error": "503 SERVICE_UNAVAILABLE"
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v17",
+          "transition": "baja",
+          "msFromWrite": 0,
+          "ok": false,
+          "error": "503 SERVICE_UNAVAILABLE"
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v7",
+          "transition": "modificación",
+          "msFromWrite": 1443.431,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v7",
+          "transition": "baja",
+          "msFromWrite": 0,
+          "ok": false,
+          "error": "503 SERVICE_UNAVAILABLE"
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v11",
+          "transition": "modificación",
+          "msFromWrite": 1487.858,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v18",
+          "transition": "modificación",
+          "msFromWrite": 1491.414,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v11",
+          "transition": "baja",
+          "msFromWrite": 0,
+          "ok": false,
+          "error": "503 SERVICE_UNAVAILABLE"
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v14",
+          "transition": "modificación",
+          "msFromWrite": 1502.68,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v14",
+          "transition": "baja",
+          "msFromWrite": 0,
+          "ok": false,
+          "error": "503 SERVICE_UNAVAILABLE"
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v13",
+          "transition": "modificación",
+          "msFromWrite": 1546.209,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v12",
+          "transition": "modificación",
+          "msFromWrite": 1554.846,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v21",
+          "transition": "modificación",
+          "msFromWrite": 1538.634,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v10",
+          "transition": "modificación",
+          "msFromWrite": 1548.791,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v9",
+          "transition": "modificación",
+          "msFromWrite": 1488.261,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v20",
+          "transition": "modificación",
+          "msFromWrite": 1586.103,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v16",
+          "transition": "modificación",
+          "msFromWrite": 1555.29,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v19",
+          "transition": "modificación",
+          "msFromWrite": 1657.96,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v8",
+          "transition": "modificación",
+          "msFromWrite": 1662.663,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v8",
+          "transition": "baja",
+          "msFromWrite": 0,
+          "ok": false,
+          "error": "503 SERVICE_UNAVAILABLE"
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v6",
+          "transition": "modificación",
+          "msFromWrite": 1720.577,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v9",
+          "transition": "baja",
+          "msFromWrite": 1605.609,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v10",
+          "transition": "baja",
+          "msFromWrite": 1616.328,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v21",
+          "transition": "baja",
+          "msFromWrite": 1650.419,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v18",
+          "transition": "baja",
+          "msFromWrite": 1714.451,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v13",
+          "transition": "baja",
+          "msFromWrite": 1666.519,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v6",
+          "transition": "baja",
+          "msFromWrite": 1474.82,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v12",
+          "transition": "baja",
+          "msFromWrite": 1678.337,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v19",
+          "transition": "baja",
+          "msFromWrite": 1567.706,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v20",
+          "transition": "baja",
+          "msFromWrite": 1693.707,
+          "ok": true
+        },
+        {
+          "vehicleId": "audit-6607d7bdee84-v16",
+          "transition": "baja",
+          "msFromWrite": 1847.282,
+          "ok": true
+        }
+      ],
+      "vehicles": 16
+    }
+  },
+  "summary": {
+    "FAIL": 1,
+    "INFO": 3,
+    "PASS": 91
+  }
+}

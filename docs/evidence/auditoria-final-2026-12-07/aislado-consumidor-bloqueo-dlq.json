@@ -1,0 +1,34 @@
+{
+  "startedAtUtc": "2026-12-07T22:11:32Z",
+  "finishedAtUtc": "2026-12-07T22:11:58Z",
+  "gateway": "http://127.0.0.1:62604",
+  "project": "cc-final-audit-20261207",
+  "run": "a4e635963b30",
+  "revision": "c3b50af",
+  "scenarios": [
+    "consumer-stall"
+  ],
+  "checks": [
+    {
+      "scenario": "consumer-stall",
+      "name": "evento_aplicado_tras_demora_de_almacenamiento",
+      "status": "FAIL",
+      "expected": "historial=1 al liberar el bloqueo de 5 s",
+      "observed": "publicados=1 inbox=0 historial=0 DLQ antes=0 después=1 esperaMs=25185",
+      "detail": {
+        "eventId": "4fcddd30-c57a-4aa0-a7f2-313be2b93b18",
+        "reservationId": "b3cbb997-568a-4dec-9d72-3f70e2bf10ad"
+      }
+    },
+    {
+      "scenario": "consumer-stall",
+      "name": "sin_envio_a_DLQ_por_falla_transitoria",
+      "status": "FAIL",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=0 después=1"
+    }
+  ],
+  "summary": {
+    "FAIL": 2
+  }
+}

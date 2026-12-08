@@ -309,6 +309,9 @@ export function Staff() {
   return (
     <>
       <Heading title="El equipo detrás de cada viaje.">
+        <Link className="button secondary" to="/operador/cuentas">
+          Cuentas y roles
+        </Link>
         <Link to="/operador/personal/nuevo" className="button">
           <Plus size={17} />
           Registrar empleado
@@ -937,9 +940,10 @@ function forgetClinicDraft() {
 }
 
 export function Clinic() {
+  const [employeePage, setEmployeePage] = useState(1);
   const { page, setPage, params } = usePage();
   const employees = useLoad<EmployeePage>(
-    "/v1/admin/employees?page=1&pageSize=100",
+    `/v1/admin/employees?page=${employeePage}&pageSize=100`,
     isPage,
   );
   const overview = useLoad<ClinicReport>(
@@ -1107,6 +1111,24 @@ export function Clinic() {
                 />
               </label>
             )}
+            <div>
+              <Action
+                type="button"
+                disabled={employeePage === 1 || locked}
+                onClick={() => setEmployeePage(employeePage - 1)}
+              >
+                Empleados anteriores
+              </Action>
+              <Action
+                type="button"
+                disabled={
+                  employeePage * 100 >= (employees.data?.total ?? 0) || locked
+                }
+                onClick={() => setEmployeePage(employeePage + 1)}
+              >
+                Empleados siguientes
+              </Action>
+            </div>
             <label>
               ID de paciente en el hospital
               <input

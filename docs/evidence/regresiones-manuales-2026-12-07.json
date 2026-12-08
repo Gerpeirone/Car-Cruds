@@ -1,0 +1,93 @@
+{
+  "project": "cc-startup-audit-20261207",
+  "baseURL": "http://localhost:50775",
+  "at": "2026-12-07T04:43:07.294Z",
+  "results": [
+    {
+      "name": "PostgreSQL caído conserva cookies y permite recuperar sesión",
+      "status": "PASS",
+      "detail": {
+        "cookiesPreserved": true,
+        "recoveredWithoutLogin": true
+      }
+    },
+    {
+      "name": "Alta con Indexer caído informa éxito y demora de búsqueda; año validado",
+      "status": "PASS",
+      "detail": {
+        "vehicleId": "auto-2150f1f2",
+        "status": 201,
+        "sourceReadable": true,
+        "searchPending": true,
+        "maxYearAccepted": 2027,
+        "invalidYearsRejected": 4
+      }
+    },
+    {
+      "name": "Indexer recuperado publica el vehículo pendiente",
+      "status": "PASS",
+      "detail": {
+        "vehicleId": "auto-2150f1f2",
+        "indexed": true
+      }
+    },
+    {
+      "name": "Reserva personal conserva rutas, correlación y contexto de traza",
+      "status": "PASS",
+      "detail": {
+        "reservationId": "bce4beb8-f62a-45d0-9312-0b2d7748a3f6",
+        "traceID": "f989b50756bb401dbf2fd6300c7aa654",
+        "routes": [
+          {
+            "method": "POST",
+            "route": "POST /v1/me/reservations",
+            "status": 201,
+            "requestID": "regression-4b9cad31-4f0b44bc-3c31-4970-b3f4-e005b3644ab2",
+            "traceID": "f989b50756bb401dbf2fd6300c7aa654"
+          },
+          {
+            "method": "GET",
+            "route": "GET /v1/me/reservations/{id}",
+            "status": 200,
+            "requestID": "regression-4b9cad31-ed14060d-075f-4cb8-af86-49cb56c6ae0b",
+            "traceID": "f989b50756bb401dbf2fd6300c7aa654"
+          },
+          {
+            "method": "GET",
+            "route": "GET /v1/me/reservations",
+            "status": 200,
+            "requestID": "regression-4b9cad31-889866bd-c822-42a4-8862-7efcf93483b3",
+            "traceID": "f989b50756bb401dbf2fd6300c7aa654"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Retiro anticipado muestra restricción de fechas y conserva RESERVED",
+      "status": "PASS",
+      "detail": {
+        "http": 409,
+        "code": "PICKUP_OUTSIDE_PERIOD",
+        "state": "RESERVED"
+      }
+    }
+  ],
+  "checks": {
+    "frontend": {
+      "passed": 81,
+      "optInSkipped": 2,
+      "build": "PASS"
+    },
+    "go": "go test ./... and go vet ./... PASS; PostgreSQL and MongoDB integration tests configured against isolated dependencies",
+    "contracts": {
+      "operations": 53,
+      "examples": 288,
+      "result": "PASS"
+    },
+    "ci9234a32": {
+      "backend": "success",
+      "frontend": "success"
+    },
+    "protectedInstance": "cc-own-rentals container IDs and start times preserved"
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "baseURL": "http://localhost:64592",
+  "at": "2026-12-06T20:29:57.814Z",
+  "results": [
+    {
+      "name": "Reserva pendiente permanece vinculada a EMPLOYEE al cambiar a ADMIN",
+      "status": "PASS",
+      "detail": {
+        "owner": "783f9284-64e5-4c3f-83d7-404888a8d5bc",
+        "reservationId": "ccbe8e2d-9876-4a2d-b63a-99cb7d1554f9"
+      }
+    },
+    {
+      "name": "Mantenimiento pendiente de ADMIN no se recupera desde EMPLOYEE",
+      "status": "PASS",
+      "detail": {
+        "owner": "8fc8c738-43d2-458a-90b4-8866ee44ae69",
+        "maintenanceId": "d1bcbcd5-d21f-5c1e-b43a-8e5184d27247"
+      }
+    },
+    {
+      "name": "EMPLOYEE recupera la reserva original después de volver a ingresar",
+      "status": "PASS",
+      "detail": {
+        "reservationId": "ccbe8e2d-9876-4a2d-b63a-99cb7d1554f9",
+        "status": "CANCELLED"
+      }
+    },
+    {
+      "name": "API directa conserva prohibiciones de EMPLOYEE",
+      "status": "PASS",
+      "detail": {
+        "deniedOperations": 7
+      }
+    },
+    {
+      "name": "ADMIN recupera mantenimiento con el mismo ID y agenda persistida",
+      "status": "PASS",
+      "detail": {
+        "maintenanceId": "d1bcbcd5-d21f-5c1e-b43a-8e5184d27247"
+      }
+    },
+    {
+      "name": "Gimnasio recibe versiones por HTTP y ADMIN consulta evidencia real persistida",
+      "status": "PASS",
+      "detail": {
+        "employeeId": "cc590ad6-ca72-4838-82fd-10867894c328",
+        "period": "2026-12",
+        "versions": 2,
+        "duplicateApplied": false,
+        "source": "Emisor de laboratorio autenticado por el contrato existente; sin llamada al sistema externo del gimnasio"
+      }
+    },
+    {
+      "name": "CUSTOMER queda fuera del panel y de las operaciones de gestión en API",
+      "status": "PASS",
+      "detail": {
+        "accountId": "87ad1612-1a1c-42ef-afb4-1953e05c357a",
+        "deniedOperations": 7
+      }
+    }
+  ],
+  "baselineCommit": "6b2c349",
+  "auditStatus": {
+    "operations": 53,
+    "businessWorkflows": 26,
+    "complete": 23,
+    "correctedSinceInitialAudit": 10,
+    "correctedInThisReview": 1,
+    "pendingExternalValidation": 3,
+    "closed": false
+  },
+  "workflowInventory": [
+    {
+      "id": "F01",
+      "functionality": "Registro de cuenta",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B01"
+    },
+    {
+      "id": "F02",
+      "functionality": "Ingreso, renovación y cierre de sesión",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B01, account.session.test.tsx"
+    },
+    {
+      "id": "F03",
+      "functionality": "Autorización por roles y rechazo de API directa",
+      "complete": true,
+      "corrected": false,
+      "evidence": "roles.mjs y R04/R07"
+    },
+    {
+      "id": "F04",
+      "functionality": "Catálogo y ficha de vehículos",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B02/B06"
+    },
+    {
+      "id": "F05",
+      "functionality": "Búsqueda, filtros, ordenamiento y paginación",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B06"
+    },
+    {
+      "id": "F06",
+      "functionality": "Disponibilidad y cotización",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B04, roles.mjs"
+    },
+    {
+      "id": "F07",
+      "functionality": "Creación de reserva propia para los tres roles",
+      "complete": true,
+      "corrected": false,
+      "evidence": "roles.mjs"
+    },
+    {
+      "id": "F08",
+      "functionality": "Listado y consulta de alquileres propios",
+      "complete": true,
+      "corrected": true,
+      "evidence": "roles.mjs, live.test.tsx"
+    },
+    {
+      "id": "F09",
+      "functionality": "Cancelación de reservas propias",
+      "complete": true,
+      "corrected": false,
+      "evidence": "roles.mjs"
+    },
+    {
+      "id": "F10",
+      "functionality": "Reserva operativa para un conductor",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B04"
+    },
+    {
+      "id": "F11",
+      "functionality": "Consulta operativa por cliente y código",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B04"
+    },
+    {
+      "id": "F12",
+      "functionality": "Entrega de vehículo",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B04, roles.mjs"
+    },
+    {
+      "id": "F13",
+      "functionality": "Devolución de vehículo",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B04, roles.mjs"
+    },
+    {
+      "id": "F14",
+      "functionality": "Alta, edición y baja lógica de flota",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B02/B11 y prueba de compatibilidad histórica"
+    },
+    {
+      "id": "F15",
+      "functionality": "Alta, consulta y paginación de clientes",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B03 y pruebas de PostgreSQL"
+    },
+    {
+      "id": "F16",
+      "functionality": "Actualización de perfil, estado y licencia",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B03 y control optimista en PostgreSQL"
+    },
+    {
+      "id": "F17",
+      "functionality": "Programación y consulta de mantenimiento",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B05 y R02/R05"
+    },
+    {
+      "id": "F18",
+      "functionality": "Recuperación idempotente y continuidad por usuario",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B04/B05 y R01/R02/R03/R05"
+    },
+    {
+      "id": "F19",
+      "functionality": "Alta, consulta, modificación y baja de empleados",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B08/B11 y PostgreSQL real de Empleados"
+    },
+    {
+      "id": "F20",
+      "functionality": "Administración de cuentas y roles",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B07 y protección del último ADMIN"
+    },
+    {
+      "id": "F21",
+      "functionality": "Vinculación e intención local de turno",
+      "complete": true,
+      "corrected": true,
+      "evidence": "B09"
+    },
+    {
+      "id": "F22",
+      "functionality": "Envío, confirmación y conciliación con Hospital",
+      "complete": false,
+      "corrected": false,
+      "evidence": "Pendiente de URL, clave y paciente autorizado"
+    },
+    {
+      "id": "F23",
+      "functionality": "Catálogo real de médicos",
+      "complete": false,
+      "corrected": false,
+      "evidence": "Pendiente de conexión autorizada al Hospital"
+    },
+    {
+      "id": "F24",
+      "functionality": "Facturación real del Hospital",
+      "complete": false,
+      "corrected": false,
+      "evidence": "Pendiente de conexión autorizada al Hospital"
+    },
+    {
+      "id": "F25",
+      "functionality": "Informe clínico y seguimiento local",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B09 y pruebas de adaptador/PostgreSQL"
+    },
+    {
+      "id": "F26",
+      "functionality": "Informe, evidencia e historial de Gimnasio",
+      "complete": true,
+      "corrected": false,
+      "evidence": "B10 y R06 con callback HTTP y PostgreSQL reales"
+    }
+  ],
+  "checks": {
+    "operatorFrontend": {
+      "passed": 20,
+      "newRegressionCases": 4
+    },
+    "staffIntegrationsAndSession": {
+      "passed": 27
+    },
+    "employeesPostgres": {
+      "result": "PASS",
+      "command": "go test -count=1 ./services/employees/adapters/postgres",
+      "database": "PostgreSQL real, esquemas aislados de prueba"
+    },
+    "priorEvidence": "docs/evidence/auditoria-frontend-backend-2026-12-06.json",
+    "cleanCompose": {
+      "result": "PASS",
+      "command": "docker compose -p cc-own-rentals -f compose.yaml -f compose.frontend.yaml build --pull --no-cache",
+      "applicationImages": 8,
+      "dockerHub": "Acceso verificado durante la descarga de metadatos y construcción",
+      "logSHA256": "5c75b93b91521c1af1860393616f1bf07f12104c3a80688b0491b7e7116c669d"
+    },
+    "finalFrontendCompose": {
+      "result": "PASS",
+      "command": "docker compose -p cc-own-rentals -f compose.yaml -f compose.frontend.yaml build --pull --no-cache web",
+      "logSHA256": "420a1923225948770272e44807241ab3b879536d8bd5a85235f6b39006cc94ab"
+    },
+    "localURL": "http://localhost:64592/iniciar-sesion",
+    "mainMerged": false
+  },
+  "forgedAdministrativeHeaders": [
+    {
+      "role": "employee",
+      "method": "POST",
+      "path": "/v1/vehicles",
+      "status": 403
+    },
+    {
+      "role": "employee",
+      "method": "GET",
+      "path": "/v1/admin/employees",
+      "status": 403
+    },
+    {
+      "role": "employee",
+      "method": "PUT",
+      "path": "/v1/admin/accounts/87ad1612-1a1c-42ef-afb4-1953e05c357a",
+      "status": 403
+    },
+    {
+      "role": "client",
+      "method": "POST",
+      "path": "/v1/vehicles",
+      "status": 403
+    },
+    {
+      "role": "client",
+      "method": "GET",
+      "path": "/v1/admin/employees",
+      "status": 403
+    },
+    {
+      "role": "client",
+      "method": "PUT",
+      "path": "/v1/admin/accounts/87ad1612-1a1c-42ef-afb4-1953e05c357a",
+      "status": 403
+    }
+  ],
+  "codeCommit": "daf9604"
+}

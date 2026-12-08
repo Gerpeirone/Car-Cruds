@@ -9,7 +9,6 @@ const customer = {
   id: "cli-001",
   name: "Conductor de prueba",
   active: true,
-  licenseValidUntil: "2099-12-31",
 };
 const vehicle = {
   vehicleId: "demo-toyota-corolla",
@@ -50,15 +49,17 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (path: string, init: RequestInit = {}) => {
       calls.push({ path, init });
-      if (path === "/v1/auth/me" || path === "/v1/auth/refresh") return Response.json({code:"UNAUTHORIZED"},{status:401});
+
+      if (path === "/v1/auth/me" || path === "/v1/auth/login")
+        return Response.json({
+          id: "cli-001",
+          firstName: "Ana",
+          role: "client",
+        });
+      if (path === "/v1/auth/logout")
+        return new Response(null, { status: 204 });
       if (path === "/v1/customers/cli-001") return Response.json(customer);
-      if (path.startsWith("/v1/reservations?")) {
-        // As Rentals answers the operator credential: customerId is required.
-        if (
-          new URLSearchParams(path.split("?")[1]).get("customerId") !==
-          "cli-001"
-        )
-          return Response.json({ code: "INVALID_INPUT" }, { status: 400 });
+      if (path.startsWith("/v1/me/reservations?")) {
         return Response.json({
           items: rows,
           page: 1,
@@ -66,7 +67,10 @@ beforeEach(() => {
           total: rows.length,
         });
       }
-      if (path === "/v1/reservations/res-futura" && init.method === "DELETE") {
+      if (
+        path === "/v1/me/reservations/res-futura" &&
+        init.method === "DELETE"
+      ) {
         if (cancelFails) throw new TypeError("respuesta perdida");
         rows = rows.map((r) =>
           r.id === "res-futura" ? { ...r, status: "CANCELLED" } : r,
@@ -95,10 +99,8 @@ function mount(path: string) {
     </MemoryRouter>,
   );
 }
-async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Identificador de cliente"), "cli-001");
-  await user.type(screen.getByLabelText("Credencial de acceso"), token);
-  await user.click(screen.getByRole("button", { name: /Empezar mi viaje/ }));
+async function login(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("navigation", { name: "Cuenta" });
 }
 const card = (id: string) =>
   screen.getByText(id).closest("article") as HTMLElement;
@@ -124,13 +126,11 @@ it("lista las reservas propias con datos reales y el conductor de la sesión", a
   expect(
     within(active).getByText(/la devolución la registra el operador/),
   ).toBeTruthy();
-  const list = calls.find((c) => c.path.startsWith("/v1/reservations?"))!;
+  const list = calls.find((c) => c.path.startsWith("/v1/me/reservations?"))!;
   expect(
     new URLSearchParams(list.path.split("?")[1]).get("customerId"),
-  ).toBe("cli-001");
-  expect(new Headers(list.init.headers).get("Authorization")).toBe(
-    `Bearer ${token}`,
-  );
+  ).toBeNull();
+  expect(new Headers(list.init.headers).get("Authorization")).toBeNull();
 });
 
 it("cancela solo tras confirmar, informa consecuencias y refresca la lista", async () => {
@@ -173,7 +173,7 @@ it("cancela solo tras confirmar, informa consecuencias y refresca la lista", asy
   ).toBeNull();
   expect(calls.filter((c) => c.init.method === "DELETE").length).toBe(1);
   expect(
-    calls.filter((c) => c.path.startsWith("/v1/reservations?")).length,
+    calls.filter((c) => c.path.startsWith("/v1/me/reservations?")).length,
   ).toBeGreaterThanOrEqual(2);
 });
 
@@ -270,20 +270,8 @@ it("no muestra filas de otro conductor aunque el servidor las devolviera", async
   expect(screen.queryByText("res-futura")).toBeNull();
 });
 
-it("desde /acceso lleva al registro y al catálogo sin confundir los permisos", async () => {
-  const user = userEvent.setup();
-  const view = mount("/acceso");
-  expect(
-    screen.getByRole("heading", { name: "¿Todavía no tenés una cuenta?" }),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(/Crear una cuenta no la otorga automáticamente/),
-  ).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: /Crear cuenta gratis/ }));
-  await screen.findByRole("heading", { name: "Creá tu cuenta" });
-  view.unmount();
+it("el acceso antiguo redirige a la cuenta personal", async () => {
   mount("/acceso");
-  await user.click(screen.getByRole("link", { name: /Explorar catálogo/ }));
-  // Without a personal session the catalog asks to log in with the account.
-  await screen.findByRole("heading", { name: "Bienvenido de nuevo" });
+  await screen.findByRole("heading", { name: "Hola, Ana" });
+  expect(screen.queryByLabelText("Credencial de acceso")).toBeNull();
 });

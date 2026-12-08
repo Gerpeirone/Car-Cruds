@@ -6,17 +6,11 @@ import (
 	"time"
 )
 
-func TestCalendarPeriodAndExclusiveLicense(t *testing.T) {
+func TestCalendarPeriodAndExclusiveBoundary(t *testing.T) {
 	now := time.Date(2026, 10, 16, 1, 0, 0, 0, time.UTC) // October 15 in Buenos Aires.
 	p, err := NewPeriod("2026-10-15", "2026-10-18", now)
 	if err != nil || p.Days != 3 {
 		t.Fatalf("%+v %v", p, err)
-	}
-	if !(Customer{Active: true, LicenseValidUntil: "2026-10-17"}).Eligible(p) {
-		t.Fatal("license includes last occupied day")
-	}
-	if (Customer{Active: true, LicenseValidUntil: "2026-10-16"}).Eligible(p) {
-		t.Fatal("license does not cover full rental")
 	}
 	adjacent, _ := NewPeriod("2026-10-18", "2026-10-19", now)
 	if p.Overlaps(adjacent) {
@@ -80,5 +74,23 @@ func TestAccountRentalsAcrossRoles(t *testing.T) {
 	}
 	if (Actor{}).CanCreate("account-one") {
 		t.Fatal("anonymous creation")
+	}
+}
+
+func TestOperationalReservationPermissions(t *testing.T) {
+	foreign := Reservation{OwnerApp: "other-app", CustomerID: "other-customer"}
+	for _, role := range []string{"admin", "employee", "service"} {
+		actor := Actor{App: "operator", Role: role}
+		if !actor.CanRead(foreign) || !actor.CanCreate(foreign.CustomerID) {
+			t.Fatalf("role %s lost operational permissions", role)
+		}
+		id, owner, problem := actor.ListScope(foreign.CustomerID)
+		if problem != nil || id != foreign.CustomerID || owner != "" {
+			t.Fatalf("role %s cannot list a driver's reservations", role)
+		}
+		actor.AccountID = "operator"
+		if actor.CanRead(foreign) || actor.CanCreate(foreign.CustomerID) {
+			t.Fatalf("role %s escaped personal scope", role)
+		}
 	}
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Plus, Search, ArrowRight } from "lucide-react";
-import { dateLabel, validID } from "../domain";
+import { validID } from "../domain";
 import type { Customer } from "../domain";
 import {
   Action,
@@ -22,8 +22,9 @@ import {
 const isList = (data: { items: Customer[] }) =>
   !!data && Array.isArray(data.items) && data.items.every(isCustomer);
 export function Customers() {
+  const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useLoad<{ items: Customer[] }>(
-    "/v1/customers",
+    "/v1/customers?page=" + page,
     isList,
   );
   const { id, setId } = useID();
@@ -79,15 +80,15 @@ export function Customers() {
       {!!lookupError && <Issue error={lookupError} />}{" "}
       {result && (
         <Success>
-          <strong>{result.name}</strong> · {result.id} ·{" "}
-          {result.active ? "Activo" : "Inactivo"} · Licencia hasta{" "}
-          {dateLabel(result.licenseValidUntil)}
+          <Link to={"/operador/clientes/" + encodeURIComponent(result.id)}>
+            {result.name} · Gestionar perfil
+          </Link>{" "}
+          · {result.id} · {result.active ? "Activo" : "Inactivo"}
         </Success>
       )}
       <p className="operator-hint field-hint">
-        Se muestran hasta 200 perfiles. La consulta por ID permite buscar otros
-        registros. La API actual ofrece alta y consulta; no permite editar ni
-        eliminar clientes.
+        Se muestran hasta 50 perfiles por página. La consulta por ID permite
+        buscar otros registros. Abrí un perfil para gestionar su nombre y estado.
       </p>
       {loading ? (
         <Busy />
@@ -107,7 +108,7 @@ export function Customers() {
                 <tr>
                   <th>Cliente</th>
                   <th>Estado</th>
-                  <th>Licencia válida hasta</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,11 +125,35 @@ export function Customers() {
                         {c.active ? "Activo" : "Inactivo"}
                       </span>
                     </td>
-                    <td>{dateLabel(c.licenseValidUntil)}</td>
+                    <td>
+                      <Link
+                        to={"/operador/clientes/" + encodeURIComponent(c.id)}
+                      >
+                        Gestionar perfil
+                      </Link>{" "}
+                      ·{" "}
+                      <Link
+                        to={
+                          "/operador/reservas?customerId=" +
+                          encodeURIComponent(c.id)
+                        }
+                      >
+                        Ver reservas
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <Action disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Página anterior
+            </Action>
+            <Action
+              disabled={data.items.length < 50}
+              onClick={() => setPage(page + 1)}
+            >
+              Página siguiente
+            </Action>
             {!data.items.length && (
               <div className="empty-state">
                 <h2>Todavía no hay clientes registrados.</h2>
@@ -147,7 +172,6 @@ function useID() {
 export function CustomerCreate() {
   const [id, setId] = useState(() => `cli-${crypto.randomUUID().slice(0, 8)}`);
   const [name, setName] = useState("");
-  const [license, setLicense] = useState("");
   const [active, setActive] = useState(true);
   const [saved, setSaved] = useState<Customer | null>(null);
   const [error, setError] = useState<unknown>();
@@ -171,7 +195,6 @@ export function CustomerCreate() {
               body: JSON.stringify({
                 id,
                 name: name.trim(),
-                licenseValidUntil: license,
                 active,
               }),
             }),
@@ -226,15 +249,6 @@ export function CustomerCreate() {
               required
             />
           </label>
-          <label>
-            Licencia válida hasta
-            <input
-              type="date"
-              value={license}
-              onChange={(e) => setLicense(e.target.value)}
-              required
-            />
-          </label>
           <label className="operator-checkbox">
             <input
               type="checkbox"
@@ -244,19 +258,12 @@ export function CustomerCreate() {
             Cliente activo
           </label>
         </div>
-        <p className="field-hint">
-          Registrar la fecha de licencia no garantiza su vigencia. Alquileres
-          vuelve a verificar la habilitación para el período solicitado y al
-          retirar.
-        </p>
         {!!error && <Issue error={error} />}{" "}
         {saved && (
           <Success>
             <strong>Perfil disponible: {saved.name}</strong>
             <p>
-              Identificador: {saved.id} · {saved.active ? "Activo" : "Inactivo"}{" "}
-              · Licencia hasta {dateLabel(saved.licenseValidUntil)}. Revisá los
-              datos antes de operar.
+              Identificador: {saved.id} · {saved.active ? "Activo" : "Inactivo"}. Revisá los datos antes de operar.
             </p>
           </Success>
         )}
@@ -287,6 +294,88 @@ export function CustomerCreate() {
           </Action>
         </div>
       </form>
+    </>
+  );
+}
+
+export function CustomerEditor() {
+  const { id = "" } = useParams();
+  const { data, error, loading, reload } = useLoad<Customer>(
+    "/v1/customers/" + encodeURIComponent(id),
+    isCustomer,
+  );
+  const { call } = useOperator();
+  const command = useCommand();
+  const [issue, setIssue] = useState<unknown>();
+  const [success, setSuccess] = useState("");
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!data) return;
+    const fields = new FormData(event.currentTarget);
+    const body = {
+      name: String(fields.get("name")).trim(),
+      active: fields.has("active"),
+      version: data.version,
+    };
+    setIssue(undefined);
+    setSuccess("");
+    await command.run(async () => {
+      try {
+        await call("/v1/customers/" + encodeURIComponent(id), {
+          method: "PUT",
+          body: JSON.stringify(body),
+        });
+        setSuccess("Perfil actualizado.");
+        reload();
+      } catch (err) {
+        setIssue(err);
+      }
+    });
+  }
+  return (
+    <>
+      <Back to="/operador/clientes">Volver a clientes</Back>
+      <Heading title="Perfil del conductor." />
+      {loading ? (
+        <Busy />
+      ) : error ? (
+        <Issue error={error} retry={reload} />
+      ) : (
+        data && (
+          <form
+            key={data.version}
+            className="operator-form-card"
+            onSubmit={save}
+          >
+            <p>{data.id}</p>
+            <label>
+              Nombre completo
+              <input
+                name="name"
+                defaultValue={data.name}
+                maxLength={200}
+                required
+              />
+            </label>
+            <label className="operator-checkbox">
+              <input
+                name="active"
+                type="checkbox"
+                defaultChecked={data.active}
+              />
+              Cliente activo
+            </label>
+            {!!issue && <Issue error={issue} />}{" "}
+            {success && <Success>{success}</Success>}
+            <Action type="submit" busy={command.busy}>
+              Guardar perfil
+            </Action>
+            <Action type="button" className="secondary" onClick={reload}>
+              Actualizar perfil
+            </Action>
+          </form>
+        )
+      )}
     </>
   );
 }

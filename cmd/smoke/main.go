@@ -61,7 +61,11 @@ func mainExit() int {
 	gateway := flag.String("gateway", "", "URL del gateway local (también SMOKE_GATEWAY_URL)")
 	timeout := flag.Duration("timeout", 120*time.Second, "presupuesto total de escenarios, sin incluir limpieza")
 	history := flag.Bool("history", false, "verificar outbox e historial con PostgreSQL local, sólo lectura")
+	postgres := flag.String("postgres", "", "host:puerto PostgreSQL local para -history (también SMOKE_POSTGRES_ADDR; predeterminado 127.0.0.1:55432)")
 	flag.Parse()
+	if *postgres != "" {
+		_ = os.Setenv("SMOKE_POSTGRES_ADDR", *postgres)
+	}
 	if err := devconfig.Load(*envFile); err != nil {
 		fmt.Printf("FAIL configuración: %s\n", err)
 		return 2

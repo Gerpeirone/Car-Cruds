@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 C:/Users/darko/OneDrive/Escritorio/arqui-soft/auth-security-improvements/frontend
+
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  19:39:03
+   Duration  10.66s (environment 42%, tests 38%, setup 12%, import 7%, transform 2%)
+

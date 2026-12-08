@@ -39,7 +39,7 @@ Clientes aplica la migración al arrancar y debe quedar saludable antes de valid
 | Ejecutable | `go run ./cmd/customers` |
 | Persistencia | PostgreSQL propio; migración embebida en startup |
 | Arquitectura | Capas: presentación HTTP → negocio → acceso a datos |
-| Datos | Perfil, habilitación, licencia y proyección de alquileres completados |
+| Datos | Perfil, estado activo/inactivo y proyección de alquileres completados |
 
 `presentation/` interpreta HTTP y permisos; `business/` valida perfiles y ejecuta casos de uso; `data/` implementa PostgreSQL y la recepción de eventos. Los registros de empleados y candidatos pertenecen a Empleados y no comparten este almacenamiento.
 
@@ -49,13 +49,13 @@ Referencia de entradas, esquemas, ejemplos y errores: [OpenAPI de Clientes](../.
 
 | Método y ruta | Propósito | Permisos |
 | --- | --- | --- |
-| `GET /v1/customers/{id}` | Perfil para validar conductor | admin/service; client para su CustomerID |
-| `GET /v1/customers` | Lista administrativa, hasta 200 perfiles | admin, service |
-| `POST /v1/customers` | Registrar cliente | admin |
+| `GET /v1/customers/{id}` | Perfil para validar conductor | admin/employee/service; client para su CustomerID |
+| `GET /v1/customers` | Lista operativa, 50 perfiles por página | admin, employee, service |
+| `POST /v1/customers` | Registrar cliente | admin, employee |
 
-El JSON de creación requiere `id`, `name`, `active` y `licenseValidUntil`, con fecha YYYY-MM-DD. La respuesta utiliza esos mismos campos. Un identificador repetido produce 409; la lectura de un perfil inexistente produce 404. El gimnasio no tiene acceso a este servicio.
+El JSON de creación requiere `id`, `name` y `active` explícito. La respuesta agrega version para actualizar el perfil mediante PUT /v1/customers/{id} con ADMIN o EMPLOYEE y control optimista. Un identificador repetido produce 409; la lectura de un perfil inexistente produce 404. El gimnasio no tiene acceso a este servicio.
 
-El seed se habilita únicamente con SEED_DEMO=true: cli-001 activo y cli-blocked inactivo, ambos con licencia registrada hasta 2030-12-31. Ejecutarlo otra vez conserva modificaciones existentes.
+El seed se habilita únicamente con SEED_DEMO=true: cli-001 activo y cli-blocked inactivo. Ejecutarlo otra vez conserva modificaciones existentes.
 
 ## Historial y mensajes fallidos
 

@@ -115,8 +115,12 @@ const messages: Record<string, string> = {
     "La referencia de esta operación ya está asociada a otros datos. Conservamos tu operación; pedí ayuda antes de crear otra.",
   INVALID_STATE:
     "El estado de la reserva cambió y ya no permite esta acción. Consultá su estado actual.",
+  PICKUP_OUTSIDE_PERIOD:
+    "El retiro debe registrarse desde la fecha de inicio y antes de la fecha de devolución de la reserva.",
+  INVALID_VEHICLE_YEAR:
+    "El año de fabricación debe ser un entero entre 1900 y el año actual más uno.",
   CUSTOMER_NOT_ELIGIBLE:
-    "El conductor no está habilitado para este alquiler. Consultá el estado de tu perfil con el equipo.",
+    "Tu perfil de cliente está inactivo. Consultá su estado con el equipo.",
   SEARCH_UNAVAILABLE:
     "La búsqueda está temporalmente fuera de servicio. Podés reintentar o consultar el catálogo sin texto.",
   NETWORK_ERROR:

@@ -1,0 +1,215 @@
+{
+  "startedAtUtc": "2026-12-07T23:54:35Z",
+  "finishedAtUtc": "2026-12-07T23:54:37Z",
+  "gateway": "http://127.0.0.1:64591",
+  "run": "57377f25a60d",
+  "scenarios": [
+    "concurrency"
+  ],
+  "checks": [
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_1",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "17b99382-c0b6-4def-910e-c1754495f375",
+        "vehicleId": "audit-57377f25a60d-v1"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_1_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_2",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "008a61d2-6c86-4563-8dad-be493b829a74",
+        "vehicleId": "audit-57377f25a60d-v2"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_2_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_3",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "8ea0da94-e80c-4f89-912d-a2620c876212",
+        "vehicleId": "audit-57377f25a60d-v3"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_3_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_4",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "c6cdd7b1-d9d8-44e9-b836-903f414a4512",
+        "vehicleId": "audit-57377f25a60d-v4"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_4_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_5",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "b16688da-d69e-435f-bc28-5c5ffb2ff86b",
+        "vehicleId": "audit-57377f25a60d-v5"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_5_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_6",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "87c2a84c-42ce-4482-a7e0-50ad32fccabf",
+        "vehicleId": "audit-57377f25a60d-v6"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_6_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_7",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "4d4a98f4-2dba-4581-bc4d-b05ca9d61b61",
+        "vehicleId": "audit-57377f25a60d-v7"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_7_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_8",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "0db958b6-4274-43a1-86f8-bc82c75612ff",
+        "vehicleId": "audit-57377f25a60d-v8"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_8_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_9",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "a87c90c0-2bc0-4cad-82f8-a05e662a0f13",
+        "vehicleId": "audit-57377f25a60d-v9"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_9_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_10",
+      "status": "PASS",
+      "expected": "1×201 y 31×409 VEHICLE_UNAVAILABLE (tras resolver 503 con la misma clave)",
+      "observed": "inicial: 201×1, 409 VEHICLE_UNAVAILABLE×31; final: 201×1, 409 VEHICLE_UNAVAILABLE×31; reintentos=0",
+      "detail": {
+        "reservationId": "247dbd9c-adef-487f-b3e7-c2595a84d8a5",
+        "vehicleId": "audit-57377f25a60d-v10"
+      }
+    },
+    {
+      "scenario": "concurrency",
+      "name": "carrera_32_solicitudes_ronda_10_sql",
+      "status": "PASS",
+      "expected": "1 reserva, 1 agenda ocupada; 32 respuestas durables (1×201, resto 409)",
+      "observed": "reservas=1 agenda=1 claves=32 claves201=1"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "primer_intento_sin_503",
+      "status": "PASS",
+      "expected": "sólo 201/409 en el primer intento",
+      "observed": "0 respuestas 503 en el primer intento sobre 320"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "vehiculos_distintos_en_paralelo",
+      "status": "PASS",
+      "expected": "4×201",
+      "observed": "201×4"
+    },
+    {
+      "scenario": "concurrency",
+      "name": "reserva_vs_mantenimiento",
+      "status": "PASS",
+      "expected": "exactamente un 201 y un 409",
+      "observed": "201×1, 409 VEHICLE_UNAVAILABLE×1"
+    }
+  ],
+  "summary": {
+    "PASS": 23
+  }
+}

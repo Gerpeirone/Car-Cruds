@@ -1,0 +1,102 @@
+{
+  "startedAtUtc": "2026-12-07T22:27:37Z",
+  "finishedAtUtc": "2026-12-07T22:29:08Z",
+  "gateway": "http://127.0.0.1:52218",
+  "project": "cc-final-audit-20261207",
+  "run": "c46e2b4aeb2f",
+  "scenarios": [
+    "load"
+  ],
+  "checks": [
+    {
+      "scenario": "load",
+      "name": "clasificacion_503",
+      "status": "INFO",
+      "observed": "ver metrics.load.stages[].responses"
+    }
+  ],
+  "metrics": {
+    "load": {
+      "model": "carga cerrada local; generador y servicios en el mismo equipo",
+      "path": "/v1/vehicles/auto-001",
+      "role": "client",
+      "stageSeconds": 15,
+      "stages": [
+        {
+          "concurrency": 1,
+          "ok200": 3031,
+          "p50Ms": 2.796,
+          "p95Ms": 8.991,
+          "p99Ms": 23.872,
+          "requests": 3031,
+          "responses": {
+            "200": 3031
+          },
+          "rps": 201.99295674351154,
+          "successRps": 201.99295674351154,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 8,
+          "ok200": 22091,
+          "p50Ms": 4.623,
+          "p95Ms": 9.656,
+          "p99Ms": 14.138,
+          "requests": 22091,
+          "responses": {
+            "200": 22091
+          },
+          "rps": 1472.3997562605532,
+          "successRps": 1472.3997562605532,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 16,
+          "ok200": 29045,
+          "p50Ms": 7.042,
+          "p95Ms": 15.949,
+          "p99Ms": 24.005,
+          "requests": 29045,
+          "responses": {
+            "200": 29045
+          },
+          "rps": 1935.7362103320781,
+          "successRps": 1935.7362103320781,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 32,
+          "ok200": 33710,
+          "p50Ms": 12.825,
+          "p95Ms": 25.812,
+          "p99Ms": 34.319,
+          "requests": 33710,
+          "responses": {
+            "200": 33710
+          },
+          "rps": 2245.629559215892,
+          "successRps": 2245.629559215892,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 64,
+          "ok200": 31848,
+          "p50Ms": 27.604,
+          "p95Ms": 55.554,
+          "p99Ms": 73.621,
+          "requests": 31851,
+          "responses": {
+            "200": 31848,
+            "503 SOURCE_BUSY «Capacidad de lectura temporalmente agotada» instancia=fleet-a": 3
+          },
+          "rps": 2121.2402380392377,
+          "successRps": 2121.040441464119,
+          "transportErrors": 0
+        }
+      ]
+    }
+  },
+  "summary": {
+    "INFO": 1
+  }
+}

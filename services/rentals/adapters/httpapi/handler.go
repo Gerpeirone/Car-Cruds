@@ -7,6 +7,7 @@ import (
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/adapters/wire"
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/application"
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/domain"
+	"github.com/google/uuid"
 	"mime"
 	"net/http"
 	"strconv"
@@ -17,7 +18,9 @@ import (
 type Handler struct{ Service *application.Service }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	pattern := routePattern(r)
+	if pattern := routePattern(r); pattern != "" {
+		r.Pattern = pattern
+	}
 	ownRoute := r.URL.EscapedPath() == "/v1/me/reservations" || strings.HasPrefix(r.URL.EscapedPath(), "/v1/me/reservations/")
 	if ownRoute {
 		p := platform.PrincipalFrom(r.Context())
@@ -35,9 +38,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		copyURL.RawPath = ""
 		r = r.Clone(r.Context())
 		r.URL = &copyURL
-	}
-	if pattern != "" {
-		r.Pattern = pattern
 	}
 	if !platform.RequireRole(w, r, "admin", "client", "employee", "service") {
 		return
@@ -159,7 +159,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else if len(parts) == 1 && r.Method == "DELETE" {
 			v, err = h.Service.Cancel(ctx, actor, parts[0])
 		} else if len(parts) == 2 && r.Method == "POST" && (parts[1] == "pickup" || parts[1] == "return") {
-			if !platform.RequireRole(w, r, "admin", "service") {
+			if !platform.RequireRole(w, r, "admin", "employee", "service") {
 				return
 			}
 			if parts[1] == "pickup" {
@@ -176,8 +176,31 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		platform.WriteJSON(w, 200, wire.FromDomain(v))
+	case r.URL.Path == "/v1/maintenance" && r.Method == "GET":
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
+			return
+		}
+		vehicle := r.URL.Query().Get("vehicleId")
+		page := 1
+		if raw := r.URL.Query().Get("page"); raw != "" {
+			var err error
+			page, err = strconv.Atoi(raw)
+			if err != nil {
+				page = 0
+			}
+		}
+		if !domain.Identifier.MatchString(vehicle) || page < 1 || page > 10000 {
+			platform.Error(w, 400, "INVALID_INPUT", "Vehículo y página válidos requeridos.")
+			return
+		}
+		items, err := h.Service.Repo.ListMaintenance(ctx, vehicle, page)
+		if err != nil {
+			respondError(w, err)
+			return
+		}
+		platform.WriteJSON(w, 200, map[string]any{"items": items, "page": page, "pageSize": 50})
 	case r.URL.Path == "/v1/maintenance" && r.Method == "POST":
-		if !platform.RequireRole(w, r, "admin", "service") {
+		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
 		var input struct {
@@ -189,6 +212,28 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			platform.Error(w, 400, "INVALID_INPUT", "Mantenimiento inválido.")
 			return
 		}
+		id := h.Service.NewID()
+		if key := r.Header.Get("Idempotency-Key"); key != "" {
+			if len(r.Header.Values("Idempotency-Key")) != 1 || !validKey(key) {
+				platform.Error(w, 400, "INVALID_INPUT", "Referencia inválida.")
+				return
+			}
+			id = uuid.NewSHA1(uuid.NameSpaceOID, []byte(p.App+"\nmaintenance\n"+key)).String()
+			old, err := h.Service.Repo.GetMaintenance(ctx, id)
+			if err == nil {
+				if old.VehicleID != input.VehicleID || old.StartsOn != input.StartsOn || old.EndsOn != input.EndsOn {
+					platform.Error(w, 409, "IDEMPOTENCY_KEY_REUSED", "La referencia corresponde a otros datos.")
+					return
+				}
+				platform.WriteJSON(w, 201, old)
+				return
+			}
+			var problem *domain.Problem
+			if !errors.As(err, &problem) || problem.Code != "NOT_FOUND" {
+				respondError(w, err)
+				return
+			}
+		}
 		period, p := domain.NewPeriod(input.StartsOn, input.EndsOn, h.Service.Now())
 		if p != nil {
 			respondError(w, p)
@@ -198,7 +243,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			respondError(w, err)
 			return
 		}
-		id, err := h.Service.Repo.Maintenance(ctx, h.Service.NewID(), input.VehicleID, period)
+		var err error
+		id, err = h.Service.Repo.Maintenance(ctx, id, input.VehicleID, period)
 		if err != nil {
 			respondError(w, err)
 			return
@@ -229,6 +275,8 @@ func routePattern(r *http.Request) string {
 		return "POST /v1/reservations"
 	case r.URL.Path == "/v1/reservations" && r.Method == http.MethodGet:
 		return "GET /v1/reservations"
+	case r.URL.Path == "/v1/maintenance" && r.Method == http.MethodGet:
+		return "GET /v1/maintenance"
 	case r.URL.Path == "/v1/maintenance" && r.Method == http.MethodPost:
 		return "POST /v1/maintenance"
 	case strings.HasPrefix(r.URL.Path, "/v1/reservations/"):

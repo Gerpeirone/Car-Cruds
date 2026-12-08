@@ -25,9 +25,18 @@ it.runIf(enabled)(
       throw new Error("Solo se permite el gateway local de laboratorio.");
     const client = process.env.FRONTEND_TEST_CLIENT_TOKEN;
     const admin = process.env.FRONTEND_TEST_ADMIN_TOKEN;
-    const customerID = process.env.FRONTEND_TEST_CUSTOMER_ID || "cli-001";
     if (!client || !admin || client === admin)
       throw new Error("Faltan credenciales distintas del laboratorio.");
+
+    const email = process.env.FRONTEND_TEST_EMAIL;
+    const password = process.env.FRONTEND_TEST_PASSWORD;
+    if (!email || !password) throw new Error("Definir correo y contraseña de la cuenta local de prueba.");
+    const signedIn = await nativeFetch(new URL("/v1/auth/login", base), {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({email, password}),
+    });
+    if (!signedIn.ok) throw new Error("No se pudo iniciar sesión con la cuenta de prueba.");
+    const cookie = signedIn.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
     const vehicleID = "web-" + crypto.randomUUID();
     const model = "Web-" + vehicleID.slice(-8);
     const call = async (
@@ -88,8 +97,8 @@ it.runIf(enabled)(
         init: RequestInit = {},
       ) => {
         if (typeof path !== "string") throw new Error("Ruta inesperada");
-        const response = await nativeFetch(new URL(path, base), init);
-        if (path === "/v1/reservations" && init.method === "POST") {
+        const response = await nativeFetch(new URL(path, base), {...init, headers: {...init.headers, Cookie: cookie}});
+        if (path === "/v1/me/reservations" && init.method === "POST") {
           posts.push({
             key: (init.headers as Record<string, string>)["Idempotency-Key"],
             body: String(init.body),
@@ -107,14 +116,7 @@ it.runIf(enabled)(
       }) as typeof fetch;
       const user = userEvent.setup();
       const login = async () => {
-        await user.type(
-          screen.getByLabelText("Identificador de cliente"),
-          customerID,
-        );
-        await user.type(screen.getByLabelText("Credencial de acceso"), client);
-        await user.click(
-          screen.getByRole("button", { name: /Empezar mi viaje/ }),
-        );
+        await screen.findByRole("navigation", {name: "Cuenta"});
       };
       render(
         <MemoryRouter initialEntries={[`/autos?q=${model}`]}>
@@ -165,7 +167,7 @@ it.runIf(enabled)(
       expect(posts).toHaveLength(2);
       expect(posts[1]).toEqual(posts[0]);
       expect(
-        (await call(`/v1/reservations/${reservationID}`, client)).status,
+        (await call(`/v1/reservations/${reservationID}`, admin)).status,
       ).toBe("RESERVED");
       await user.click(
         screen.getByRole("button", { name: "Cancelar reserva" }),
@@ -175,7 +177,7 @@ it.runIf(enabled)(
         name: "Tu reserva está cancelada.",
       });
       expect(
-        (await call(`/v1/reservations/${reservationID}`, client)).status,
+        (await call(`/v1/reservations/${reservationID}`, admin)).status,
       ).toBe("CANCELLED");
     } finally {
       globalThis.fetch = nativeFetch;

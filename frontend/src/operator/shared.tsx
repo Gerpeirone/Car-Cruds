@@ -9,6 +9,8 @@ import type { Customer, Reservation, Vehicle } from "../domain";
 export type Call = <T>(path: string, options?: RequestInit) => Promise<T>;
 export const OperatorContext = createContext<{
   call: Call;
+  role: "admin" | "employee";
+  accountID: string;
   logout: () => void;
 } | null>(null);
 export function useOperator() {
@@ -170,8 +172,7 @@ export const isCustomer = (v: Customer) =>
   !!v &&
   validID(v.id) &&
   typeof v.name === "string" &&
-  typeof v.active === "boolean" &&
-  typeof v.licenseValidUntil === "string";
+  typeof v.active === "boolean";
 export const isVehicle = (v: Vehicle) =>
   !!v &&
   validID(v.vehicleId) &&

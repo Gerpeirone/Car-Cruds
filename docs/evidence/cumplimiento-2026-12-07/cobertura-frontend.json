@@ -1,0 +1,476 @@
+{
+  "fecha": "2026-12-07",
+  "herramienta": "Vitest 5.1.0 con @vitest/coverage-v8 5.1.0 (dependencia de desarrollo exacta)",
+  "comando": "cd frontend && npm run coverage   # vitest run --coverage; configuración en vite.config.ts",
+  "alcance": "src/**/*.{ts,tsx} sin archivos de prueba ni test-setup.ts. Las pruebas live (2) se omiten por defecto y no cuentan.",
+  "resultado_pruebas": {
+    "antes": {
+      "aprobadas": 81,
+      "omitidas": 2
+    },
+    "despues": {
+      "aprobadas": 88,
+      "omitidas": 2,
+      "fallidas": 0
+    }
+  },
+  "total": {
+    "antes": {
+      "sentencias": "71.87% (1127/1568)",
+      "ramas": "72.2% (1148/1590)",
+      "funciones": "70.52% (323/458)",
+      "lineas": "73.18% (1056/1443)"
+    },
+    "despues": {
+      "lineas": "77.26% (1115/1443)",
+      "sentencias": "75.63% (1186/1568)",
+      "funciones": "73.79% (338/458)",
+      "ramas": "74.96% (1192/1590)"
+    }
+  },
+  "pruebas_agregadas": {
+    "src/operator/Booking.test.tsx": [
+      "resultado incierto (sin respuesta y 503) conserva la Idempotency-Key y la recuperación reenvía la misma clave y cuerpo",
+      "rechazo definitivo 409 VEHICLE_UNAVAILABLE y 422 PRICE_CHANGED descarta la clave y exige nueva consulta",
+      "respuesta de otro cliente no se acepta y conserva la referencia"
+    ],
+    "src/operator/Accounts.test.tsx": [
+      "el cambio de rol envía expectedRole",
+      "CONFLICT informa que debe conservarse al menos un administrador"
+    ]
+  },
+  "verificacion_por_mutacion": {
+    "nueva clave en cada intento": "2 pruebas fallan",
+    "conservar clave ante 409/422": "2 pruebas fallan",
+    "aceptar respuesta de otro cliente": "1 prueba falla",
+    "omitir expectedRole": "1 prueba falla",
+    "codigo_restaurado": true
+  },
+  "sin_cubrir_aceptado": {
+    "src/main.tsx": "arranque de React; sin lógica",
+    "src/operator/Booking.tsx 328-413": "listado de reservas por conductor; sólo lectura",
+    "src/operator/Customers.tsx, Rentals.tsx, Vehicles.tsx": "ramas de error y paginación; las reglas de versión, retiro, devolución y tarifa tienen pruebas en OperatorApp.test.tsx"
+  },
+  "archivos": {
+    "src/AccountPortal.tsx": {
+      "antes": {
+        "lineas": 87.96,
+        "sentencias": 85.59,
+        "funciones": 90.9,
+        "ramas": 80.79
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 95,
+          "total": 108,
+          "porcentaje": 87.96
+        },
+        "sentencias": {
+          "cubiertas": 101,
+          "total": 118,
+          "porcentaje": 85.59
+        },
+        "funciones": {
+          "cubiertas": 20,
+          "total": 22,
+          "porcentaje": 90.9
+        },
+        "ramas": {
+          "cubiertas": 143,
+          "total": 177,
+          "porcentaje": 80.79
+        }
+      }
+    },
+    "src/App.tsx": {
+      "antes": {
+        "lineas": 79.25,
+        "sentencias": 77.97,
+        "funciones": 77.06,
+        "ramas": 74.69
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 275,
+          "total": 347,
+          "porcentaje": 79.25
+        },
+        "sentencias": {
+          "cubiertas": 301,
+          "total": 386,
+          "porcentaje": 77.97
+        },
+        "funciones": {
+          "cubiertas": 84,
+          "total": 109,
+          "porcentaje": 77.06
+        },
+        "ramas": {
+          "cubiertas": 248,
+          "total": 332,
+          "porcentaje": 74.69
+        }
+      }
+    },
+    "src/CarArt.tsx": {
+      "antes": {
+        "lineas": 100,
+        "sentencias": 100,
+        "funciones": 100,
+        "ramas": 83.33
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 6,
+          "total": 6,
+          "porcentaje": 100
+        },
+        "sentencias": {
+          "cubiertas": 6,
+          "total": 6,
+          "porcentaje": 100
+        },
+        "funciones": {
+          "cubiertas": 3,
+          "total": 3,
+          "porcentaje": 100
+        },
+        "ramas": {
+          "cubiertas": 5,
+          "total": 6,
+          "porcentaje": 83.33
+        }
+      }
+    },
+    "src/api.ts": {
+      "antes": {
+        "lineas": 100,
+        "sentencias": 95.23,
+        "funciones": 85.71,
+        "ramas": 78.72
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 37,
+          "total": 37,
+          "porcentaje": 100
+        },
+        "sentencias": {
+          "cubiertas": 40,
+          "total": 42,
+          "porcentaje": 95.23
+        },
+        "funciones": {
+          "cubiertas": 6,
+          "total": 7,
+          "porcentaje": 85.71
+        },
+        "ramas": {
+          "cubiertas": 40,
+          "total": 47,
+          "porcentaje": 85.1
+        }
+      }
+    },
+    "src/domain.ts": {
+      "antes": {
+        "lineas": 100,
+        "sentencias": 100,
+        "funciones": 100,
+        "ramas": 100
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 33,
+          "total": 33,
+          "porcentaje": 100
+        },
+        "sentencias": {
+          "cubiertas": 36,
+          "total": 36,
+          "porcentaje": 100
+        },
+        "funciones": {
+          "cubiertas": 13,
+          "total": 13,
+          "porcentaje": 100
+        },
+        "ramas": {
+          "cubiertas": 51,
+          "total": 51,
+          "porcentaje": 100
+        }
+      }
+    },
+    "src/main.tsx": {
+      "antes": {
+        "lineas": 0,
+        "sentencias": 0,
+        "funciones": 100,
+        "ramas": 100
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 0,
+          "total": 1,
+          "porcentaje": 0
+        },
+        "sentencias": {
+          "cubiertas": 0,
+          "total": 1,
+          "porcentaje": 0
+        },
+        "funciones": {
+          "cubiertas": 0,
+          "total": 0,
+          "porcentaje": 100
+        },
+        "ramas": {
+          "cubiertas": 0,
+          "total": 0,
+          "porcentaje": 100
+        }
+      }
+    },
+    "src/operator/Accounts.tsx": {
+      "antes": {
+        "lineas": 4.16,
+        "sentencias": 4.16,
+        "funciones": 0,
+        "ramas": 0
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 22,
+          "total": 24,
+          "porcentaje": 91.66
+        },
+        "sentencias": {
+          "cubiertas": 22,
+          "total": 24,
+          "porcentaje": 91.66
+        },
+        "funciones": {
+          "cubiertas": 7,
+          "total": 9,
+          "porcentaje": 77.77
+        },
+        "ramas": {
+          "cubiertas": 17,
+          "total": 19,
+          "porcentaje": 89.47
+        }
+      }
+    },
+    "src/operator/Booking.tsx": {
+      "antes": {
+        "lineas": 40,
+        "sentencias": 40,
+        "funciones": 40,
+        "ramas": 43
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 76,
+          "total": 95,
+          "porcentaje": 80
+        },
+        "sentencias": {
+          "cubiertas": 78,
+          "total": 100,
+          "porcentaje": 78
+        },
+        "funciones": {
+          "cubiertas": 18,
+          "total": 25,
+          "porcentaje": 72
+        },
+        "ramas": {
+          "cubiertas": 68,
+          "total": 100,
+          "porcentaje": 68
+        }
+      }
+    },
+    "src/operator/Customers.tsx": {
+      "antes": {
+        "lineas": 49.31,
+        "sentencias": 48.05,
+        "funciones": 36.36,
+        "ramas": 42.1
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 36,
+          "total": 73,
+          "porcentaje": 49.31
+        },
+        "sentencias": {
+          "cubiertas": 37,
+          "total": 77,
+          "porcentaje": 48.05
+        },
+        "funciones": {
+          "cubiertas": 8,
+          "total": 22,
+          "porcentaje": 36.36
+        },
+        "ramas": {
+          "cubiertas": 23,
+          "total": 57,
+          "porcentaje": 40.35
+        }
+      }
+    },
+    "src/operator/OperatorApp.tsx": {
+      "antes": {
+        "lineas": 87.5,
+        "sentencias": 87.87,
+        "funciones": 85.71,
+        "ramas": 80
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 28,
+          "total": 32,
+          "porcentaje": 87.5
+        },
+        "sentencias": {
+          "cubiertas": 29,
+          "total": 33,
+          "porcentaje": 87.87
+        },
+        "funciones": {
+          "cubiertas": 12,
+          "total": 14,
+          "porcentaje": 85.71
+        },
+        "ramas": {
+          "cubiertas": 20,
+          "total": 25,
+          "porcentaje": 80
+        }
+      }
+    },
+    "src/operator/Rentals.tsx": {
+      "antes": {
+        "lineas": 58.7,
+        "sentencias": 57.92,
+        "funciones": 56.09,
+        "ramas": 65.24
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 91,
+          "total": 155,
+          "porcentaje": 58.7
+        },
+        "sentencias": {
+          "cubiertas": 95,
+          "total": 164,
+          "porcentaje": 57.92
+        },
+        "funciones": {
+          "cubiertas": 23,
+          "total": 41,
+          "porcentaje": 56.09
+        },
+        "ramas": {
+          "cubiertas": 107,
+          "total": 164,
+          "porcentaje": 65.24
+        }
+      }
+    },
+    "src/operator/Staff.tsx": {
+      "antes": {
+        "lineas": 80.39,
+        "sentencias": 78.2,
+        "funciones": 77.69,
+        "ramas": 74.94
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 287,
+          "total": 357,
+          "porcentaje": 80.39
+        },
+        "sentencias": {
+          "cubiertas": 305,
+          "total": 390,
+          "porcentaje": 78.2
+        },
+        "funciones": {
+          "cubiertas": 101,
+          "total": 130,
+          "porcentaje": 77.69
+        },
+        "ramas": {
+          "cubiertas": 314,
+          "total": 419,
+          "porcentaje": 74.94
+        }
+      }
+    },
+    "src/operator/Vehicles.tsx": {
+      "antes": {
+        "lineas": 60.68,
+        "sentencias": 59.52,
+        "funciones": 51.21,
+        "ramas": 76.74
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 71,
+          "total": 117,
+          "porcentaje": 60.68
+        },
+        "sentencias": {
+          "cubiertas": 75,
+          "total": 126,
+          "porcentaje": 59.52
+        },
+        "funciones": {
+          "cubiertas": 21,
+          "total": 41,
+          "porcentaje": 51.21
+        },
+        "ramas": {
+          "cubiertas": 99,
+          "total": 129,
+          "porcentaje": 76.74
+        }
+      }
+    },
+    "src/operator/shared.tsx": {
+      "antes": {
+        "lineas": 100,
+        "sentencias": 93.84,
+        "funciones": 100,
+        "ramas": 89.06
+      },
+      "despues": {
+        "lineas": {
+          "cubiertas": 58,
+          "total": 58,
+          "porcentaje": 100
+        },
+        "sentencias": {
+          "cubiertas": 61,
+          "total": 65,
+          "porcentaje": 93.84
+        },
+        "funciones": {
+          "cubiertas": 22,
+          "total": 22,
+          "porcentaje": 100
+        },
+        "ramas": {
+          "cubiertas": 57,
+          "total": 64,
+          "porcentaje": 89.06
+        }
+      }
+    }
+  }
+}

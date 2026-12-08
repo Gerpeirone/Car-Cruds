@@ -1,0 +1,170 @@
+{
+  "startedAtUtc": "2026-12-07T23:31:57Z",
+  "finishedAtUtc": "2026-12-07T23:32:43Z",
+  "gateway": "http://127.0.0.1:52709",
+  "project": "cc-final-audit-20261207",
+  "run": "3483979b5182",
+  "scenarios": [
+    "consumer-stall",
+    "history-outage",
+    "history",
+    "duplicates",
+    "history-invalid"
+  ],
+  "checks": [
+    {
+      "scenario": "consumer-stall",
+      "name": "evento_aplicado_tras_demora_de_almacenamiento",
+      "status": "PASS",
+      "expected": "historial=1 al liberar el bloqueo de 5 s",
+      "observed": "publicados=1 inbox=1 historial=1 DLQ antes=1 después=1 esperaMs=7620",
+      "detail": {
+        "eventId": "65d84ebc-4494-471a-a240-265d3a9be3ff",
+        "reservationId": "9c88ac69-8bf6-4f44-aecd-09b668e6a722"
+      }
+    },
+    {
+      "scenario": "consumer-stall",
+      "name": "sin_envio_a_DLQ_por_falla_transitoria",
+      "status": "PASS",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=1 después=1"
+    },
+    {
+      "scenario": "history-outage-10s",
+      "name": "devolucion_publicada_con_clientes_caido",
+      "status": "PASS",
+      "expected": "outbox publicado aunque Clientes no tenga base",
+      "observed": "outbox=1 publicados=1",
+      "detail": {
+        "eventId": "4464a0c3-3e70-40a6-b050-29aec9306cda",
+        "reservationId": "6a66cbb4-ae9e-457d-884a-b3fea131c2c7"
+      }
+    },
+    {
+      "scenario": "history-outage-10s",
+      "name": "evento_en_cola_de_reintento",
+      "status": "PASS",
+      "expected": "mensaje en una cola de espera, no en reintento inmediato",
+      "observed": "enEspera=1 tras 15ms"
+    },
+    {
+      "scenario": "history-outage-10s",
+      "name": "sin_DLQ_durante_la_caida",
+      "status": "PASS",
+      "expected": "DLQ sin cambios al superar el límite anterior de ~3,6 s",
+      "observed": "caídaMs=10006 DLQ antes=1 durante=1"
+    },
+    {
+      "scenario": "history-outage-10s",
+      "name": "historial_recuperado_automaticamente",
+      "status": "PASS",
+      "expected": "historial=1 e inbox=1 sin intervención",
+      "observed": "historial=1 inbox=1 desdeRestauraciónMs=10108 desdeCaídaMs=20122"
+    },
+    {
+      "scenario": "history-outage-10s",
+      "name": "sin_DLQ_tras_recuperar",
+      "status": "PASS",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=1 después=1"
+    },
+    {
+      "scenario": "history-outage-10s",
+      "name": "metrica_reintentos_programados",
+      "status": "PASS",
+      "expected": "customers_history_messages_total{outcome=retry_scheduled} aumenta",
+      "observed": "antes=1 después=3"
+    },
+    {
+      "scenario": "history",
+      "name": "devolucion_repetida_un_evento_outbox",
+      "status": "PASS",
+      "expected": "1 RentalCompleted.v1 en outbox",
+      "observed": "outbox=1",
+      "detail": {
+        "reservationId": "c0a59d29-7f62-41af-989b-0977416baac5"
+      }
+    },
+    {
+      "scenario": "history",
+      "name": "outbox_publicado",
+      "status": "PASS",
+      "expected": "published_at definido",
+      "observed": "publicados=1"
+    },
+    {
+      "scenario": "history",
+      "name": "inbox_un_registro",
+      "status": "PASS",
+      "expected": "1 event_id en inbox",
+      "observed": "inbox=1"
+    },
+    {
+      "scenario": "history",
+      "name": "historial_una_entrada_por_devolucion",
+      "status": "PASS",
+      "expected": "1 entrada",
+      "observed": "historial=1; observadoEnMs=309",
+      "detail": {
+        "eventId": "42fc4249-a523-41a8-902a-79f99e842c5e"
+      }
+    },
+    {
+      "scenario": "duplicates",
+      "name": "mismo_evento_tres_reentregas",
+      "status": "PASS",
+      "expected": "inbox conserva 1 registro del eventId original",
+      "observed": "inbox=1",
+      "detail": {
+        "eventId": "42fc4249-a523-41a8-902a-79f99e842c5e",
+        "reservationId": "c0a59d29-7f62-41af-989b-0977416baac5"
+      }
+    },
+    {
+      "scenario": "duplicates",
+      "name": "evento_distinto_misma_devolucion",
+      "status": "PASS",
+      "expected": "historial conserva 1 entrada con el evento original",
+      "observed": "historial=1 eventoHistorial=original:true inboxVariante=1"
+    },
+    {
+      "scenario": "duplicates",
+      "name": "duplicados_sin_DLQ",
+      "status": "PASS",
+      "expected": "DLQ sin cambios",
+      "observed": "antes=1 después=1"
+    },
+    {
+      "scenario": "history-invalid",
+      "name": "invalidos_a_DLQ",
+      "status": "PASS",
+      "expected": "3 mensajes nuevos en la cola de fallidos",
+      "observed": "antes=1 después=4"
+    },
+    {
+      "scenario": "history-invalid",
+      "name": "motivo_invalid_contract_sin_reintentos",
+      "status": "PASS",
+      "expected": "\u003e=3 inválidos con motivo invalid_contract, 1 intento y excluidos del reproceso",
+      "observed": "inválidos=3 inspeccionados=4"
+    },
+    {
+      "scenario": "history-invalid",
+      "name": "metricas_invalidos",
+      "status": "PASS",
+      "expected": "dead_letters{invalid_contract} +3 y ningún reintento programado",
+      "observed": "inválidos 0→3 reintentos 3→3"
+    },
+    {
+      "scenario": "history-invalid",
+      "name": "alerta_mensajes_fallidos_activa",
+      "status": "PASS",
+      "expected": "HistorialMensajesFallidos en firing",
+      "observed": "estado=firing tras 8ms"
+    }
+  ],
+  "summary": {
+    "PASS": 19
+  }
+}

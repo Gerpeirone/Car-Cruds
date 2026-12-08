@@ -1,0 +1,1300 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "6b8665b0eb694f33a256c9f6901f7de1",
+  "result": "PASS",
+  "startedAtUtc": "2026-12-08T00:36:22.2592720+00:00",
+  "completedAtUtc": "2026-12-08T00:37:39.0214571+00:00",
+  "elapsedMs": 76760.78,
+  "project": {
+    "name": "cc-final-audit-20261207",
+    "composeFile": "compose.yaml",
+    "gateway": "http://127.0.0.1:62190"
+  },
+  "scope": "Componentes propios; sin integraciones de gimnasio o clínica",
+  "limits": {
+    "requestTimeoutSeconds": 8,
+    "recoveryTimeoutSeconds": 45,
+    "dockerTimeoutSeconds": 30
+  },
+  "steps": [
+    {
+      "name": "preconditions",
+      "startedAtUtc": "2026-12-08T00:36:22.2755607+00:00",
+      "status": "PASS",
+      "elapsedMs": 5902.84,
+      "evidence": {
+        "services": {
+          "gateway": "running",
+          "fleet-lb": "running",
+          "fleet-a": "running",
+          "fleet-b": "running",
+          "mongo": "running",
+          "redis": "running",
+          "rabbitmq": "running",
+          "solr": "running",
+          "indexer": "running",
+          "rentals": "running"
+        },
+        "gatewayReady": true,
+        "loopbackOnly": true
+      },
+      "errorCode": null
+    },
+    {
+      "name": "baseline_fixture",
+      "startedAtUtc": "2026-12-08T00:36:28.1786354+00:00",
+      "status": "PASS",
+      "elapsedMs": 1763.79,
+      "evidence": {
+        "fixture": "res-6b8665b0eb69-base",
+        "authoritativeRead": true,
+        "availability": true,
+        "search": {
+          "visible": true,
+          "attempts": 4,
+          "unavailableResponses": 0,
+          "elapsedMs": 1671.61
+        }
+      },
+      "errorCode": null
+    },
+    {
+      "name": "fleet_both_replicas",
+      "startedAtUtc": "2026-12-08T00:36:29.9425418+00:00",
+      "status": "PASS",
+      "elapsedMs": 848.7,
+      "evidence": {
+        "instances": [
+          "fleet-a",
+          "fleet-b"
+        ],
+        "successfulRequests": 8
+      },
+      "errorCode": null
+    },
+    {
+      "name": "fleet_b_stopped",
+      "startedAtUtc": "2026-12-08T00:36:30.7913277+00:00",
+      "status": "PASS",
+      "elapsedMs": 5265.74,
+      "evidence": {
+        "serviceState": "stopped",
+        "plannedRequests": 20,
+        "requests": 20,
+        "successfulRequests": 17,
+        "initialFailures": [
+          {
+            "request": 2,
+            "requestId": "res-6b8665b0eb69-0019",
+            "status": 503,
+            "instance": "gateway",
+            "errorCode": "SERVICE_UNAVAILABLE",
+            "elapsedMs": 1006.12,
+            "phase": "passive_detection"
+          },
+          {
+            "request": 4,
+            "requestId": "res-6b8665b0eb69-0021",
+            "status": 503,
+            "instance": "gateway",
+            "errorCode": "SERVICE_UNAVAILABLE",
+            "elapsedMs": 1006.48,
+            "phase": "passive_detection"
+          },
+          {
+            "request": 6,
+            "requestId": "res-6b8665b0eb69-0023",
+            "status": 503,
+            "instance": "gateway",
+            "errorCode": "SERVICE_UNAVAILABLE",
+            "elapsedMs": 1015.22,
+            "phase": "passive_detection"
+          }
+        ],
+        "initialFailureCount": 3,
+        "consecutiveHealthy": 14,
+        "requiredConsecutiveHealthy": 12,
+        "withdrawalObserved": true,
+        "observedInstance": "fleet-a",
+        "phase": "stable_fleet_a"
+      },
+      "errorCode": null
+    },
+    {
+      "name": "fleet_b_recovered",
+      "startedAtUtc": "2026-12-08T00:36:36.0571677+00:00",
+      "status": "PASS",
+      "elapsedMs": 11818.48,
+      "evidence": {
+        "recoveredInstance": "fleet-b",
+        "attempts": 19,
+        "elapsedMs": 9589.83,
+        "configuredNginxFailTimeoutSeconds": 30
+      },
+      "errorCode": null
+    },
+    {
+      "name": "redis_stopped",
+      "startedAtUtc": "2026-12-08T00:36:47.8757067+00:00",
+      "status": "PASS",
+      "elapsedMs": 2509.45,
+      "evidence": {
+        "serviceState": "stopped",
+        "detailReads": 2,
+        "availability": true,
+        "sourceFallback": "responded_with_valid_vehicle"
+      },
+      "errorCode": null
+    },
+    {
+      "name": "redis_recovered",
+      "startedAtUtc": "2026-12-08T00:36:50.3852426+00:00",
+      "status": "PASS",
+      "elapsedMs": 5916.85,
+      "evidence": {
+        "serviceState": "healthy",
+        "detailRead": true
+      },
+      "errorCode": null
+    },
+    {
+      "name": "rabbit_stopped_outbox_retained",
+      "startedAtUtc": "2026-12-08T00:36:56.3021823+00:00",
+      "status": "PASS",
+      "elapsedMs": 4570.19,
+      "evidence": {
+        "serviceState": "stopped",
+        "fixture": "res-6b8665b0eb69-rabbit",
+        "created": true,
+        "authoritativeRead": true,
+        "indexVisible": false,
+        "absentChecks": 3
+      },
+      "errorCode": null
+    },
+    {
+      "name": "rabbit_recovered_backlog_observed",
+      "startedAtUtc": "2026-12-08T00:37:00.8726294+00:00",
+      "status": "PASS",
+      "elapsedMs": 18039.38,
+      "evidence": {
+        "fixture": "res-6b8665b0eb69-rabbit",
+        "sourcePreserved": true,
+        "backlogRecoveryObserved": true,
+        "search": {
+          "visible": true,
+          "attempts": 30,
+          "unavailableResponses": 0,
+          "elapsedMs": 15131.55
+        }
+      },
+      "errorCode": null
+    },
+    {
+      "name": "solr_stopped_search_isolated",
+      "startedAtUtc": "2026-12-08T00:37:18.9120655+00:00",
+      "status": "PASS",
+      "elapsedMs": 3801.64,
+      "evidence": {
+        "serviceState": "stopped",
+        "searchStatus": 503,
+        "searchErrorCode": "SEARCH_UNAVAILABLE",
+        "detailRead": true,
+        "availability": true
+      },
+      "errorCode": null
+    },
+    {
+      "name": "solr_recovered",
+      "startedAtUtc": "2026-12-08T00:37:22.7137855+00:00",
+      "status": "PASS",
+      "elapsedMs": 9336.88,
+      "evidence": {
+        "search": {
+          "visible": true,
+          "attempts": 8,
+          "unavailableResponses": 7,
+          "elapsedMs": 7742.66
+        },
+        "indexDataPreserved": true
+      },
+      "errorCode": null
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "route": "/internal/ready",
+      "status": 200,
+      "instance": "gateway",
+      "requestId": "res-6b8665b0eb69-0001",
+      "correlated": true,
+      "elapsedMs": 84.81
+    },
+    {
+      "method": "POST",
+      "route": "/v1/vehicles",
+      "status": 201,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0002",
+      "correlated": true,
+      "elapsedMs": 36.3
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base/quote",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0003",
+      "correlated": true,
+      "elapsedMs": 6.54
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0004",
+      "correlated": true,
+      "elapsedMs": 5.25
+    },
+    {
+      "method": "GET",
+      "route": "/v1/availability",
+      "status": 200,
+      "instance": "rentals",
+      "requestId": "res-6b8665b0eb69-0005",
+      "correlated": true,
+      "elapsedMs": 13.94
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0006",
+      "correlated": true,
+      "elapsedMs": 57.79
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0007",
+      "correlated": true,
+      "elapsedMs": 11.29
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0008",
+      "correlated": true,
+      "elapsedMs": 12.42
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0009",
+      "correlated": true,
+      "elapsedMs": 40.78
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0010",
+      "correlated": true,
+      "elapsedMs": 4.69
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0011",
+      "correlated": true,
+      "elapsedMs": 6.53
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0012",
+      "correlated": true,
+      "elapsedMs": 5.3
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0013",
+      "correlated": true,
+      "elapsedMs": 8.82
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0014",
+      "correlated": true,
+      "elapsedMs": 33.94
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0015",
+      "correlated": true,
+      "elapsedMs": 7.4
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0016",
+      "correlated": true,
+      "elapsedMs": 11.87
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0017",
+      "correlated": true,
+      "elapsedMs": 14.45
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0018",
+      "correlated": true,
+      "elapsedMs": 7.39
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 503,
+      "instance": "gateway",
+      "requestId": "res-6b8665b0eb69-0019",
+      "correlated": true,
+      "elapsedMs": 1005.63
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0020",
+      "correlated": true,
+      "elapsedMs": 8.36
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 503,
+      "instance": "gateway",
+      "requestId": "res-6b8665b0eb69-0021",
+      "correlated": true,
+      "elapsedMs": 1006.1
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0022",
+      "correlated": true,
+      "elapsedMs": 10.94
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 503,
+      "instance": "gateway",
+      "requestId": "res-6b8665b0eb69-0023",
+      "correlated": true,
+      "elapsedMs": 1015.01
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0024",
+      "correlated": true,
+      "elapsedMs": 61.82
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0025",
+      "correlated": true,
+      "elapsedMs": 27.53
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0026",
+      "correlated": true,
+      "elapsedMs": 5.35
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0027",
+      "correlated": true,
+      "elapsedMs": 2.72
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0028",
+      "correlated": true,
+      "elapsedMs": 3.57
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0029",
+      "correlated": true,
+      "elapsedMs": 5.39
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0030",
+      "correlated": true,
+      "elapsedMs": 4.33
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0031",
+      "correlated": true,
+      "elapsedMs": 13.52
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0032",
+      "correlated": true,
+      "elapsedMs": 7.77
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0033",
+      "correlated": true,
+      "elapsedMs": 11.81
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0034",
+      "correlated": true,
+      "elapsedMs": 21.42
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0035",
+      "correlated": true,
+      "elapsedMs": 12.65
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0036",
+      "correlated": true,
+      "elapsedMs": 8.65
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0037",
+      "correlated": true,
+      "elapsedMs": 10.0
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0038",
+      "correlated": true,
+      "elapsedMs": 7.73
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0039",
+      "correlated": true,
+      "elapsedMs": 18.34
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0040",
+      "correlated": true,
+      "elapsedMs": 9.42
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0041",
+      "correlated": true,
+      "elapsedMs": 6.52
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0042",
+      "correlated": true,
+      "elapsedMs": 8.55
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0043",
+      "correlated": true,
+      "elapsedMs": 5.22
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0044",
+      "correlated": true,
+      "elapsedMs": 6.88
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0045",
+      "correlated": true,
+      "elapsedMs": 119.68
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0046",
+      "correlated": true,
+      "elapsedMs": 19.76
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0047",
+      "correlated": true,
+      "elapsedMs": 58.49
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0048",
+      "correlated": true,
+      "elapsedMs": 5.46
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0049",
+      "correlated": true,
+      "elapsedMs": 3.55
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0050",
+      "correlated": true,
+      "elapsedMs": 4.36
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0051",
+      "correlated": true,
+      "elapsedMs": 4.83
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0052",
+      "correlated": true,
+      "elapsedMs": 30.75
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0053",
+      "correlated": true,
+      "elapsedMs": 15.6
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0054",
+      "correlated": true,
+      "elapsedMs": 7.89
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0055",
+      "correlated": true,
+      "elapsedMs": 5.4
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0056",
+      "correlated": true,
+      "elapsedMs": 8.14
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0057",
+      "correlated": true,
+      "elapsedMs": 157.01
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0058",
+      "correlated": true,
+      "elapsedMs": 156.02
+    },
+    {
+      "method": "GET",
+      "route": "/v1/availability",
+      "status": 200,
+      "instance": "rentals",
+      "requestId": "res-6b8665b0eb69-0059",
+      "correlated": true,
+      "elapsedMs": 6.97
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0060",
+      "correlated": true,
+      "elapsedMs": 6.07
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0061",
+      "correlated": true,
+      "elapsedMs": 14.76
+    },
+    {
+      "method": "POST",
+      "route": "/v1/vehicles",
+      "status": 201,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0062",
+      "correlated": true,
+      "elapsedMs": 6.03
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-rabbit/quote",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0063",
+      "correlated": true,
+      "elapsedMs": 10.26
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-rabbit",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0064",
+      "correlated": true,
+      "elapsedMs": 9.8
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0065",
+      "correlated": true,
+      "elapsedMs": 9.9
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0066",
+      "correlated": true,
+      "elapsedMs": 12.91
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0067",
+      "correlated": true,
+      "elapsedMs": 11.81
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0068",
+      "correlated": true,
+      "elapsedMs": 12.46
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0069",
+      "correlated": true,
+      "elapsedMs": 8.74
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0070",
+      "correlated": true,
+      "elapsedMs": 9.67
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0071",
+      "correlated": true,
+      "elapsedMs": 11.07
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0072",
+      "correlated": true,
+      "elapsedMs": 10.73
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0073",
+      "correlated": true,
+      "elapsedMs": 34.37
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0074",
+      "correlated": true,
+      "elapsedMs": 13.11
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0075",
+      "correlated": true,
+      "elapsedMs": 13.38
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0076",
+      "correlated": true,
+      "elapsedMs": 11.68
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0077",
+      "correlated": true,
+      "elapsedMs": 9.88
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0078",
+      "correlated": true,
+      "elapsedMs": 13.15
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0079",
+      "correlated": true,
+      "elapsedMs": 15.82
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0080",
+      "correlated": true,
+      "elapsedMs": 19.25
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0081",
+      "correlated": true,
+      "elapsedMs": 12.45
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0082",
+      "correlated": true,
+      "elapsedMs": 9.04
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0083",
+      "correlated": true,
+      "elapsedMs": 7.81
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0084",
+      "correlated": true,
+      "elapsedMs": 9.67
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0085",
+      "correlated": true,
+      "elapsedMs": 8.01
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0086",
+      "correlated": true,
+      "elapsedMs": 8.73
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0087",
+      "correlated": true,
+      "elapsedMs": 11.51
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0088",
+      "correlated": true,
+      "elapsedMs": 9.48
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0089",
+      "correlated": true,
+      "elapsedMs": 15.93
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0090",
+      "correlated": true,
+      "elapsedMs": 8.95
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0091",
+      "correlated": true,
+      "elapsedMs": 10.23
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0092",
+      "correlated": true,
+      "elapsedMs": 8.93
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0093",
+      "correlated": true,
+      "elapsedMs": 8.8
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0094",
+      "correlated": true,
+      "elapsedMs": 19.01
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0095",
+      "correlated": true,
+      "elapsedMs": 9.83
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0096",
+      "correlated": true,
+      "elapsedMs": 6.29
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0097",
+      "correlated": true,
+      "elapsedMs": 12.86
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-rabbit/quote",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0098",
+      "correlated": true,
+      "elapsedMs": 4.55
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0099",
+      "correlated": true,
+      "elapsedMs": 115.04
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0100",
+      "correlated": true,
+      "elapsedMs": 6.01
+    },
+    {
+      "method": "GET",
+      "route": "/v1/availability",
+      "status": 200,
+      "instance": "rentals",
+      "requestId": "res-6b8665b0eb69-0101",
+      "correlated": true,
+      "elapsedMs": 9.92
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0102",
+      "correlated": true,
+      "elapsedMs": 6.07
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0103",
+      "correlated": true,
+      "elapsedMs": 5.49
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0104",
+      "correlated": true,
+      "elapsedMs": 14.4
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0105",
+      "correlated": true,
+      "elapsedMs": 5.9
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0106",
+      "correlated": true,
+      "elapsedMs": 2007.97
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0107",
+      "correlated": true,
+      "elapsedMs": 2033.52
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 503,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0108",
+      "correlated": true,
+      "elapsedMs": 18.83
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/search",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0109",
+      "correlated": true,
+      "elapsedMs": 99.91
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0110",
+      "correlated": true,
+      "elapsedMs": 5.36
+    },
+    {
+      "method": "PUT",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0111",
+      "correlated": true,
+      "elapsedMs": 8.01
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-base",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0112",
+      "correlated": true,
+      "elapsedMs": 4.49
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-rabbit",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0113",
+      "correlated": true,
+      "elapsedMs": 3.48
+    },
+    {
+      "method": "PUT",
+      "route": "/v1/vehicles/res-6b8665b0eb69-rabbit",
+      "status": 200,
+      "instance": "fleet-a",
+      "requestId": "res-6b8665b0eb69-0114",
+      "correlated": true,
+      "elapsedMs": 8.08
+    },
+    {
+      "method": "GET",
+      "route": "/v1/vehicles/res-6b8665b0eb69-rabbit",
+      "status": 200,
+      "instance": "fleet-b",
+      "requestId": "res-6b8665b0eb69-0115",
+      "correlated": true,
+      "elapsedMs": 11.3
+    }
+  ],
+  "restoration": [
+    {
+      "service": "fleet-b",
+      "status": "PASS",
+      "state": "healthy",
+      "elapsedMs": 1888.97
+    },
+    {
+      "service": "rabbitmq",
+      "status": "PASS",
+      "state": "healthy",
+      "elapsedMs": 2282.46
+    },
+    {
+      "service": "redis",
+      "status": "PASS",
+      "state": "healthy",
+      "elapsedMs": 1475.81
+    },
+    {
+      "service": "solr",
+      "status": "PASS",
+      "state": "healthy",
+      "elapsedMs": 1269.2
+    }
+  ],
+  "fixtureCleanup": [
+    {
+      "fixture": "res-6b8665b0eb69-base",
+      "status": "PASS",
+      "state": "inactive"
+    },
+    {
+      "fixture": "res-6b8665b0eb69-rabbit",
+      "status": "PASS",
+      "state": "inactive"
+    }
+  ],
+  "errorCode": null
+}

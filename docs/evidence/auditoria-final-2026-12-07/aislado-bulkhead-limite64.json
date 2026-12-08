@@ -1,0 +1,74 @@
+{
+  "startedAtUtc": "2026-12-07T22:19:51Z",
+  "finishedAtUtc": "2026-12-07T22:20:45Z",
+  "gateway": "http://127.0.0.1:62604",
+  "project": "cc-final-audit-20261207",
+  "run": "f8155ee9cb56",
+  "scenarios": [
+    "load"
+  ],
+  "checks": [
+    {
+      "scenario": "load",
+      "name": "clasificacion_503",
+      "status": "INFO",
+      "observed": "ver metrics.load.stages[].responses"
+    }
+  ],
+  "metrics": {
+    "load": {
+      "model": "carga cerrada local; generador y servicios en el mismo equipo",
+      "path": "/v1/availability?vehicleId=auto-001\u0026startsOn=2026-12-08\u0026endsOn=2026-12-09",
+      "role": "client",
+      "stageSeconds": 15,
+      "stages": [
+        {
+          "concurrency": 32,
+          "ok200": 18211,
+          "p50Ms": 22.247,
+          "p95Ms": 53.668,
+          "p99Ms": 86.12,
+          "requests": 18211,
+          "responses": {
+            "200": 18211
+          },
+          "rps": 1213.1405228411159,
+          "successRps": 1213.1405228411159,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 64,
+          "ok200": 20368,
+          "p50Ms": 43.364,
+          "p95Ms": 85.227,
+          "p99Ms": 109.773,
+          "requests": 20368,
+          "responses": {
+            "200": 20368
+          },
+          "rps": 1354.3373358008942,
+          "successRps": 1354.3373358008942,
+          "transportErrors": 0
+        },
+        {
+          "concurrency": 128,
+          "ok200": 16531,
+          "p50Ms": 35.879,
+          "p95Ms": 129.199,
+          "p99Ms": 196.6,
+          "requests": 38674,
+          "responses": {
+            "200": 16531,
+            "503 SERVICE_UNAVAILABLE «Capacidad de entrada temporalmente agotada» instancia=gateway": 22143
+          },
+          "rps": 2569.687456729879,
+          "successRps": 1098.3995280343804,
+          "transportErrors": 0
+        }
+      ]
+    }
+  },
+  "summary": {
+    "INFO": 1
+  }
+}

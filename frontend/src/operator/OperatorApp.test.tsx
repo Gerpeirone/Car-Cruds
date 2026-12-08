@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -18,10 +24,10 @@ const vehicle = {
   version: 1,
 };
 const customer = {
+  version: 1,
   id: "cli-001",
   name: "Cliente de prueba",
   active: true,
-  licenseValidUntil: "2099-12-31",
 };
 let role = "admin";
 let status = "RESERVED";
@@ -45,7 +51,8 @@ beforeEach(() => {
           method: init.method,
           body: init.body ? JSON.parse(String(init.body)) : undefined,
         });
-      if (path === "/v1/session") return Response.json({ role });
+      if (path === "/v1/auth/me")
+        return Response.json({ role, id: "operator-fixture" });
       if (path.startsWith("/v1/vehicles?"))
         return Response.json({
           items: [savedVehicle],
@@ -75,7 +82,8 @@ beforeEach(() => {
       }
       if (path === "/v1/customers" && init.method === "POST")
         return Response.json(JSON.parse(String(init.body)), { status: 201 });
-      if (path === "/v1/customers") return Response.json({ items: [customer] });
+      if (path === "/v1/customers" || path.startsWith("/v1/customers?"))
+        return Response.json({ items: [customer] });
       if (path.startsWith("/v1/customers/")) return Response.json(customer);
       if (path.startsWith("/v1/reservations/")) {
         if (init.method === "POST")
@@ -112,36 +120,43 @@ function mount(path = "/operador") {
     </MemoryRouter>,
   );
 }
-async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(
-    screen.getByLabelText("Credencial del operador"),
-    "admin-fixture-not-a-real-secret",
-  );
-  await user.click(screen.getByRole("button", { name: /Entrar al panel/ }));
+async function login(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("navigation", { name: "Navegación del operador" });
 }
-it.each(["client", "service", "gym"])(
-  "rechaza acceso de rol %s sin abrir el panel",
-  async (value) => {
-    role = value;
-    const user = userEvent.setup();
-    mount();
-    await login(user);
-    await screen.findByText(/Este acceso no tiene permiso/);
-    expect(
-      screen.queryByRole("navigation", { name: "Navegación del operador" }),
-    ).toBeNull();
-    expect(writes).toHaveLength(0);
-  },
-);
-it("acceso administrativo usa la sesión y no guarda credenciales", async () => {
+it("cliente no puede abrir el panel", async () => {
+  role = "client";
+  mount();
+  await screen.findByRole("heading", { name: "Acceso denegado" });
+  expect(
+    screen.queryByRole("navigation", { name: "Navegación del operador" }),
+  ).toBeNull();
+});
+it("empleado conserva operaciones y solo consulta la flota", async () => {
+  role = "employee";
   const user = userEvent.setup();
   mount();
   await login(user);
-  await screen.findByRole("heading", { name: "Todo en su lugar." });
-  expect(sessionStorage.length).toBe(0);
-  expect(localStorage.length).toBe(0);
-  await user.click(screen.getByRole("button", { name: "Cerrar acceso" }));
-  await screen.findByLabelText("Credencial del operador");
+  expect(screen.queryByRole("link", { name: "Hospital" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Personal" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Flota" }));
+  await screen.findByText("Toyota Corolla");
+  expect(screen.queryByRole("link", { name: /Registrar vehículo/ })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Editar/ })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /Actualizar índice/ }),
+  ).toBeNull();
+});
+it.each([
+  "/operador/flota/nuevo",
+  "/operador/flota/auto-001",
+  "/operador/personal",
+  "/operador/hospital",
+  "/operador/gimnasio",
+  "/operador/cuentas",
+])("empleado no abre %s por URL", async (path) => {
+  role = "employee";
+  mount(path);
+  await screen.findByRole("heading", { name: "Acceso denegado" });
 });
 it("convierte pesos a centavos exactamente y valida límites", () => {
   expect(parseRate("12345,67")).toBe(1234567);
@@ -156,15 +171,18 @@ it("crea un vehículo con tarifa en centavos", async () => {
   await screen.findByLabelText("Marca");
   await user.type(screen.getByLabelText("Marca"), "Fiat");
   await user.type(screen.getByLabelText("Modelo"), "Cronos");
-  await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
-      await user.type(screen.getByLabelText("Año"),"2024");
-      await user.type(screen.getByLabelText("Categoría"), "sedan");
+  await user.type(
+    screen.getByLabelText("Patente"),
+    "UI" + String(Math.floor(Math.random() * 1000)).padStart(3, "0") + "AR",
+  );
+  await user.type(screen.getByLabelText("Año"), "2024");
+  await user.type(screen.getByLabelText("Categoría"), "sedan");
   await user.type(
     screen.getByLabelText("Tarifa diaria en pesos (ARS)"),
     "54321,09",
   );
   await user.click(screen.getByRole("button", { name: /Registrar vehículo/ }));
-  await screen.findByText("Vehículo registrado.");
+  await screen.findByText(/Vehículo registrado.*puede demorar/);
   expect(writes[0]).toMatchObject({
     path: "/v1/vehicles",
     method: "POST",
@@ -195,9 +213,12 @@ it("espera la ficha después del alta antes de permitir editar la tarifa", async
   await login(user);
   await user.type(await screen.findByLabelText("Marca"), "Fiat");
   await user.type(screen.getByLabelText("Modelo"), "Cronos");
-  await user.type(screen.getByLabelText("Patente"),"UI"+String(Math.floor(Math.random()*1000)).padStart(3,"0")+"AR");
-      await user.type(screen.getByLabelText("Año"),"2024");
-      await user.type(screen.getByLabelText("Categoría"), "sedan");
+  await user.type(
+    screen.getByLabelText("Patente"),
+    "UI" + String(Math.floor(Math.random() * 1000)).padStart(3, "0") + "AR",
+  );
+  await user.type(screen.getByLabelText("Año"), "2024");
+  await user.type(screen.getByLabelText("Categoría"), "sedan");
   await user.type(
     screen.getByLabelText("Tarifa diaria en pesos (ARS)"),
     "12345,00",
@@ -245,9 +266,6 @@ it("registra un cliente y no expone edición inexistente", async () => {
     await screen.findByLabelText("Nombre completo"),
     "Conductor nuevo",
   );
-  fireEvent.change(screen.getByLabelText("Licencia válida hasta"), {
-    target: { value: "2030-12-31" },
-  });
   await user.click(screen.getByRole("button", { name: /Registrar cliente/ }));
   await screen.findByText(/Perfil disponible/);
   expect(writes[0]).toMatchObject({
@@ -255,7 +273,6 @@ it("registra un cliente y no expone edición inexistente", async () => {
     body: {
       name: "Conductor nuevo",
       active: true,
-      licenseValidUntil: "2030-12-31",
     },
   });
   expect(
@@ -304,12 +321,12 @@ it("mantenimiento incierto sobrevive al nuevo acceso y no repite POST", async ()
   await user.click(
     screen.getByRole("button", { name: /Registrar mantenimiento/ }),
   );
-  await screen.findByText(/Hay un bloqueo enviado/);
+  await screen.findByText(/Conservamos el vehículo/);
   expect(writes).toHaveLength(1);
   view.unmount();
   mount("/operador/mantenimiento");
   await login(user);
-  await screen.findByText(/Hay un bloqueo enviado/);
+  await screen.findByText(/Conservamos el vehículo/);
   expect(
     (
       screen.getByRole("button", {
@@ -319,6 +336,125 @@ it("mantenimiento incierto sobrevive al nuevo acceso y no repite POST", async ()
   ).toBe(true);
   expect(writes).toHaveLength(1);
   expect(
-    sessionStorage.getItem("carcruds.operator.maintenance.v1"),
+    sessionStorage.getItem("carcruds.operator.maintenance.v1:operator-fixture"),
   ).not.toContain("secret");
 });
+
+it("actualiza el estado usando la versión del perfil", async () => {
+  const user = userEvent.setup();
+  mount("/operador/clientes/cli-001");
+  await login(user);
+  const active = await screen.findByLabelText("Cliente activo");
+  await user.click(active);
+  await user.click(
+    screen.getByRole("button", { name: "Guardar perfil" }),
+  );
+  expect(writes).toContainEqual({
+    path: "/v1/customers/cli-001",
+    method: "PUT",
+    body: {
+      name: customer.name,
+      active: false,
+      version: 1,
+    },
+  });
+});
+
+it.each([
+  [
+    "/operador/reservas/nueva",
+    "carcruds.operator.booking.v1",
+    {
+      key: "booking-key",
+      body: {
+        vehicleId: "auto-001",
+        customerId: "cli-001",
+        startsOn: "2030-01-10",
+        endsOn: "2030-01-12",
+        expectedTotalMinor: 1000000,
+      },
+    },
+    "Recuperar reserva enviada",
+  ],
+  [
+    "/operador/mantenimiento",
+    "carcruds.operator.maintenance.v1",
+    {
+      key: "maintenance-key",
+      vehicleId: "auto-001",
+      startsOn: "2030-01-10",
+      endsOn: "2030-01-12",
+    },
+    "Recuperar mantenimiento",
+  ],
+])(
+  "aísla las referencias pendientes en %s por cuenta",
+  async (path, prefix, draft, recoverLabel) => {
+    const raw = JSON.stringify(draft);
+    sessionStorage.setItem(prefix + ":another-account", raw);
+    const user = userEvent.setup();
+    const view = mount(path);
+    await login(user);
+    expect(screen.queryByRole("button", { name: recoverLabel })).toBeNull();
+    expect(writes).toHaveLength(0);
+    expect(sessionStorage.getItem(prefix + ":another-account")).toBe(raw);
+    view.unmount();
+    sessionStorage.setItem(prefix + ":operator-fixture", raw);
+    sessionStorage.setItem(prefix, raw);
+    mount(path);
+    await login(user);
+    await screen.findByRole("button", { name: recoverLabel });
+    expect(
+      screen.queryByRole("region", { name: /Referencia de .* anterior/ }),
+    ).toBeNull();
+    expect(writes).toHaveLength(0);
+  },
+);
+
+it.each([
+  [
+    "/operador/reservas/nueva",
+    "carcruds.operator.booking.v1",
+    {
+      key: "old-key",
+      body: {
+        vehicleId: "auto-001",
+        customerId: "cli-001",
+        startsOn: "2030-01-10",
+        endsOn: "2030-01-12",
+        expectedTotalMinor: 1000000,
+      },
+    },
+    "Ya revisé las reservas anteriores",
+  ],
+  [
+    "/operador/mantenimiento",
+    "carcruds.operator.maintenance.v1",
+    {
+      key: "old-key",
+      vehicleId: "auto-001",
+      startsOn: "2030-01-10",
+      endsOn: "2030-01-12",
+    },
+    "Ya revisé la agenda anterior",
+  ],
+])(
+  "conserva la referencia anterior de %s para revisión sin reenviarla",
+  async (path, prefix, draft, label) => {
+    const raw = JSON.stringify(draft);
+    sessionStorage.setItem(prefix, raw);
+    const user = userEvent.setup();
+    mount(path);
+    await login(user);
+    expect(sessionStorage.getItem(prefix)).toBe(raw);
+    expect(
+      screen.queryByRole("button", {
+        name: /^Recuperar (reserva enviada|mantenimiento)$/,
+      }),
+    ).toBeNull();
+    expect(writes).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: label }));
+    expect(sessionStorage.getItem(prefix)).toBeNull();
+    expect(writes).toHaveLength(0);
+  },
+);

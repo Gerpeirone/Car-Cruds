@@ -81,4 +81,15 @@ func TestSolrRealVersionFiltersAndVisibility(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].VehicleID != a.VehicleID {
 		t.Fatalf("pagination mismatch %+v err=%v", page, err)
 	}
+	// Descending order must reverse the same result set across pages.
+	for number, want := range map[int]string{1: a.VehicleID, 2: b.VehicleID} {
+		page, err = engine.Search(ctx, Query{Page: number, PageSize: 1, Brand: unique, Sort: "price_desc"})
+		if err != nil || page.Total != 2 || page.Page != number || len(page.Items) != 1 || page.Items[0].VehicleID != want {
+			t.Fatalf("descending page %d mismatch %+v err=%v", number, page, err)
+		}
+	}
+	page, err = engine.Search(ctx, Query{Page: 3, PageSize: 1, Brand: unique, Sort: "price_desc"})
+	if err != nil || page.Total != 2 || len(page.Items) != 0 {
+		t.Fatalf("page past the end must be empty %+v err=%v", page, err)
+	}
 }

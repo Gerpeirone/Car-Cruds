@@ -103,7 +103,21 @@ type unit struct {
 	newID func() string
 }
 
+// lockVehicleAgenda serializes agenda inserts of one vehicle until the end of
+// the transaction. Concurrent inserts checked by the GiST exclusion constraint
+// can wait on each other and form deadlock cycles that PostgreSQL resolves one
+// per deadlock_timeout, exhausting the request budget. With the lock, the next
+// insert sees the committed row and gets 23P01 immediately. The exclusion
+// constraint remains the authority; other vehicles are not affected.
+func lockVehicleAgenda(ctx context.Context, tx pgx.Tx, vehicleID string) error {
+	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "rental-agenda\n"+vehicleID)
+	return err
+}
+
 func (u *unit) Reserve(ctx context.Context, r domain.Reservation) *domain.Problem {
+	if err := lockVehicleAgenda(ctx, u.tx, r.VehicleID); err != nil {
+		return unavailable()
+	}
 	if _, err := u.tx.Exec(ctx, "SAVEPOINT create_reservation"); err != nil {
 		return unavailable()
 	}
@@ -249,13 +263,63 @@ func (r *Repository) Transition(ctx context.Context, actor domain.Actor, id stri
 }
 
 func (r *Repository) Maintenance(ctx context.Context, id, vehicleID string, p domain.Period) (string, error) {
-	_, err := r.Pool.Exec(ctx, "INSERT INTO rental_agenda(id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$2,$3::date,$4::date,'MAINTENANCE')", id, vehicleID, p.StartsOn, p.EndsOn)
+	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
+		return "", unavailable()
+	}
+	defer tx.Rollback(ctx)
+	if err = lockVehicleAgenda(ctx, tx, vehicleID); err != nil {
+		return "", unavailable()
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO rental_agenda(id,vehicle_id,starts_on,ends_on,kind) VALUES($1,$2,$3::date,$4::date,'MAINTENANCE')", id, vehicleID, p.StartsOn, p.EndsOn)
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		_ = tx.Rollback(ctx)
 		var e *pgconn.PgError
-		if errors.As(err, &e) && e.Code == "23P01" {
+		if errors.As(err, &e) && (e.Code == "23505" || e.Code == "23P01") {
+			old, lookupErr := r.GetMaintenance(ctx, id)
+			if lookupErr == nil {
+				if old.VehicleID == vehicleID && old.StartsOn == p.StartsOn && old.EndsOn == p.EndsOn {
+					return id, nil
+				}
+				return "", domain.Fail("IDEMPOTENCY_KEY_REUSED", "La referencia corresponde a otro mantenimiento.")
+			}
 			return "", domain.Fail("VEHICLE_UNAVAILABLE", "Mantenimiento en conflicto con la agenda.")
 		}
 		return "", unavailable()
 	}
 	return id, nil
+}
+
+func (r *Repository) GetMaintenance(ctx context.Context, id string) (domain.Maintenance, error) {
+	var m domain.Maintenance
+	err := r.Pool.QueryRow(ctx, "SELECT id,vehicle_id,starts_on::text,ends_on::text FROM rental_agenda WHERE id=$1 AND kind='MAINTENANCE'", id).Scan(&m.ID, &m.VehicleID, &m.StartsOn, &m.EndsOn)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return m, domain.Fail("NOT_FOUND", "Mantenimiento inexistente.")
+	}
+	if err != nil {
+		return m, unavailable()
+	}
+	return m, nil
+}
+func (r *Repository) ListMaintenance(ctx context.Context, vehicle string, page int) ([]domain.Maintenance, error) {
+	rows, err := r.Pool.Query(ctx, "SELECT id,vehicle_id,starts_on::text,ends_on::text FROM rental_agenda WHERE kind='MAINTENANCE' AND vehicle_id=$1 ORDER BY starts_on DESC,id LIMIT 50 OFFSET $2", vehicle, (page-1)*50)
+	if err != nil {
+		return nil, unavailable()
+	}
+	defer rows.Close()
+	items := []domain.Maintenance{}
+	for rows.Next() {
+		var m domain.Maintenance
+		if err = rows.Scan(&m.ID, &m.VehicleID, &m.StartsOn, &m.EndsOn); err != nil {
+			return nil, unavailable()
+		}
+		items = append(items, m)
+	}
+	if rows.Err() != nil {
+		return nil, unavailable()
+	}
+	return items, nil
 }

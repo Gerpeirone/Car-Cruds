@@ -62,7 +62,7 @@ El sistema deberá ofrecer búsqueda paginada por marca, categoría, transmisió
 
 ### RF-03 — Registrar clientes
 
-El sistema deberá mantener perfiles identificables y habilitación del conductor en Clientes, para validar la reserva según su estado y licencia registrada.
+El sistema deberá mantener perfiles identificables y habilitación del conductor en Clientes, para validar la reserva según su estado activo/inactivo.
 
 **Verificación:** Cliente habilitado consultable; conductor bloqueado o sin condiciones válidas rechazado.
 

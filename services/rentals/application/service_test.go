@@ -70,7 +70,7 @@ func TestCreateValidatesBeforeTransactionAndFreezesAuthoritativePrice(t *testing
 			t.Fatal("customer call retained transaction")
 		}
 		validations++
-		return domain.Customer{Active: true, LicenseValidUntil: "2031-01-01"}, nil
+		return domain.Customer{Active: true}, nil
 	})
 	s.Fleet = testFleet(func() (domain.Quote, error) {
 		if inside {
@@ -145,7 +145,7 @@ func TestCreateRechecksIdempotencyAfterValidation(t *testing.T) {
 	}
 }
 
-func TestRegisteredAccountReservesWithoutRoleOrLicenseGate(t *testing.T) {
+func TestAuthenticatedRolesReserveWithActiveProfile(t *testing.T) {
 	for _, role := range []string{"client", "employee", "admin"} {
 		t.Run(role, func(t *testing.T) {
 			input := request()
@@ -155,7 +155,7 @@ func TestRegisteredAccountReservesWithoutRoleOrLicenseGate(t *testing.T) {
 				Now:   func() time.Time { return time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC) },
 				NewID: func() string { return "reservation" },
 				Customers: testCustomers(func() (domain.Customer, error) {
-					return domain.Customer{ID: "account-one", Active: true, RegisteredAccount: true}, nil
+					return domain.Customer{ID: "account-one", Active: true}, nil
 				}),
 				Fleet: testFleet(func() (domain.Quote, error) {
 					return domain.Quote{Active: true, DailyRateMinor: 100, Currency: "ARS"}, nil
@@ -178,9 +178,86 @@ func TestRegisteredAccountReservesWithoutRoleOrLicenseGate(t *testing.T) {
 			if err != nil || result.Problem == nil || result.Problem.Code != "FORBIDDEN" {
 				t.Fatal("foreign customer accepted")
 			}
-			if (domain.Customer{Active: true, RegisteredAccount: true}).Eligible(domain.Period{StartsOn: "2030-01-02", EndsOn: "2030-01-05", Days: 3}) {
-				t.Fatal("pickup must require a license")
-			}
 		})
+	}
+}
+
+type lifecycleRepository struct {
+	Repository
+	reservation domain.Reservation
+	transitions int
+}
+
+func (r *lifecycleRepository) Get(context.Context, string) (domain.Reservation, error) {
+	return r.reservation, nil
+}
+func (r *lifecycleRepository) Transition(_ context.Context, _ domain.Actor, _ string, next domain.Status) (domain.Reservation, error) {
+	updated, err := r.reservation.Transition(next)
+	if err != nil {
+		return updated, err
+	}
+	r.reservation = updated
+	r.transitions++
+	return updated, nil
+}
+func TestCustomerStateIsRequiredAtReservationAndPickup(t *testing.T) {
+	for _, active := range []bool{false, true} {
+		s := &Service{
+			Now:       func() time.Time { return time.Date(2030, 1, 2, 12, 0, 0, 0, time.UTC) },
+			NewID:     func() string { return "r" },
+			Customers: testCustomers(func() (domain.Customer, error) { return domain.Customer{ID: "cli-001", Active: active}, nil }),
+			Fleet: testFleet(func() (domain.Quote, error) {
+				return domain.Quote{Active: true, DailyRateMinor: 100, Currency: "ARS"}, nil
+			}),
+		}
+		result, err := s.prepare(context.Background(), actor, request())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if active && result.Reservation == nil {
+			t.Fatal("active customer rejected", result)
+		}
+		if !active && (result.Problem == nil || result.Problem.Code != "CUSTOMER_NOT_ELIGIBLE") {
+			t.Fatal("inactive reservation accepted", result)
+		}
+		repo := &lifecycleRepository{reservation: domain.Reservation{ID: "r", CustomerID: "cli-001", Status: domain.Reserved, Period: domain.Period{StartsOn: "2030-01-02", EndsOn: "2030-01-05", Days: 3}}}
+		s.Repo = repo
+		picked, err := s.Pickup(context.Background(), actor, "r")
+		if !active {
+			if p, ok := err.(*domain.Problem); !ok || p.Code != "CUSTOMER_NOT_ELIGIBLE" || repo.transitions != 0 {
+				t.Fatal("inactive pickup accepted", picked, err)
+			}
+			continue
+		}
+		if err != nil || picked.Status != domain.Active {
+			t.Fatal(picked, err)
+		}
+		// A replay is harmless even if the customer later becomes inactive.
+		s.Customers = testCustomers(func() (domain.Customer, error) {
+			t.Fatal("replayed pickup revalidated customer")
+			return domain.Customer{}, nil
+		})
+		if _, err = s.Pickup(context.Background(), actor, "r"); err != nil || repo.transitions != 1 {
+			t.Fatal("pickup replay changed result", err)
+		}
+		// Return must remain possible after the customer's administrative deactivation.
+		if returned, err := s.Return(context.Background(), actor, "r"); err != nil || returned.Status != domain.Completed {
+			t.Fatal(returned, err)
+		}
+	}
+}
+
+func TestPickupOutsidePeriodHasSpecificProblemAndDoesNotTransition(t *testing.T) {
+	for _, now := range []time.Time{
+		time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC),
+		time.Date(2030, 1, 5, 12, 0, 0, 0, time.UTC),
+	} {
+		repo := &lifecycleRepository{reservation: domain.Reservation{ID: "r", Status: domain.Reserved, Period: domain.Period{StartsOn: "2030-01-02", EndsOn: "2030-01-05"}}}
+		service := Service{Repo: repo, Now: func() time.Time { return now }}
+		_, err := service.Pickup(context.Background(), actor, "r")
+		p, ok := err.(*domain.Problem)
+		if !ok || p.Code != "PICKUP_OUTSIDE_PERIOD" || repo.transitions != 0 {
+			t.Fatal(err, repo.transitions)
+		}
 	}
 }

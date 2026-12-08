@@ -25,7 +25,7 @@ El backend autentica aplicaciones mediante tokens opacos; no dispone de login co
 
 El campo de credencial es de tipo contraseña. Se conserva solo en memoria durante la pestaña activa: nunca en URL, HTML generado, variables públicas de compilación, localStorage, sessionStorage, logs ni repositorio. Recargar requiere volver a entrar. Cerrar el acceso borra credencial, perfil y resultados visibles. No se entregan tokens `admin`, `service` o `gym` a esta interfaz; el formulario no infiere el rol decodificando el token ni acredita por sí mismo el rol de una credencial desconocida.
 
-Una respuesta 401 no permite entrar; un 404 indica que ese perfil no está disponible para la credencial. Un 503 permite volver a intentar sin anunciar credenciales incorrectas. Un perfil inactivo puede consultar lo permitido por la API, pero la interfaz informa su condición; la decisión definitiva de reservar sigue siendo del backend. La licencia y los datos personales no se incluyen en URLs ni almacenamiento persistente del navegador.
+Una respuesta 401 no permite entrar; un 404 indica que ese perfil no está disponible para la credencial. Un 503 permite volver a intentar sin anunciar credenciales incorrectas. Un perfil inactivo puede consultar lo permitido por la API, pero la interfaz informa su condición; la decisión definitiva de reservar sigue siendo del backend. Los datos personales no se incluyen en URLs ni almacenamiento persistente del navegador.
 
 El mecanismo es un acceso de laboratorio, no autenticación personal lista para producción. Una futura identidad de usuarios requiere diseño y contrato propios antes de ofrecer registro o contraseñas.
 
@@ -85,7 +85,7 @@ Todos los endpoints pasan por el gateway y usan la credencial `client` con `Auth
 
 | Método y ruta | Uso en F3-01 | Campos o condiciones relevantes |
 | --- | --- | --- |
-| `GET /v1/customers/{id}` | Validar acceso al perfil | `id`, `name`, `active`, `licenseValidUntil`; propiedad aplicada por servidor |
+| `GET /v1/customers/{id}` | Validar acceso al perfil | `id`, `name`, `active`; propiedad aplicada por servidor |
 | `GET /v1/vehicles/search` | Buscar activos | `q`, filtros, orden y paginación |
 | `GET /v1/vehicles` | Catálogo explícito sin texto cuando se ofrece la alternativa | No atribuir filtrado por `q` a MongoDB |
 | `GET /v1/vehicles/{id}` | Ficha | Verificar actividad; tarifa orientativa |
@@ -98,7 +98,7 @@ Cuerpo de creación: `vehicleId`, `customerId`, `startsOn`, `endsOn` y `expected
 
 ## 7. Confirmación e idempotencia
 
-Al confirmar se crea una clave UUID y se congela el cuerpo exacto de la solicitud. Se deshabilita el botón hasta recibir resultado. La clave y ese cuerpo se guardan como una única operación pendiente en sessionStorage, bajo versión de formato e identificador de cliente; sin token, nombre ni licencia. Se guardan **antes** de enviar. Si no se puede conservar la operación, no se envía y se informa el problema. Dos pulsaciones no crean claves distintas.
+Al confirmar se crea una clave UUID y se congela el cuerpo exacto de la solicitud. Se deshabilita el botón hasta recibir resultado. La clave y ese cuerpo se guardan como una única operación pendiente en sessionStorage, bajo versión de formato e identificador de cliente; sin token ni nombre. Se guardan **antes** de enviar. Si no se puede conservar la operación, no se envía y se informa el problema. Dos pulsaciones no crean claves distintas.
 
 Una respuesta 201 aporta el código de reserva. Se elimina la operación pendiente y se consulta `GET /v1/reservations/{id}` para mostrar el estado actual; una recuperación idempotente puede devolver la respuesta original de creación incluso si la reserva cambió después. Un fallo de esa lectura no autoriza volver a crear: se conserva y muestra el código confirmado.
 

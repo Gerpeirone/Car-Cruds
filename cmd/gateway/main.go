@@ -62,7 +62,7 @@ func proxy(target string) (http.Handler, error) {
 		if refresh != nil && platform.PublicAccountRoute(r) {
 			r.AddCookie(refresh)
 		}
-		if r.Method == http.MethodPost && r.URL.EscapedPath() == "/v1/vehicles" && !platform.RequireRole(w, r, "employee", "admin", "service") {
+		if r.Method == http.MethodPost && r.URL.EscapedPath() == "/v1/vehicles" && !platform.RequireRole(w, r, "admin", "service") {
 			return
 		}
 		// ReverseProxy agrega encabezados del backend. Se retiran los valores
@@ -99,7 +99,7 @@ func handler() (http.Handler, func(context.Context) error, error) {
 		}{principal.Role, principal.CustomerID})
 	})
 	services := map[string]string{"customers": platform.Env("CUSTOMERS_URL", "http://customers:8080"), "fleet": platform.Env("FLEET_URL", "http://fleet-lb:8080"), "rentals": platform.Env("RENTALS_URL", "http://rentals:8080"), "employees": platform.Env("EMPLOYEES_URL", "http://employees:8080")}
-	routes := map[string]string{"/v1/customers": "customers", "/v1/vehicles": "fleet", "/v1/reservations": "rentals", "/v1/me/reservations": "rentals", "/v1/availability": "rentals", "/v1/maintenance": "rentals", "/v1/employees": "employees", "/v1/admin/employees": "employees"}
+	routes := map[string]string{"/v1/customers": "customers", "/v1/vehicles": "fleet", "/v1/reservations": "rentals", "/v1/me/reservations": "rentals", "/v1/availability": "rentals", "/v1/maintenance": "rentals", "/v1/employees": "employees", "/v1/admin/accounts": "customers", "/v1/admin/employees": "employees"}
 	accounts, err := proxy(services["customers"])
 	if err != nil {
 		return nil, nil, err

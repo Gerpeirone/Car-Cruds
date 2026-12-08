@@ -31,6 +31,8 @@ type Repository interface {
 	List(ctx context.Context, customerID, ownerApp string, page, pageSize int) ([]domain.Reservation, int64, error)
 	Transition(context.Context, domain.Actor, string, domain.Status) (domain.Reservation, error)
 	Maintenance(context.Context, string, string, domain.Period) (string, error)
+	GetMaintenance(context.Context, string) (domain.Maintenance, error)
+	ListMaintenance(context.Context, string, int) ([]domain.Maintenance, error)
 }
 type Customers interface {
 	Get(context.Context, string) (domain.Customer, error)
@@ -95,12 +97,8 @@ func (s *Service) prepare(ctx context.Context, actor domain.Actor, input Create)
 	if err != nil {
 		return dependency(err)
 	}
-	eligible := customer.Eligible(period)
-	if actor.AccountID != "" && customer.RegisteredAccount {
-		eligible = customer.ID == actor.AccountID && customer.Active
-	}
-	if !eligible {
-		return Result{Problem: domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente no habilitado durante el período.")}, nil
+	if !customer.Active {
+		return Result{Problem: domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente inactivo.")}, nil
 	}
 	quote, err := s.Fleet.Quote(ctx, input.VehicleID)
 	if err != nil {
@@ -210,14 +208,14 @@ func (s *Service) Pickup(ctx context.Context, actor domain.Actor, id string) (do
 	}
 	today := s.Now().In(domain.Branch).Format("2006-01-02")
 	if today < r.Period.StartsOn || today >= r.Period.EndsOn {
-		return r, domain.Fail("INVALID_STATE", "La reserva no está vigente para retiro.")
+		return r, domain.Fail("PICKUP_OUTSIDE_PERIOD", "El retiro debe registrarse desde la fecha de inicio y antes de la fecha de devolución de la reserva.")
 	}
 	c, err := s.Customers.Get(ctx, r.CustomerID)
 	if err != nil {
 		return r, domain.Fail("DEPENDENCY_UNAVAILABLE", "No se pudo revalidar al conductor.")
 	}
-	if !c.Eligible(r.Period) {
-		return r, domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Conductor no habilitado.")
+	if !c.Active {
+		return r, domain.Fail("CUSTOMER_NOT_ELIGIBLE", "Cliente inactivo.")
 	}
 	return s.Repo.Transition(ctx, actor, id, domain.Active)
 }

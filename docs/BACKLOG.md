@@ -111,7 +111,7 @@ Como **operador**, quiero registrar el perfil y la habilitación del conductor p
 **Trazabilidad:** RF-03, RNF-05, RN-02, RN-12.
 
 1. **Dado** un operador autorizado y datos completos según las reglas acordadas, **cuando** registra un cliente, **entonces** obtiene un perfil identificable cuya habilitación puede consultar Alquileres.
-2. **Dado** un cliente bloqueado o una licencia que no satisface las condiciones del período, **cuando** se solicita una reserva, **entonces** la validación rechaza la confirmación; registrar un perfil no lo habilita automáticamente.
+2. **Dado** un cliente inactivo, **cuando** se solicita una reserva, **entonces** la validación rechaza la confirmación; un cliente activo puede reservar si se cumplen las demás reglas.
 
 ### HU-04 — Consultar precio y disponibilidad
 

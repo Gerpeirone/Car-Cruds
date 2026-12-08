@@ -145,11 +145,13 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (Vehicle, err
 	}
 	if in.Plate == "" {
 		in.Plate = current.Plate
-		in.Year = current.Year
-		in.Mileage = current.Mileage
-		in.Color = current.Color
-		in.Fuel = current.Fuel
-		in.Description = current.Description
+		if !in.UpdateDetails {
+			in.Year = current.Year
+			in.Mileage = current.Mileage
+			in.Color = current.Color
+			in.Fuel = current.Fuel
+			in.Description = current.Description
+		}
 	}
 	v, err := in.vehicle(id, in.Version+1, current.Active)
 	if err != nil {

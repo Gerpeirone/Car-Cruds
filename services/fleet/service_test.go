@@ -219,3 +219,52 @@ func TestHTTPKeepsStableRoutePatternThroughOuterMux(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyDetailsExplicitUpdatePreservesOldCallers(t *testing.T) {
+	current := Vehicle{VehicleID: "legacy-one", Brand: "Marca", Model: "Modelo", Category: "sedan", Transmission: "manual", Seats: 5, DailyRateMinor: 1000000, Currency: "ARS", Active: true, Version: 1, Color: "Azul"}
+	service := Service{Repo: stubRepository{get: func(context.Context, string) (Vehicle, error) { return current, nil }}}
+	in := Input{VehicleID: current.VehicleID, Brand: current.Brand, Model: current.Model, Category: current.Category, Transmission: current.Transmission, Seats: current.Seats, DailyRateMinor: current.DailyRateMinor, Currency: current.Currency, Version: current.Version}
+	old, err := service.Update(context.Background(), current.VehicleID, in)
+	if err != nil || old.Color != "Azul" {
+		t.Fatal("old caller lost historical fields", old, err)
+	}
+	in.UpdateDetails = true
+	in.Mileage = 250
+	in.Color = "Gris"
+	updated, err := service.Update(context.Background(), current.VehicleID, in)
+	if err != nil || updated.Color != "Gris" || updated.Mileage != 250 {
+		t.Fatal("explicit details lost", updated, err)
+	}
+	in.Color = ""
+	in.Mileage = 0
+	cleared, err := service.Update(context.Background(), current.VehicleID, in)
+	if err != nil || cleared.Color != "" || cleared.Mileage != 0 {
+		t.Fatal("explicit clearing lost", cleared, err)
+	}
+}
+
+func TestManufacturingYearBoundsAndBranchCalendar(t *testing.T) {
+	now := time.Date(2030, 1, 1, 1, 0, 0, 0, time.UTC) // Still 2029 in Buenos Aires.
+	for _, tc := range []struct {
+		year            int
+		required, valid bool
+	}{
+		{1900, true, true}, {2030, true, true}, {1899, true, false}, {2031, true, false},
+		{0, true, false}, {0, false, true}, {-1, false, false}, {2031, false, false},
+	} {
+		err := validateYear(tc.year, tc.required, now)
+		if (err == nil) != tc.valid {
+			t.Fatal(tc, err)
+		}
+	}
+	input := validInput("legacy")
+	input.Plate = ""
+	input.Year = -1
+	if _, err := input.vehicle("legacy", 2, true); !errors.Is(err, ErrInvalidYear) {
+		t.Fatal("legacy year bypass", err)
+	}
+	input.Year = 0
+	if _, err := input.vehicle("legacy", 2, true); err != nil {
+		t.Fatal("unknown historical year rejected", err)
+	}
+}

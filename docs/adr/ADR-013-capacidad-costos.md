@@ -1,11 +1,13 @@
 # ADR-013 — Capacidad observada y estimación de costos
 
+> **Auditoría final — 07/12/2026:** con `GATEWAY_MAX_IN_FLIGHT=64` y 128 trabajadores sobre disponibilidad, 22.143 de 38.674 respuestas fueron 503 de admisión del gateway, sin errores de transporte (1098 éxitos/s). Con 256, en el entorno aislado, el rendimiento útil subió a 1502/s y la presión pasó a Alquileres (25 errores de dependencia). Se corrigió además una cascada de deadlocks en reservas concurrentes del mismo vehículo; ver [auditoría final](../AUDITORIA-FINAL.md).
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D13: capacidad y costos |
-| Versión documental | 0.6 |
-| Fecha | 10 de noviembre de 2026 |
-| Estado | Medición local inicial y procedimiento sostenido automatizado; nueva evidencia pendiente de ejecución |
+| Versión documental | 0.7 |
+| Fecha | 7 de diciembre de 2026 (resultados de la auditoría final y despliegue real en Azure) |
+| Estado | Límites medidos en laboratorio (admisión del gateway, dependencia de Alquileres y cupo de lectura de Flota); capacidad y costo en Azure sin medir |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
 ## 1. Contexto y decisión
@@ -82,6 +84,37 @@ También se ampliarán:
 
 Un simulador local, si se utiliza, se identificará como tal y no acreditará integración con el proveedor real. Las mejoras porcentuales se registrarán únicamente después de ejecutar comparaciones equivalentes.
 
+## Revisión — 7 de diciembre de 2026: resultados actualizados, límites y costos
+
+**Contexto.** Las secciones 2 a 4 registran la medición de octubre y un plan de ampliación. La [auditoría final](../AUDITORIA-FINAL.md) ejecutó ese plan en el entorno aislado `cc-final-audit-20261207`, sobre la revisión `c3b50af` más la corrección de la agenda. El equipo era Windows 11 con Docker Desktop: 22 CPU lógicas y 15,42 GiB asignados, informados por `docker info` el mismo día. El generador de carga compartía el equipo con el sistema. El modelo de carga es cerrado, como en la sección 1.
+
+**Resultados.**
+
+| Escenario | Resultado medido | Evidencia |
+| --- | --- | --- |
+| `GET /v1/availability`, admisión 64 | 32 trabajadores: 1213 éxitos/s, p95 53,7 ms. 64: 1354/s, p95 85,2 ms. 128: 1098 éxitos/s y 22.143 rechazos 503 del gateway | [límite 64](../evidence/auditoria-final-2026-12-07/aislado-bulkhead-limite64.json) |
+| Misma ruta, admisión 256 | 64 trabajadores: 1324/s. 128: 1502 éxitos/s, p95 159 ms; 25 respuestas 503 `DEPENDENCY_UNAVAILABLE` de Alquileres sobre 22.623 | [límite 256](../evidence/auditoria-final-2026-12-07/aislado-bulkhead-limite256.json) |
+| Ficha de vehículo, Redis activo y detenido, 1 a 64 trabajadores | Con Redis: hasta 2768/s, sin errores. Sin Redis: hasta 2246/s; a 64 trabajadores, 3 respuestas `503 SOURCE_BUSY` sobre 31.851 | [activo](../evidence/auditoria-final-2026-12-07/aislado-ficha-redis-activo.json), [detenido](../evidence/auditoria-final-2026-12-07/aislado-ficha-redis-detenido.json) |
+| Caché caliente, fría y deshabilitada, 20 s y 8 trabajadores | Lecturas de fichas a MongoDB: 0/s en caliente frente a ≈ 1494/s deshabilitada; rendimiento +7,6 % con p95 similar | [comparación](../evidence/auditoria-final-2026-12-07/aislado-cache-fria-caliente-deshabilitada.json) |
+| 32 reservas simultáneas por vehículo, 10 rondas | Antes de la corrección de D4: 64 de 640 respuestas 503. Después: 0 en 960 en el aislado y 0 en 480 en vivo | [auditoría §15](../AUDITORIA-FINAL.md#15-correcciones-autorizadas-del-7-de-diciembre) |
+
+**Límites identificados.**
+
+1. **Principal:** la admisión del gateway (`GATEWAY_MAX_IN_FLIGHT=64`) es el primer límite. Es un rechazo de protección rápido, sin errores de transporte.
+2. **Siguiente:** con admisión 256, la presión pasa a Alquileres (validaciones remotas y pool de PostgreSQL) y aparecen errores de dependencia. Subir la admisión sin ampliar Alquileres traslada la saturación.
+3. **Lecturas sin caché:** el cupo de 32 lecturas concurrentes a MongoDB por réplica de Flota rechaza en raras ocasiones cuando Redis está caído (D10).
+
+**Alternativas de escalado.**
+
+| Alternativa | Estado |
+| --- | --- |
+| Admisión 256 en el gateway | Medida: +37 % de éxitos/s a 128 trabajadores (1098 → 1502), con 25 errores de Alquileres. No se adopta sin ampliar antes Alquileres |
+| Segunda réplica de Alquileres detrás del balanceador, más pool | Sin medir. Es la alternativa indicada por el siguiente límite; requiere repetir la carga de reservas |
+| Segunda réplica del gateway | Sin medir. Elimina un punto único de falla, pero no la presión sobre Alquileres |
+| VM con más vCPU y memoria | Sin medir en la nube |
+
+**Costos: estimación anterior y despliegue real.** La sección 3 es una **estimación de AWS Lightsail** consultada el 14 de octubre de 2026 y sin contratación. Se conserva como antecedente. El despliegue real es una **VM de Azure** (`vm-carcruds`, Ubuntu 24.04) que ejecuta `main` `309a443` desde el 11 de noviembre ([DESPLIEGUE](../DESPLIEGUE.md)). Su SKU, región, vCPU, memoria y costo mensual no están registrados en el repositorio. Esta revisión no les asigna precio: el equipo debe leer el SKU en el portal y consultar la tarifa vigente en la calculadora de Azure, con fecha. Tampoco se midió capacidad en Azure. Las cifras de laboratorio de 22 CPU no se extrapolan a la VM.
+
 ## 5. Referencias e historial
 
 [Enunciado](../../Enunciado%20TP%20Final.md), D13 y sección 6.3. Material en `clases.zip`: teoría 03, 05 y 06; práctica 07. [D7](ADR-007-cache.md), [D11](ADR-011-observabilidad.md) y [D12](ADR-012-balanceo-carga.md).
@@ -93,3 +126,4 @@ Un simulador local, si se utiliza, se identificará como tal y no acreditará in
 | 0.4 | 15 de octubre de 2026 | Admisión configurable y límite conocido de conexiones en la creación de reservas |
 | 0.5 | 15 de octubre de 2026 | Validación remota fuera de la transacción, revalidación idempotente y pruebas de regresión |
 | 0.6 | 10 de noviembre de 2026 | Procedimiento automatizado para caché sostenida y frescura de Solr bajo carga |
+| 0.7 | 7 de diciembre de 2026 | Resultados de la auditoría final, límites medidos, alternativas y distinción entre la estimación de AWS y la VM real de Azure |

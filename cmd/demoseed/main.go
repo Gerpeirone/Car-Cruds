@@ -190,10 +190,9 @@ func (s *seeder) call(ctx context.Context, method, path, token string, body any,
 }
 
 type remoteCustomer struct {
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Active            bool   `json:"active"`
-	LicenseValidUntil string `json:"licenseValidUntil"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
 }
 type remoteEmployee struct {
 	ID          string `json:"employeeId"`
@@ -222,7 +221,7 @@ type remoteReservation struct {
 func (s *seeder) seed(ctx context.Context) error {
 	s.logf("Cargando datos de demostración en %s", s.base)
 	for _, c := range customers {
-		status, code, err := s.call(ctx, "POST", "/v1/customers", s.admin, map[string]any{"id": c.ID, "name": c.Name, "active": c.Active, "licenseValidUntil": c.License}, "", nil)
+		status, code, err := s.call(ctx, "POST", "/v1/customers", s.admin, map[string]any{"id": c.ID, "name": c.Name, "active": c.Active}, "", nil)
 		switch {
 		case err != nil:
 			return err
@@ -233,7 +232,7 @@ func (s *seeder) seed(ctx context.Context) error {
 			if st, _, err := s.call(ctx, "GET", "/v1/customers/"+url.PathEscape(c.ID), s.admin, nil, "", &current); err != nil || st != 200 {
 				return fmt.Errorf("no se pudo leer el cliente existente %s", c.ID)
 			}
-			if current.Name != c.Name || current.Active != c.Active || current.LicenseValidUntil != c.License {
+			if current.Name != c.Name || current.Active != c.Active {
 				s.warnf("cliente %s ya existe con otros datos; no se modifica", c.ID)
 			} else {
 				s.logf("EXISTE   cliente %s", c.ID)

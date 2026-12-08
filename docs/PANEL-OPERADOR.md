@@ -17,7 +17,7 @@ El gateway ofrece `GET /v1/session`, autenticado y no cacheable: devuelve `role`
 | `/operador/flota/nuevo` | Alta de vehículo con tarifa en pesos ARS |
 | `/operador/flota/:id` | Edición y baja/reactivación lógica con versión de la ficha |
 | `/operador/clientes` | Lista de hasta 200 perfiles y consulta individual por ID |
-| `/operador/clientes/nuevo` | Alta de perfil, actividad y fecha de licencia |
+| `/operador/clientes/nuevo` | Alta de perfil y estado activo/inactivo |
 | `/operador/reservas?id=...` | Consulta por código y acciones según estado: cancelar, retirar o devolver |
 | `/operador/mantenimiento` | Bloqueo de agenda por vehículo y fechas |
 
@@ -30,7 +30,7 @@ La interfaz utiliza los contratos existentes de [Flota](contracts/fleet-openapi.
 - El alta incierta de auto o cliente ofrece consulta por el mismo ID antes de otra escritura. El formulario no reintenta POST automáticamente. Debe conservarse el ID si se abandona o recarga ese formulario.
 - Clientes ofrece registro y consulta; no muestra edición/eliminación inexistentes. El máximo de 200 perfiles no se presenta como un total global paginado; se permite consultar cualquier ID autorizado.
 - No existe listado general de reservas. Se busca por código. `RESERVED` permite cancelación o retiro; `ACTIVE`, devolución; los estados finales son de consulta. Las tres acciones exigen diálogo explícito y leen nuevamente el estado del servicio.
-- Retirar vuelve a validar fecha, licencia/habilitación y ocupación física. Devolver conserva las garantías del backend y su evento de finalización. Un timeout no demuestra que la acción no ocurrió: se consulta el estado, sin repetir automáticamente.
+- Retirar vuelve a validar fecha, estado activo del cliente y ocupación física. Devolver conserva las garantías del backend y su evento de finalización. Un timeout no demuestra que la acción no ocurrió: se consulta el estado, sin repetir automáticamente.
 - Mantenimiento valida intervalo calendario de 1 a 30 días, inicio desde hoy de Buenos Aires y fin excluido. Un conflicto no cancela reservas existentes. Antes del envío conserva vehículo/fechas en sessionStorage, sin credencial. Una respuesta incierta mantiene ese registro tras recarga y bloquea el reenvío. La API no ofrece consulta/cancelación de mantenimiento ni idempotencia de creación: la verificación del bloqueo incierto requiere intervención del equipo y no se inventa una recuperación automática.
 - Reindexar muestra aceptación pendiente, no finalización del índice.
 

@@ -59,16 +59,8 @@ func (p Period) Overlaps(other Period) bool {
 }
 
 type Customer struct {
-	ID                string
-	RegisteredAccount bool
-	Active            bool
-	LicenseValidUntil string
-}
-
-func (c Customer) Eligible(period Period) bool {
-	// The last occupied day is endsOn - one calendar day.
-	last := parseDate(period.EndsOn).AddDate(0, 0, -1).Format("2006-01-02")
-	return c.Active && !parseDate(c.LicenseValidUntil).IsZero() && c.LicenseValidUntil >= last
+	ID     string
+	Active bool
 }
 
 type Quote struct {
@@ -96,11 +88,15 @@ type Reservation struct {
 // AccountID scopes personal operations to the authenticated account.
 type Actor struct{ App, Role, CustomerID, AccountID string }
 
+func (a Actor) canManageReservations() bool {
+	return a.AccountID == "" && (a.Role == "admin" || a.Role == "employee" || a.Role == "service")
+}
+
 func (a Actor) CanRead(r Reservation) bool {
 	if a.AccountID != "" {
 		return a.AccountID == r.CustomerID && a.App == r.OwnerApp
 	}
-	if a.Role == "admin" || a.Role == "service" {
+	if a.canManageReservations() {
 		return true
 	}
 	return a.Role == "client" && a.App == r.OwnerApp && a.CustomerID == r.CustomerID
@@ -123,7 +119,7 @@ func (a Actor) ListScope(requested string) (customerID, ownerApp string, p *Prob
 			return "", "", Fail("FORBIDDEN", "Solo podés consultar tus propias reservas.")
 		}
 		return a.CustomerID, a.App, nil
-	case (a.Role == "admin" || a.Role == "service") && a.App != "":
+	case a.canManageReservations() && a.App != "":
 		if !Identifier.MatchString(requested) {
 			return "", "", Fail("INVALID_INPUT", "customerId es obligatorio para consultar reservas de un conductor.")
 		}
@@ -136,7 +132,7 @@ func (a Actor) CanCreate(customerID string) bool {
 	if a.AccountID != "" {
 		return a.App == a.AccountID && customerID == a.AccountID
 	}
-	return a.App != "" && (a.Role == "admin" || a.Role == "service" || (a.Role == "client" && a.CustomerID == customerID))
+	return a.App != "" && (a.canManageReservations() || (a.Role == "client" && a.CustomerID == customerID))
 }
 
 func (r Reservation) Transition(next Status) (Reservation, *Problem) {
@@ -149,4 +145,11 @@ func (r Reservation) Transition(next Status) (Reservation, *Problem) {
 	}
 	r.Status = next
 	return r, nil
+}
+
+type Maintenance struct {
+	ID        string `json:"id"`
+	VehicleID string `json:"vehicleId"`
+	StartsOn  string `json:"startsOn"`
+	EndsOn    string `json:"endsOn"`
 }
