@@ -1,5 +1,12 @@
 # Especificación de alcance y requisitos
 
+> **Estado actualizado — 09/12/2026:** dos afirmaciones anteriores quedaron superadas y se conservan con su fecha.
+>
+> - **Publicación (nota del 08/11):** la interfaz está publicada en Azure desde el 11/11/2026 (<https://57-156-56-201.sslip.io>) y la revisión en navegador se completó el 9/11 ([ADR-020](docs/adr/ADR-020-frontend-alquiler.md)).
+> - **RN-15 a RN-19 (sección 5):** ya no dependen de contratos inexistentes. Del lado de Car Cruds están implementados la recepción versionada de evidencia de membresías y su informe ([ADR-017](docs/adr/ADR-017-contrato-empleados.md)), y la solicitud, seguimiento e informe de turnos con resultado desconocido explícito ([ADR-019](docs/adr/ADR-019-consumo-turnos-socios.md), [ADR-024](docs/adr/ADR-024-consumo-turnos-ampliado.md)). El 10/11 se registró un turno real.
+>
+> Siguen pendientes la aceptación desde el backend del gimnasio, la semántica de meses parciales, el ensayo conjunto de caída de los proveedores (RN-20) y la indicación médica del hospital (RN-21).
+
 > **Planificación de entrega 3 — 08/11/2026:** [etapas](docs/ENTREGA-3.md) y [especificación F3-01](docs/FRONTEND-ALQUILER.md) documentan el primer frontend del alquiler. FE-A01 a FE-A10 detallan acceso de laboratorio, búsqueda, disponibilidad, reserva idempotente y consulta/cancelación por código sobre la API vigente. F3-01 está implementado en la entrega 3 (PR #8); [evidencia y límites de verificación](docs/EVIDENCIA-FRONTEND.md). La publicación cloud y la revisión visual en navegador siguen pendientes.
 
 **Alcance vigente — 08/11/2026:** Empleados administra exclusivamente personal registrado, membresías y seguimiento administrativo de turnos. Nuevos vínculos, intenciones y envíos que puedan crear requieren empleado activo; la baja permite consultar y actualizar evidencia previa, sin cancelación automática. El hospital publica Turnos para socios 1.0.0 y su adaptador autenticado e idempotente está integrado en `main`.
@@ -9,8 +16,8 @@ La [revisión actual](docs/REVISION-E2-2026-11-08.md) verifica dependencias real
 | Campo | Valor |
 | --- | --- |
 | Proyecto | Car Cruds |
-| Versión documental | 0.5 |
-| Fecha de revisión | 8 de noviembre de 2026 |
+| Versión documental | 0.6 |
+| Fecha de revisión | 9 de diciembre de 2026 |
 | Estado | Especificación vigente con cobertura parcial verificada del backend |
 | Hito | Entrega 2: 23 de octubre de 2026 |
 

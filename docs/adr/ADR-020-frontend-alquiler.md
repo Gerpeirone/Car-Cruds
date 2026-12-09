@@ -1,9 +1,11 @@
 # ADR-020 — Frontend del alquiler
 
+> **Estado actualizado — 09/12/2026:** el PR #8 se integró en `main` (`443db7b`). La interfaz está publicada en Azure desde el 11/11/2026 en <https://57-156-56-201.sslip.io> ([DESPLIEGUE](../DESPLIEGUE.md)). La sección 2 menciona un Caddyfile que reenviaba todo al gateway; eso quedó superado. El [Caddyfile](../../infra/caddy/Caddyfile) actual envía `/v1/*` al gateway, sirve el contrato de Empleados, responde 404 en `/internal/*` y deriva el resto a la interfaz ([ARCHITECTURE, figura 4](../ARCHITECTURE.md#3-contenedores--c4-nivel-2)). El acceso con cuentas personales y JWT se describe en [ADR-022](ADR-022-autenticacion-jwt.md).
+
 | Campo | Valor |
 | --- | --- |
 | Fecha | 8 de noviembre de 2026 |
-| Estado | Implementado en la entrega 3 (PR #8); revisión en navegador completada el 9 de noviembre de 2026; revisión del equipo y publicación pendientes |
+| Estado | Implementado en la entrega 3 e integrado en `main` (PR #8); revisión en navegador completada el 9 de noviembre de 2026; publicado en Azure el 11 de noviembre de 2026 |
 | Alcance | F3-01 de [entrega 3](../ENTREGA-3.md) |
 | Complementa | D2: presentación y límites; D5: consumo HTTP; D11: correlación |
 | Sustituye | Ningún ADR del backend |

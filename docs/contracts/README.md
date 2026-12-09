@@ -18,26 +18,26 @@ Los contratos de Alquileres, Empleados e integración clínica se completaron co
 
 El equipo de Gimnasio puede usar la [guía de integración](INTEGRACION_GIMNASIO.md) para configurar el acceso, validar el contrato servido y ejecutar la prueba conjunta.
 
-**Revisión vigente — 23/10/2026:** personal/gimnasio usa la versión 0.5.0: la 0.4.0 agrega `/status` sobre la 0.3.0 y la 0.5.0 suma el historial de evidencia solo para el operador, y la API administrativa clínica usa la 0.3.0. Empleados administra exclusivamente personal registrado ([ADR-018](../adr/ADR-018-empleados-sin-candidatos.md)); [ADR-019](../adr/ADR-019-consumo-turnos-socios.md) adapta el flujo clínico a Turnos para socios 1.0.0 fijado a `c0b65f4`. Nuevos vínculos, intenciones y envíos que puedan crear exigen empleado activo; seguimiento previo de inactivos se conserva. La lista y membresías del gimnasio no cambian. Pruebas locales y aceptación externa se registran por separado.
+**Revisión del 23/10/2026, ampliada después:** personal/gimnasio usa la versión 0.5.0: la 0.4.0 agrega `/status` sobre la 0.3.0 y la 0.5.0 suma el historial de evidencia solo para el operador. La API administrativa clínica usaba la 0.3.0; desde el 10/11/2026 usa la 0.4.0 ([ADR-024](../adr/ADR-024-consumo-turnos-ampliado.md)). Empleados administra exclusivamente personal registrado ([ADR-018](../adr/ADR-018-empleados-sin-candidatos.md)); [ADR-019](../adr/ADR-019-consumo-turnos-socios.md) adapta el flujo clínico a Turnos para socios 1.0.0 fijado a `c0b65f4`. Nuevos vínculos, intenciones y envíos que puedan crear exigen empleado activo; seguimiento previo de inactivos se conserva. La lista y membresías del gimnasio no cambian. Pruebas locales y aceptación externa se registran por separado.
 
 Actualización del 22 de octubre: [API administrativa de hospital](clinic-integration-openapi.json), versión 0.1.0, y [contrato observado de Turnos de Octi](providers/octi-turnos-observed.openapi.json). El segundo documenta código publicado, no un acuerdo bilateral ni el OpenAPI oficial del proveedor. Guía de configuración, uso y recuperación: [COMUNICACION-HOSPITAL](../COMUNICACION-HOSPITAL.md). Se conserva la lista e intercambio propio del gimnasio.
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.5 |
-| Fecha | 7 de diciembre de 2026 (versiones vigentes y URL pública) |
+| Versión documental | 0.6 |
+| Fecha | 9 de diciembre de 2026 (versiones por artefacto y referencia a ADR-024); versiones vigentes y URL pública del 7 de diciembre |
 | Estado | API propias implementadas; acuerdos externos pendientes |
 
 Empleados concentra la integración con el gimnasio del grupo de Pablo y el hospital del grupo de Octi, denominado Clínica en el diseño. La implementación de una API propia no constituye aceptación del consumidor. Los contratos y accesos de esos proveedores siguen pendientes en [INTEGRACIONES](../INTEGRACIONES.md).
 
 | Artefacto | Capacidad | Estado |
 | --- | --- | --- |
-| [employees-openapi.json](employees-openapi.json) | Lista de empleados activos, estado laboral por ID, administración de empleados y evidencia/informe de membresías | Contrato OpenAPI 3.0.3 de la API propia implementada, versión 0.4.0 provisional; agrega la lectura puntual de estado y conserva lista y evidencia de 0.3.0 |
+| [employees-openapi.json](employees-openapi.json) | Lista de empleados activos, estado laboral por ID, administración de empleados y evidencia/informe de membresías | Contrato OpenAPI 3.0.3 de la API propia implementada, versión 0.5.0 provisional. La 0.4.0 agregó la lectura puntual de estado y la 0.5.0 el historial de evidencia solo para `admin`; lista y evidencia conservan el formato de 0.3.0. Práctica de versionado observada y política propuesta en [ADR-017](../adr/ADR-017-contrato-empleados.md#versionado-del-contrato--9-de-diciembre-de-2026) |
 | [employees-openapi-draft.json](employees-openapi-draft.json) y [EMPLOYEES.md](EMPLOYEES.md) | Propuesta inicial de lista compartida | Antecedente de diseño; no es un acuerdo externo ni la referencia completa del servicio actual |
 | [rentals-openapi.json](rentals-openapi.json) | Disponibilidad, reservas, mantenimiento, retiro y devolución | Contrato del backend propio implementado; revisar junto con [su guía](../../services/rentals/README.md) |
 | [openapi-v1.json](openapi-v1.json) y [RESERVAS.md](RESERVAS.md) | Disponibilidad/reservas de entrega 1 | Contrato histórico 1.0.0 del mock; conservado sin cambiar su significado |
-| [clinic-integration-openapi.json](clinic-integration-openapi.json) | Vinculación, intenciones, seguimiento e informe de turnos de empleados | API administrativa propia 0.3.0, con `nextAttemptAt` opcional; no expone clave ni procedencia interna |
-| [Turnos para socios](providers/octi-turnos-partner-v1.openapi.json) | Contrato oficial del hospital, versión 1.0.0 | Copia exacta de `c0b65f4`; consume POST/GET de turnos por gateway con credencial e idempotencia |
+| [clinic-integration-openapi.json](clinic-integration-openapi.json) | Vinculación, intenciones, seguimiento e informe de turnos de empleados; catálogo de médicos y facturación del hospital | API administrativa propia 0.4.0, con `nextAttemptAt` opcional. La 0.4.0 agrega `GET /v1/employees/clinic/doctors` y `GET /v1/employees/clinic/usage` ([ADR-024](../adr/ADR-024-consumo-turnos-ampliado.md)). No expone clave ni procedencia interna |
+| [Turnos para socios](providers/octi-turnos-partner-v1.openapi.json) | Contrato oficial del hospital, versión 1.0.0 | Copia de `c0b65f4`; el 10/11/2026 se agregó solo la URL pública del proveedor en `servers` (`65226bf`). Empleados consume POST/GET de turnos, con credencial e idempotencia, y GET de médicos y facturación ([ADR-024](../adr/ADR-024-consumo-turnos-ampliado.md)). El `main` del proveedor (`73e9e28`) agrega `422 OUTSIDE_SCHEDULE` sin cambiar la versión |
 | [CLINIC.md](CLINIC.md) y [contrato observado](providers/octi-turnos-observed.openapi.json) | Antecedente y revisión antigua de Turnos | Referencia histórica fijada a `5e4c210`; sus evidencias no acreditan el contrato nuevo |
 
 ## API propia de Empleados

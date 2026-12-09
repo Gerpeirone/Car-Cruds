@@ -1,5 +1,12 @@
 # Estado de implementación de la entrega 2
 
+> **Estado vigente — 09/12/2026:** este documento conserva el corte de la entrega 2. Las notas del 07/12 registran la auditoría final de la rama `feature/auth-security-improvements`. Algunos pendientes de este documento ya se cumplieron:
+>
+> - **Hospital:** URL, clave privada y catálogo de médicos están disponibles desde el 10/11/2026, cuando se registró un turno real ([evidencia](evidence/hospital-live-2026-11-10.json)). [ADR-024](adr/ADR-024-consumo-turnos-ampliado.md) agrega catálogo, facturación y el rechazo `OUTSIDE_SCHEDULE` a lo decidido en [ADR-019](adr/ADR-019-consumo-turnos-socios.md).
+> - **Próximos pasos 3 y 4:** la interfaz web, Prometheus/Grafana, la publicación en Azure y la comparación de caché fría y deshabilitada ya están hechas ([ARCHITECTURE §9](ARCHITECTURE.md#9-limitaciones-conocidas-y-deuda-técnica-aceptada)).
+>
+> Siguen pendientes la aceptación del Gimnasio desde su backend, la aceptación formal y el ensayo conjunto con el Hospital, y la indicación médica externa.
+
 > **Auditoría final — 07/12/2026:** sobre `c3b50af`, la [auditoría final](AUDITORIA-FINAL.md) aprobó smoke, seguridad, concurrencia, idempotencia, mensajería, frescura, caché y regresión (`go test -race` 251 PASS con dependencias reales; Vitest 81 PASS). Corrigió una cascada de deadlocks en reservas concurrentes, validada sólo en el entorno aislado, y dejó abierta la pérdida de historial ante una demora del consumidor.
 
 > **Correcciones autorizadas — 07/12/2026:** el historial de Clientes reintenta ahora con esperas diferidas (5 s a 5 min, ≈ 9 min), conserva en la cola de fallidos los eventos con su motivo, alerta en Prometheus/Grafana y se reprocesa con `cmd/historyreplay`. Las herramientas de prueba apuntan al proyecto Compose elegido. Alquileres (agenda por vehículo) y Clientes se redesplegaron en `cc-own-rentals` en `7cc7d6a`, conservando datos y demás contenedores. Ver [auditoría final, §15](AUDITORIA-FINAL.md#15-correcciones-autorizadas-del-7-de-diciembre).
@@ -16,8 +23,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.4 |
-| Fecha de corte vigente | 8 de noviembre de 2026; evidencia histórica fechada por ensayo |
+| Versión documental | 0.5 |
+| Fecha de corte vigente | 8 de noviembre de 2026 (entrega 2); notas posteriores hasta el 9 de diciembre de 2026; evidencia histórica fechada por ensayo |
 | Base evaluada | `main`, `19c4e06`; PR #3, #5 y #6 integrados |
 | Estado | Backend propio verificado en entorno local; aceptación e integración externas pendientes |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
@@ -32,7 +39,7 @@ Empleados administra exclusivamente personal registrado, membresías y seguimien
 
 Actualización del 22 de octubre: Car Cruds dispone de recepción HTTP propia de membresías, uso y gastos del gimnasio, persistencia con historia y deduplicación e informe administrativo por período y moneda. [COMUNICACION-GIMNASIO](COMUNICACION-GIMNASIO.md) describe el contrato propio 0.3.0 y sus límites; la versión 0.2.0 corresponde al corte histórico del 22 de octubre. Se retiró el alta saliente al gimnasio por no corresponder al diseño original. La aceptación bilateral, el consumo real y el despliegue público permanecen pendientes; no se modificó el proyecto del gimnasio.
 
-Hospital, estado vigente: [COMUNICACION-HOSPITAL](COMUNICACION-HOSPITAL.md) describe el adaptador autenticado de Turnos para socios 1.0.0, con intención durable, idempotencia, recuperación y consulta. La prueba contra gateway y Turnos originales en `c0b65f4` aprobó en laboratorio el 8 de noviembre. El contrato y el adaptador ya están disponibles; faltan URL, clave privada, pacientes habilitados, médicos y aceptación conjunta para operación real. El adaptador sobre rutas internas del 22 de octubre es histórico.
+Hospital, estado vigente: [COMUNICACION-HOSPITAL](COMUNICACION-HOSPITAL.md) describe el adaptador autenticado de Turnos para socios 1.0.0, con intención durable, idempotencia, recuperación y consulta. La prueba contra gateway y Turnos originales en `c0b65f4` aprobó en laboratorio el 8 de noviembre. El contrato y el adaptador ya están disponibles; faltan URL, clave privada, pacientes habilitados, médicos y aceptación conjunta para operación real. 09/12: URL, clave y médicos están disponibles desde el 10/11 y hay un turno real registrado ([ADR-024](adr/ADR-024-consumo-turnos-ampliado.md)). Siguen pendientes los pacientes reales y la aceptación conjunta. El adaptador sobre rutas internas del 22 de octubre es histórico.
 
 En este corte la interfaz web permanecía pendiente; la entrega 3 agrega el frontend del alquiler y el panel del operador ([ENTREGA-3](ENTREGA-3.md)), mientras la interfaz de personal sigue pendiente. El endpoint general de estado conserva `503 NOT_CONFIGURED` porque no acredita acuerdos ni conexión externa; cada flujo utiliza sus rutas específicas y muestra solo evidencia verificada y faltantes. El mock histórico de alquileres continúa en su módulo independiente.
 

@@ -8,8 +8,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.7 |
-| Fecha | 7 de diciembre de 2026 |
+| Versión documental | 0.8 |
+| Fecha | 9 de diciembre de 2026 |
 | Estado | Backend, frontend y entrada pública desplegados en Azure (`main` `309a443`); aceptación desde el backend de Gimnasio pendiente |
 | Hito | Presentación grupal — 11 o 13 de noviembre de 2026 |
 | Decisiones | D1–D13, con historial de reemplazos en [el índice ADR](adr/README.md) |
@@ -135,6 +135,62 @@ flowchart TB
 
 **Figura 3. Mensajería y lecturas derivadas.** La línea discontinua indica evento interno; no significa componente pendiente en esta figura. El indexador es un componente de Flota. Las integraciones externas usan HTTP. RabbitMQ distribuye eventos internos.
 
+```mermaid
+flowchart TB
+    subgraph Local["Local · cmd/localup · compose.yaml + compose.frontend.yaml + compose.observability.yaml"]
+        LDev["Navegador del desarrollador"]
+        LWeb["NGINX web<br/>127.0.0.1:8081"]
+        LGW["Gateway<br/>127.0.0.1:8080"]
+        LApp["Clientes · Alquileres · Empleados<br/>LB NGINX · Flota A/B · indexador"]
+        LData[("PostgreSQL · MongoDB · Redis<br/>RabbitMQ · Solr<br/>solo loopback")]
+        LJaeger["Jaeger<br/>127.0.0.1:16686"]
+        LProm["Prometheus<br/>127.0.0.1:9090 · 9 alertas"]
+        LGraf["Grafana<br/>127.0.0.1:3000"]
+        LDev --> LWeb
+        LDev --> LGW
+        LWeb -->|"/v1/*"| LGW
+        LGW --> LApp
+        LApp --> LData
+        LApp -.->|"OTLP HTTP"| LJaeger
+        LGW -.->|"OTLP HTTP"| LJaeger
+        LProm -.->|"/internal/metrics cada 5 s<br/>7 procesos, token de servicio"| LApp
+        LProm -.-> LGW
+        LGraf -.->|"Consulta"| LProm
+    end
+    subgraph Azure["Azure · VM vm-carcruds · compose.yaml + compose.deploy.yaml"]
+        Internet["Internet"]
+        Caddy["Caddy<br/>80/443 · única entrada pública"]
+        AWeb["NGINX web<br/>sin puerto publicado"]
+        AGW["Gateway"]
+        AApp["Clientes · Alquileres · Empleados<br/>LB NGINX · Flota A/B · indexador"]
+        AData[("PostgreSQL · MongoDB · Redis<br/>RabbitMQ · Solr<br/>solo loopback")]
+        AJaeger["Jaeger<br/>loopback, por túnel SSH"]
+        Contract["Contrato de Empleados<br/>/contracts/employees-openapi.json"]
+        Internet -->|"HTTPS"| Caddy
+        Caddy -->|"/v1/*"| AGW
+        Caddy -->|"Interfaz"| AWeb
+        Caddy --- Contract
+        AGW --> AApp
+        AApp --> AData
+        AApp -.->|"OTLP HTTP"| AJaeger
+        AGW -.->|"OTLP HTTP"| AJaeger
+    end
+    Hospital["Hospital · Turnos para socios"]
+    AApp -->|"Empleados · HTTPS · X-API-Key"| Hospital
+    classDef app fill:#2f80ed,color:#fff,stroke:#2f80ed;
+    classDef data fill:#27ae60,color:#fff,stroke:#207c48;
+    classDef support fill:#c98b2b,color:#fff,stroke:#91631e;
+    classDef obs fill:#8e44ad,color:#fff,stroke:#6c3483;
+    classDef external fill:#888,color:#fff,stroke:#606060;
+    class LGW,LApp,AGW,AApp app;
+    class LData,AData data;
+    class LWeb,AWeb,Caddy,Contract support;
+    class LJaeger,LProm,LGraf,AJaeger obs;
+    class Hospital external;
+```
+
+**Figura 4. Distribución de componentes por entorno.** En local, `cmd/localup` combina tres archivos Compose. Publica interfaz, gateway, Jaeger, Prometheus y Grafana solo en `127.0.0.1`; no usa Caddy. En Azure, la VM combina `compose.yaml` y `compose.deploy.yaml`. Caddy es la única entrada pública: responde 404 en `/internal/*`, sirve el contrato de Empleados, envía `/v1/*` al gateway y el resto a la interfaz. Jaeger forma parte de `compose.yaml` y también se ejecuta en la VM, accesible solo por túnel SSH ([DESPLIEGUE](DESPLIEGUE.md)). Prometheus y Grafana **no** están habilitados en Azure: requieren agregar `compose.observability.yaml` ([D11](adr/ADR-011-observabilidad.md)). Las líneas punteadas son telemetría. El Hospital se consume desde Empleados; en local, sin `CLINIC_BASE_URL`, el envío permanece deshabilitado.
+
 ### Propiedad de datos
 
 | Servicio | Datos propios | Garantía principal |
@@ -161,7 +217,7 @@ Los ejecutables en `cmd/` comparten Go y `net/http`. Las aplicaciones HTTP escuc
 
 ### Seguridad y diagnóstico de una solicitud
 
-La credencial de aplicación es un Bearer opaco. El gateway autentica, aplica admisión y reenvía la solicitud. Los servicios vuelven a autenticar y limitan las operaciones por rol. Los tokens `admin`, `client`, `gym` y `service` son distintos. `gym` puede tener un vencimiento RFC3339. La clave del Hospital reside en Empleados. Las credenciales y los respaldos del entorno quedan fuera de Git. La autorización de operador es por aplicación y no identifica individualmente a cada persona. [Middleware](../internal/platform/http.go) · [Gateway](../cmd/gateway/main.go) · [Operación segura](DESPLIEGUE.md#4-credenciales)
+La credencial de aplicación es un Bearer opaco. El gateway autentica, aplica admisión y reenvía la solicitud. Los servicios vuelven a autenticar y limitan las operaciones por rol. Los tokens `admin`, `client`, `gym` y `service` son distintos. `gym` puede tener un vencimiento RFC3339. La clave del Hospital reside en Empleados. Las credenciales y los respaldos del entorno quedan fuera de Git. La autorización de operador era por aplicación y no identificaba individualmente a cada persona. 07/12: las personas usan cuentas con JWT Ed25519 y roles `client`, `employee` y `admin`; los Bearer opacos se conservan para integraciones, como `gym` y `service` ([ADR-022](adr/ADR-022-autenticacion-jwt.md), sección [Identidad y autorización](#identidad-y-autorización)). [Middleware](../internal/platform/http.go) · [Gateway](../cmd/gateway/main.go) · [Operación segura](DESPLIEGUE.md#4-credenciales)
 
 ```mermaid
 sequenceDiagram
@@ -230,17 +286,17 @@ La revisión del 15 de octubre alinea la implementación con esa separación: le
 
 La lista propia activa devuelve únicamente `employeeId` y `displayName`. Conteo e ítems de una página utilizan READ ONLY REPEATABLE READ; el orden es estable. No hay instantánea entre páginas, ni debe inferirse una baja a partir de un recorrido incompleto. El gimnasio consulta la lista mínima y envía evidencia de membresías; no administra empleados ni accede a datos médicos.
 
-Los informes externos deben distinguir afiliación, uso, gastos y evidencia faltante. El hospital deberá permitir identificar necesidad de consulta, solicitar turnos y conciliar cancelaciones/reprogramaciones. Se conservarán referencias y estados sin interpretar un timeout como “sin turno”. Tarifas, períodos, identidad y protocolos están pendientes en [INTEGRACIONES](INTEGRACIONES.md).
+Los informes externos deben distinguir afiliación, uso, gastos y evidencia faltante. El hospital deberá permitir identificar necesidad de consulta, solicitar turnos y conciliar cancelaciones/reprogramaciones. Se conservarán referencias y estados sin interpretar un timeout como “sin turno”. Tarifas, períodos, identidad y protocolos están pendientes en [INTEGRACIONES](INTEGRACIONES.md). 07/12: los protocolos de ambas integraciones están definidos por contratos HTTP ([contratos](contracts/README.md)). Siguen pendientes la confirmación semántica del perfil mensual del gimnasio, el tratamiento de meses parciales, los pacientes reales, las condiciones económicas y la aceptación formal.
 
-El flujo clínico conserva vínculo explícito con paciente, intención durable, solicitud, consulta e informe. [ADR-019](adr/ADR-019-consumo-turnos-socios.md) adapta POST/GET a `/v1` con clave privada de consumidor e idempotencia. Antes de la red se guardan contrato, clave estable igual a `requestId` y espera durable. Cada acción explícita realiza como máximo un intento HTTP; no hay reintentos automáticos. Los recuperables reutilizan clave/datos al vencer `nextAttemptAt`; 429 respeta `Retry-After`. El vínculo, la intención y cada POST que pueda crear comprueban empleado activo en la transacción local. Una baja permite consulta y `refresh` de evidencia anterior sin cancelar. Las intenciones antiguas enviadas sin procedencia idempotente jamás se reenvían; su lectura exige pertenencia verificable al consumidor. `personKind` conserva únicamente `employee`. [COMUNICACION-HOSPITAL](COMUNICACION-HOSPITAL.md) detalla incertidumbre, errores operativos e historia. La versión actual muestra catálogo y cargos consultados al Hospital. Car Cruds mantiene el seguimiento local y no ejecuta cancelaciones externas.
+El flujo clínico conserva vínculo explícito con paciente, intención durable, solicitud, consulta e informe. [ADR-019](adr/ADR-019-consumo-turnos-socios.md) adapta POST/GET a `/v1` con clave privada de consumidor e idempotencia. Antes de la red se guardan contrato, clave estable igual a `requestId` y espera durable. Cada acción explícita realiza como máximo un intento HTTP; no hay reintentos automáticos. Los recuperables reutilizan clave/datos al vencer `nextAttemptAt`; 429 respeta `Retry-After`. El vínculo, la intención y cada POST que pueda crear comprueban empleado activo en la transacción local. Una baja permite consulta y `refresh` de evidencia anterior sin cancelar. Las intenciones antiguas enviadas sin procedencia idempotente jamás se reenvían; su lectura exige pertenencia verificable al consumidor. `personKind` conserva únicamente `employee`. [COMUNICACION-HOSPITAL](COMUNICACION-HOSPITAL.md) detalla incertidumbre, errores operativos e historia. La versión actual muestra catálogo y cargos consultados al Hospital y trata `422 OUTSIDE_SCHEDULE` como rechazo definitivo ([ADR-024](adr/ADR-024-consumo-turnos-ampliado.md), que reemplaza parcialmente a ADR-019). Car Cruds mantiene el seguimiento local y no ejecuta cancelaciones externas.
 
 ## 7. Mensajería, índice y caché
 
 Flota utiliza outbox embebido en el documento MongoDB, con máximo 128 pendientes: si está lleno se rechaza el cambio antes de confirmar. El indexador consulta la versión vigente y actualiza Solr condicionalmente; duplicados y mensajes atrasados no deben retroceder la proyección. Se configuraron colas y entrega durable. El historial de Clientes reintenta con esperas diferidas, aparta los fallidos con su motivo, alerta y se reprocesa con `cmd/historyreplay`. La cola `fleet.indexer.dlq` del indexador no tiene herramienta de reproceso: el índice se reconstruye desde MongoDB.
 
-Solr se actualiza ante cambios sin esperar búsquedas. El [recorrido de CI](adr/ADR-006-busqueda.md#medición-de-operación-normal--9-de-noviembre-de-2026) midió alta, actualización y baja desde antes de cada escritura HTTP: las tres quedaron visibles en menos de 5 s, una cota superior del retraso desde commit en operación normal. Faltan distribuciones bajo carga y recuperación. La reconstrucción inicial reencola la fuente en el mismo core y se verificó su resultado; el índice nuevo con intercambio controlado permanece previsto.
+Solr se actualiza ante cambios sin esperar búsquedas. El [recorrido de CI](adr/ADR-006-busqueda.md#medición-de-operación-normal--9-de-noviembre-de-2026) midió alta, actualización y baja desde antes de cada escritura HTTP: las tres quedaron visibles en menos de 5 s, una cota superior del retraso desde commit en operación normal. 07/12: bajo carga (16 vehículos en paralelo y 32 lectores, laboratorio) las 96 transiciones fueron visibles en menos de 5 s, con un máximo de 1,32 s ([D6](adr/ADR-006-busqueda.md#medición-bajo-carga--7-de-diciembre-de-2026)). Falta medir la frescura durante la recuperación del broker y una reconstrucción. La reconstrucción inicial reencola la fuente en el mismo core y se verificó su resultado; el índice nuevo con intercambio controlado permanece previsto.
 
-Redis utiliza TTL de 60 s en fichas y marcas de versión sin TTL. Lua impide un llenado anterior tras invalidación exitosa y mientras Redis conserva la marca. `volatile-lru` protege las marcas de expulsión; una prueba real con 69 expulsiones preservó V2 y rechazó V1. Las marcas crecen en memoria: falta una política de limpieza. Pérdida/vaciado de Redis elimina esa garantía; OOM o indisponibilidad habilitan fallback acotado. La tarifa autoritativa sigue en MongoDB. La comparación caliente/fallback registró cero lecturas de ficha MongoDB durante 8461 hits y 7395 lecturas fuente con Redis detenido. Todas las respuestas fueron 200; la latencia no mejoró uniformemente. [D7](adr/ADR-007-cache.md) conserva método, números y pendientes de fase fría/línea base deshabilitada.
+Redis utiliza TTL de 60 s en fichas y marcas de versión sin TTL. Lua impide un llenado anterior tras invalidación exitosa y mientras Redis conserva la marca. `volatile-lru` protege las marcas de expulsión; una prueba real con 69 expulsiones preservó V2 y rechazó V1. Las marcas crecen en memoria: falta una política de limpieza. Pérdida/vaciado de Redis elimina esa garantía; OOM o indisponibilidad habilitan fallback acotado. La tarifa autoritativa sigue en MongoDB. La comparación caliente/fallback registró cero lecturas de ficha MongoDB durante 8461 hits y 7395 lecturas fuente con Redis detenido. Todas las respuestas fueron 200; la latencia no mejoró uniformemente. [D7](adr/ADR-007-cache.md) conserva método y números. 07/12: las fases fría, caliente y deshabilitada ya se midieron (10/11 y auditoría final). La caché caliente eliminó las lecturas de fichas a MongoDB (≈ 1494/s sin caché) con p95 similar: su beneficio observable es la descarga de la fuente, no la latencia.
 
 ## 8. Balanceo, resiliencia y observabilidad
 
@@ -250,7 +306,7 @@ Se implementaron deadlines, bulkheads, pools, fallback, outbox y un circuit brea
 
 Logs JSON y trazas HTTP propagan request ID, identidad de instancia y contexto. Jaeger exportó una traza de reserva con siete spans en cuatro servicios. Las métricas tienen rutas estables y exposición interna. La superposición de observabilidad agrega Prometheus (recolección cada 5 s y nueve reglas de alerta, con objetivos de servicio en D11) y un tablero de Grafana con distribución por réplica de Flota; el contexto de traza por AMQP sigue pendiente. [D11](adr/ADR-011-observabilidad.md) diferencia instrumentación de operación.
 
-[D13](adr/ADR-013-capacidad-costos.md) registra la primera carga de disponibilidad, el límite de admisión de gateway, una alternativa y estimación de laboratorio cloud. No extrapola el entorno local de 12 CPU a las VM propuestas.
+[D13](adr/ADR-013-capacidad-costos.md) registra la primera carga de disponibilidad, el límite de admisión de gateway, una alternativa y estimación de laboratorio cloud. 07/12: la auditoría final midió hasta 128 trabajadores en un equipo de 22 CPU lógicas. El límite principal es la admisión de 64 del gateway y el siguiente es Alquileres. Las cifras de laboratorio no se extrapolan a la VM. El costo real de Azure no está registrado; D13 enumera los datos necesarios para estimarlo.
 
 ## 9. Limitaciones conocidas y deuda técnica aceptada
 
@@ -271,14 +327,14 @@ Actualizado el 11 de noviembre de 2026 para la presentación grupal y revisado e
 | Observabilidad | 07/12: logs JSON, trazas HTTP en Jaeger, Prometheus con nueve alertas, objetivos de servicio y tablero de Grafana ([D11](adr/ADR-011-observabilidad.md)). Sin canal de notificación saliente (decisión de D11), sin contexto de traza por AMQP y sin alerta de retraso del índice. No habilitado en Azure | Deuda aceptada | Propagación de trazas por mensajería; habilitar la superposición en la VM si el equipo lo decide |
 | CI y kernel | El runner `ubuntu-24.04` usa el kernel `7.0.0-1017-azure` y MongoDB 8.x se niega a iniciar en kernels 6.19 o superiores ([SERVER-121912](https://jira.mongodb.org/browse/SERVER-121912), [SERVER-136848](https://jira.mongodb.org/browse/SERVER-136848)). La CI usa MongoDB 7.0 mediante [compose.ci.yaml](../compose.ci.yaml); sobre `main` `309a443` aprobaron todos los trabajos ([backend](https://github.com/Gerpeirone/Car-Cruds/actions/runs/43055829684), [frontend](https://github.com/Gerpeirone/Car-Cruds/actions/runs/43055829457)) | Externa, mitigada | La CI prueba una versión mayor distinta de la de local y VM; volver a 8 cuando MongoDB corrija la detección. La VM debe usar un kernel menor que 6.19 ([DESPLIEGUE](DESPLIEGUE.md)) |
 | Operación | Respaldo manual documentado en [DESPLIEGUE §6](DESPLIEGUE.md#6-actualizar-la-vm-de-azure); sin respaldos programados ni retención de eventos. 07/12: el reproceso de la cola de fallidos del historial existe (`cmd/historyreplay`); la del indexador se resuelve reconstruyendo el índice | Pendiente | D10 y D11 |
-| Evidencia | 07/12: caché fría, caliente y deshabilitada; frescura bajo carga (máx. 1,32 s); carga hasta 128 trabajadores; caídas de Redis, RabbitMQ y la base de Clientes, medidas en laboratorio ([auditoría final](AUDITORIA-FINAL.md)). Nada de esto se midió en Azure. La cobertura del frontend no está medida | Deuda aceptada | Repetir en Azure sólo si la cátedra lo requiere |
+| Evidencia | 07/12: caché fría, caliente y deshabilitada; frescura bajo carga (máx. 1,32 s); carga hasta 128 trabajadores; caídas de Redis, RabbitMQ y la base de Clientes, medidas en laboratorio ([auditoría final](AUDITORIA-FINAL.md)). Nada de esto se midió en Azure. Cobertura: backend 66,4 % de servicios e `internal/` y frontend 75,6 % de sentencias ([CUMPLIMIENTO-ENUNCIADO](CUMPLIMIENTO-ENUNCIADO.md)) | Deuda aceptada | Repetir en Azure sólo si la cátedra lo requiere |
 | Revisión | Aceptación del equipo y de la cátedra; toda integración a `main` requiere aprobación del equipo mediante pull request. 07/12: la retirada de licencias ([ADR-023](adr/ADR-023-retirada-licencias.md)) modifica el alcance aprobado y no tiene aprobación docente registrada | Pendiente | Ver [AGENTS.md](../AGENTS.md); confirmar el cambio de alcance con la cátedra |
 
 ## 10. Referencias e historial
 
 [Enunciado](../Enunciado%20TP%20Final.md), [SPEC](../SPEC.md), [BACKLOG](BACKLOG.md), [REQUERIMIENTOS](REQUERIMIENTOS.md) e [índice ADR](adr/README.md). Material en `clases.zip`: teoría 02, 03, 04, 05, 06, 07 y 08; prácticas Repository, caché, RabbitMQ, Solr y NGINX.
 
-Los ADR-001/003/005/008 conservan su cuerpo histórico y fueron reemplazados por ADR-014/015/016/017. ADR-018 sustituye el alcance de personal de ADR-014/015 y revisa ADR-016/017/009; las decisiones técnicas restantes se conservan. Las nuevas API propias no renombran el contrato del mock.
+Los ADR-001/003/005/008 conservan su cuerpo histórico y fueron reemplazados por ADR-014/015/016/017. ADR-018 sustituye el alcance de personal de ADR-014/015 y revisa ADR-016/017/009; las decisiones técnicas restantes se conservan. ADR-024 reemplaza parcialmente a ADR-019 en el consumo del Hospital. El registro retirado ADR-018 «alta del gimnasio» se conserva como historia ([índice ADR](adr/README.md#registros-retirados)). Las nuevas API propias no renombran el contrato del mock.
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
@@ -288,6 +344,7 @@ Los ADR-001/003/005/008 conservan su cuerpo histórico y fueron reemplazados por
 | 0.5 | 9 de noviembre de 2026 | Frontend completo, Caddy con interfaz y limitaciones/deuda técnica para la presentación grupal |
 | 0.6 | 11 de noviembre de 2026 | Despliegue en Azure verificado, CI de `309a443`, resolución DNS del balanceador y diferencia entre Azure y laboratorio |
 | 0.7 | 7 de diciembre de 2026 | Estado de la rama frente a Azure, historial con reproceso, nueve alertas y limitaciones revisadas para la defensa |
+| 0.8 | 9 de diciembre de 2026 | Figura 4 de distribución por entorno (local y Azure) con observabilidad y Caddy; frescura y caché medidas, capacidad, cobertura del frontend, identidad por cuenta, D9 en ADR-024 y cola de fallidos del indexador |
 
 ## Identidad y autorización
 

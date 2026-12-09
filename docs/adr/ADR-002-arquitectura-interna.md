@@ -2,12 +2,14 @@
 
 > **Verificación académica — 07/12/2026:** los dos estilos se reconocen en el código así. **Capas**, en Clientes, por paquetes con dependencia descendente: `services/customers/presentation` importa `business`; `data` implementa los repositorios de `business`, y ningún archivo de producción de `business` importa HTTP ni SQL. En Flota las capas están en un único paquete Go, separadas por archivo (`http.go` → `service.go` → `mongo.go`, `solr.go`, `cache.go`), sin una frontera verificada por el compilador. **Hexagonal**, en Alquileres y Empleados: `domain` no importa paquetes de infraestructura, `application` depende sólo de `domain` y de sus puertos, y los adaptadores están en `adapters/` (`httpapi`, `postgres`, `dependencies`, `messaging`, `clinic`). Las carpetas `services/*/src/` contienen sólo marcadores `.gitkeep` de la estructura inicial de la entrega 1 y no tienen código. Ver [matriz de cumplimiento](../CUMPLIMIENTO-ENUNCIADO.md).
 
+> **Alcance del Circuit Breaker — 09/12/2026:** la tabla de patrones (sección 2) preveía un Circuit Breaker para las operaciones dependientes de Clínica y las validaciones HTTP, y el avance del 14 de octubre lo registraba sin implementar. El 9 de noviembre se implementó **solo en la caché de Flota** ([breaker.go](../../services/fleet/breaker.go): cinco fallas consecutivas lo abren por 2 s; ver [D10](ADR-010-resiliencia.md)). Las llamadas al Hospital se protegen con timeout de 100 ms a 5 s, ocho llamadas simultáneas, un intento por acción explícita y espera durable ([ADR-019](ADR-019-consumo-turnos-socios.md)). Las validaciones de Alquileres hacia Clientes y Flota se protegen con un deadline de 1 s por llamada dentro del presupuesto de 5 s de la confirmación ([D5](ADR-016-comunicacion-v2.md)). Ninguna de esas dos tiene Circuit Breaker. La tabla original se conserva como propuesta de la fecha.
+
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D2: arquitectura interna |
-| Versión documental | 0.3 |
-| Fecha | 14 de octubre de 2026 |
-| Estado | Estilos implementados; validación local parcial |
+| Versión documental | 0.4 |
+| Fecha | 9 de diciembre de 2026 (alcance del Circuit Breaker) |
+| Estado | Estilos implementados y verificados en el código (07/12/2026); Circuit Breaker solo en la caché de Flota |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
 ## 1. Contexto
@@ -59,3 +61,4 @@ Material en `clases.zip`: `teoria/08-estilos-arquitectura-backend.md`, `practica
 | --- | --- | --- |
 | 0.2 | 10 de octubre de 2026 | Primera propuesta de estilos y patrones para cuatro servicios |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
+| 0.4 | 9 de diciembre de 2026 | Verificación académica de los estilos (07/12) y alcance real del Circuit Breaker |

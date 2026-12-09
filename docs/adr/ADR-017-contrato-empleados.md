@@ -1,5 +1,7 @@
 # ADR-017 — Capacidad compartida de Empleados
 
+> **Estado vigente — 09/12/2026:** el contrato implementado es [employees-openapi.json](../contracts/employees-openapi.json) **0.5.0** (OpenAPI 3.0.3), publicado en Azure. Las notas siguientes conservan las versiones de su fecha (0.3.0, 0.4.0). La aceptación desde el backend del gimnasio sigue pendiente. La práctica de versionado observada y una política propuesta, todavía no acordada, se registran en la sección [Versionado del contrato](#versionado-del-contrato--9-de-diciembre-de-2026).
+
 > **Historial para el operador — 11/11/2026:** el contrato pasa a 0.5.0 al agregar `GET /v1/employees/{id}/membership-evidence` (solo `admin`), que lee las versiones recibidas. Es un cambio aditivo: el gimnasio sigue usando las mismas tres operaciones de la 0.4.0.
 
 > **Entrega al gimnasio — 10/11/2026:** el contrato vigente en código es 0.4.0 (especificación OpenAPI 3.0.3). Caddy sirve el archivo versionado y `checkshared` permite compararlo desde la red consumidora. Se mantiene el Bearer opaco por aplicación con un vencimiento RFC3339 configurable para `gym`. El gimnasio informó que implementó su lado del intercambio. Falta verificar el entorno HTTPS y ejecutar la prueba bilateral. [Guía de integración](../contracts/INTEGRACION_GIMNASIO.md)
@@ -29,9 +31,9 @@ No se agregan tarifas, facturación, asistencia inferida ni operaciones del prov
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D8: contrato propio |
-| Versión documental | 0.3 |
-| Fecha | 14 de octubre de 2026 |
-| Estado | API propia implementada provisionalmente; acuerdo externo pendiente |
+| Versión documental | 0.4 |
+| Fecha | 9 de diciembre de 2026 (estado vigente y versionado); decisión original del 14 de octubre de 2026 |
+| Estado | Contrato 0.5.0 implementado y publicado en Azure; aceptación desde el backend del gimnasio pendiente; política de versionado no acordada |
 | Reemplaza | [ADR-008](ADR-008-contrato-propio.md) para la integración entre grupos |
 
 ## 1. Contexto
@@ -85,3 +87,33 @@ El alcance de membresías/costos y turnos continúa sin implementar ni acordar c
 ## Complemento: consulta de estado laboral
 
 Para evitar inferir bajas de un recorrido paginado se agrega `GET /v1/employees/{id}/status`, limitado a identidad y estado laboral, con acceso `gym`, `admin` y `service`. No concede acceso administrativo ni cancela membresías, y es compatible con ADR-018: solo concierne a empleados registrados, activos o inactivos. El contrato propio pasa a 0.4.0 como extensión compatible de lista y evidencia. Se prefirió esta consulta acotada a exponer la administración completa o a exigir eventos externos no acordados. Es una propuesta de Car Cruds: [ACUERDO-GIMNASIO](../ACUERDO-GIMNASIO.md) registra lo que falta confirmar con el gimnasio.
+
+## Versionado del contrato — 9 de diciembre de 2026
+
+### Práctica observada
+
+La siguiente secuencia se reconstruye desde este registro, [ADR-018](ADR-018-empleados-sin-candidatos.md) y el historial de Git de `docs/contracts/employees-openapi.json`. Describe lo que se hizo; no constituye una política acordada.
+
+| Versión | Cambio | Tipo |
+| --- | --- | --- |
+| 0.1.0 | Lista mínima de empleados activos y administración propia, que incluía candidatos (14/10) | Inicial |
+| 0.2.0 | Recepción de evidencia de membresías e informe (22/10) | Aditivo |
+| 0.3.0 | Retirada de candidatos ([ADR-018](ADR-018-empleados-sin-candidatos.md)) | Incompatible para consumidores administrativos; sin efecto para el gimnasio |
+| 0.4.0 | `GET /v1/employees/{id}/status` | Aditivo |
+| 0.5.0 | `GET /v1/employees/{id}/membership-evidence`, solo `admin` (commit `bcc4aac`, 10/11) | Aditivo |
+
+- La versión se declara en `info.version` del OpenAPI y en la documentación. La CI valida contratos y ejemplos ([workflow del backend](../../.github/workflows/ci.yml)).
+- Todos los cambios, aditivos o incompatibles, incrementaron la versión menor dentro de `0.x`. No hubo período de convivencia ni aviso de obsolescencia.
+- El 22/10 el número 0.2.0 se usó para el alta saliente al gimnasio ([registro retirado](ADR-018-alta-gimnasio.md)). Se revirtió el mismo día y luego se reutilizó para la evidencia de membresías.
+- Las operaciones que usa el gimnasio (lista, estado y envío de evidencia) no cambiaron de forma desde que se publicaron.
+
+### Política propuesta, pendiente de acuerdo con el equipo y el gimnasio
+
+Se propone, **sin que esté acordada ni aplicada**:
+
+1. Publicar 1.0.0 cuando el gimnasio acepte el contrato desde su backend.
+2. Desde 1.0.0, los cambios aditivos incrementan la versión menor y los incompatibles la mayor, con una ruta o versión anterior disponible durante un período acordado.
+3. No reutilizar un número ya publicado.
+4. Registrar cada versión con fecha en este ADR.
+
+Hasta su acuerdo, rige la práctica observada.

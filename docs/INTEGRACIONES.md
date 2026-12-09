@@ -1,5 +1,7 @@
 # Integraciones de personal — Car Cruds
 
+> **Decisión vigente del consumo — 09/12/2026:** el consumo del hospital se rige por [ADR-019](adr/ADR-019-consumo-turnos-socios.md): envío, idempotencia, recuperación y elegibilidad. [ADR-024](adr/ADR-024-consumo-turnos-ampliado.md) lo reemplaza parcialmente y agrega el catálogo de médicos (`/doctors`), la facturación (`/usage`, EXT-16), el rechazo `422 OUTSIDE_SCHEDULE` y el contrato administrativo clínico 0.4.0. La «revisión vigente» del 23/10 y el estado del 08/11 conservan su fecha. EXT-07, EXT-10, EXT-12 y EXT-16 reflejan el acceso real desde el 10/11/2026. Del lado del gimnasio, el contrato vigente es 0.5.0: agrega una lectura solo para `admin` y no cambia lo que consume el gimnasio.
+
 > **Gimnasio — 10/11/2026:** el equipo de Pablo informó que implementó la consulta, la vinculación y el envío mensual. La [guía de integración](contracts/INTEGRACION_GIMNASIO.md) reúne la publicación de 0.4.0, la entrega privada del token con vencimiento y los pasos de la prueba conjunta.
 
 > **Propuesta de bajas — gimnasio:** `GET /v1/employees/{id}/status` (contrato 0.4.0) permite comprobar la baja de un empleado ya vinculado sin cancelar membresías; es propuesta propia, ver [ACUERDO-GIMNASIO](ACUERDO-GIMNASIO.md). Su aceptación sigue en EXT-01 y EXT-03.
@@ -16,8 +18,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 0.3 |
-| Fecha de revisión | 8 de noviembre de 2026 |
+| Versión | 0.4 |
+| Fecha de revisión | 9 de diciembre de 2026 (referencia a ADR-024); revisión de contenido del 8 de noviembre de 2026 |
 | Estado | Componentes propios integrados y verificados localmente; acuerdos operativos pendientes |
 | Responsable funcional | Servicio Empleados |
 

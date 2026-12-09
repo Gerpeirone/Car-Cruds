@@ -1,16 +1,16 @@
 # Servicio Empleados
 
-La [referencia de endpoints y Swagger](../../docs/API.md) reúne administración de empleados, evidencia e informes del gimnasio y las seis operaciones de integración clínica, con permisos, ejemplos y errores.
+La [referencia de endpoints y Swagger](../../docs/API.md) reúne administración de empleados, evidencia e informes del gimnasio y las ocho operaciones de integración clínica, con permisos, ejemplos y errores.
 
 | Campo | Valor |
 | --- | --- |
-| Fecha de alcance | 23 de octubre de 2026 |
+| Fecha de alcance | 23 de octubre de 2026; referencias actualizadas el 9 de diciembre de 2026 |
 | Estado | Lista, estado laboral, recepción e informes implementados con PostgreSQL; aceptación y acceso externos pendientes |
 | Entrada ejecutable | [cmd/employees](../../cmd/employees/main.go) |
-| Contrato de personal y gimnasio | [OpenAPI 3.0.3](../../docs/contracts/employees-openapi.json), versión 0.4.0; lista y evidencia compatibles con 0.3.0 |
-| Contrato administrativo de turnos | [OpenAPI 3.0.3](../../docs/contracts/clinic-integration-openapi.json), versión 0.3.0 |
+| Contrato de personal y gimnasio | [OpenAPI 3.0.3](../../docs/contracts/employees-openapi.json), versión 0.5.0; lista y evidencia compatibles con 0.3.0. Versionado: práctica observada y política propuesta en [ADR-017](../../docs/adr/ADR-017-contrato-empleados.md#versionado-del-contrato--9-de-diciembre-de-2026) |
+| Contrato administrativo de turnos | [OpenAPI 3.0.3](../../docs/contracts/clinic-integration-openapi.json), versión 0.4.0 (agrega catálogo de médicos y facturación) |
 | Acuerdo con el consumidor | Pendiente; población activa y operaciones son decisiones propias provisionales |
-| Decisiones vigentes | [ADR-018 — Alcance de Empleados](../../docs/adr/ADR-018-empleados-sin-candidatos.md) y [ADR-019 — Turnos para socios](../../docs/adr/ADR-019-consumo-turnos-socios.md) |
+| Decisiones vigentes | [ADR-018 — Alcance de Empleados](../../docs/adr/ADR-018-empleados-sin-candidatos.md) y [ADR-019 — Turnos para socios](../../docs/adr/ADR-019-consumo-turnos-socios.md), reemplazado parcialmente por [ADR-024 — Consumo ampliado](../../docs/adr/ADR-024-consumo-turnos-ampliado.md) |
 
 Empleados administra el registro laboral de la concesionaria, la evidencia de membresías del gimnasio y el seguimiento administrativo de turnos médicos. El dominio comprende exclusivamente personal registrado. La lista compartida con el gimnasio mantiene exclusivamente `employeeId` y `displayName` de empleados activos, sin cambios en su formato ni en el intercambio de membresías. La consulta puntual `/status` permite además verificar el estado laboral de empleados registrados, incluidos inactivos. Ninguna de las dos expone clientes, credenciales, costos ni información clínica, y el alta administrativa es explícita.
 
@@ -20,7 +20,7 @@ Empleados administra el registro laboral de la concesionaria, la evidencia de me
 - `application/`: casos de uso y puertos de repositorio, clínica y evidencia de membresías.
 - `adapters/httpapi/`: autorización por operación, entrada JSON y proyecciones de respuesta.
 - `adapters/postgres/`: persistencia propia, migraciones SQL embebidas y datos ficticios optativos.
-- `adapters/clinic/`: cliente HTTP de Turnos para socios 1.0.0, revisión `c0b65f4`; autenticación, clave idempotente, errores operativos y consultas de evidencia.
+- `adapters/clinic/`: cliente HTTP de Turnos para socios 1.0.0, revisión `c0b65f4`, más el rechazo `OUTSIDE_SCHEDULE` del `main` del proveedor (`73e9e28`). Incluye autenticación, clave idempotente, errores operativos, consultas de evidencia, catálogo y facturación (puerto `ClinicDirectory`) y un log `clinic.call` por llamada.
 - `cmd/employees/`: ensamblado por inyección explícita y servidor de la plataforma compartida.
 
 El servicio conserva base y credenciales PostgreSQL propias; no consulta bases ajenas. Sus datos activos incluyen `employees`, evidencia de membresías, vínculos de pacientes, intenciones de turno e historia. La migración de inicio usa una transacción, registro de versión y bloqueo para coordinar arranques concurrentes.
@@ -31,7 +31,7 @@ Los nombres administrativos admiten de 1 a 150 caracteres Unicode, se normalizan
 
 ## Operaciones y permisos
 
-Las operaciones usan autenticación Bearer de aplicación. El rol procede del middleware; un encabezado del consumidor no concede privilegios.
+El rol procede del middleware: una cuenta personal con JWT ([ADR-022](../../docs/adr/ADR-022-autenticacion-jwt.md)) o una credencial Bearer de aplicación, como `gym` o `service`. Un encabezado del consumidor no concede privilegios.
 
 | Ruta | Métodos | Roles y comportamiento |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ Las operaciones usan autenticación Bearer de aplicación. El rol procede del mi
 | `/v1/admin/employees` | GET | `admin`: lista con activos e inactivos |
 | `/v1/employees/{id}` | GET / PUT / DELETE | `admin`: consulta, reemplazo y baja lógica |
 | `/v1/employees/membership-evidence` | POST | `gym`: comunicar evidencia de membresía, uso y gastos |
+| `/v1/employees/{id}/membership-evidence` | GET | `admin`: versiones recibidas de la evidencia (contrato 0.5.0) |
 | `/v1/employees/reports/memberships` | GET | `admin`, `service`: informe por período y moneda |
 | `/v1/employees/clinic/patient-links` | POST | `admin`: vínculo explícito con paciente verificado |
 | `/v1/employees/clinic/requests` | POST | `admin`: registrar intención durable |
@@ -48,6 +49,8 @@ Las operaciones usan autenticación Bearer de aplicación. El rol procede del mi
 | `/v1/employees/clinic/requests/{requestId}/submit` | POST | `admin`: envío o recuperación explícita de la misma intención, con espera durable |
 | `/v1/employees/clinic/requests/{requestId}/refresh` | POST | `admin`: consultar o conciliar evidencia del hospital |
 | `/v1/employees/reports/clinic` | GET | `admin`, `service`: informe de empleados |
+| `/v1/employees/clinic/doctors` | GET | `admin`: catálogo de médicos del hospital; no modifica solicitudes ([ADR-024](../../docs/adr/ADR-024-consumo-turnos-ampliado.md)) |
+| `/v1/employees/clinic/usage` | GET | `admin`, `service`: facturación mensual informada por el hospital, `period=AAAA-MM` ([ADR-024](../../docs/adr/ADR-024-consumo-turnos-ampliado.md)) |
 | `/v1/employees/integrations` | GET | `admin`, `service`: estado general `503 NOT_CONFIGURED`, sin acreditar aceptación externa |
 
 El middleware conserva el rechazo `401` de solicitudes sin autenticación. El rol `client` no accede a personal. El gimnasio lista empleados, consulta el estado laboral puntual y escribe evidencia mediante su entrada autorizada; no administra empleados ni consulta detalles administrativos o clínicos. El ID no se reasigna al modificar, desactivar o reactivar; la baja es lógica y su consulta `/status` no cancela una membresía.

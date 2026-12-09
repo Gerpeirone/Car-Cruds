@@ -81,4 +81,6 @@ Material en `clases.zip`: `teoria/07-resiliencia.md`, `teoria/03-cache.md`, `teo
 | --- | --- | --- |
 | 0.2 | 10 de octubre de 2026 | Primera propuesta de protección y degradación por dependencia |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
+| — | 23 de octubre de 2026 | Nota del complemento clínico de [ADR-019](ADR-019-consumo-turnos-socios.md), sin cambio de versión |
+| — | 9 de noviembre de 2026 | Nota del circuit breaker de caché de Flota (`breaker.go`: cinco fallas consecutivas, apertura de 2 s, una sonda), sin cambio de versión; registrada en este historial el 9 de diciembre de 2026 |
 | 0.4 | 7 de diciembre de 2026 | Conservación justificada del cupo de lectura de Flota y estado actualizado |
