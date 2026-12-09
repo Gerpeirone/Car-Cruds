@@ -5,9 +5,9 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D6: búsqueda |
-| Versión documental | 0.4 |
-| Fecha | 9 de noviembre de 2026 |
-| Estado | Índice operativo; frescura normal medida en CI; reconstrucción avanzada pendiente |
+| Versión documental | 0.5 |
+| Fecha | 9 de diciembre de 2026 (registro de la medición bajo carga del 7 de diciembre) |
+| Estado | Índice operativo; frescura medida en CI y bajo carga en laboratorio (máximo 1,32 s); reconstrucción con índice sombra pendiente |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
 ## 1. Contexto
@@ -50,6 +50,10 @@ El [trabajo Compose de CI](https://github.com/Gerpeirone/Car-Cruds/actions/runs/
 
 El [ensayo de carga sostenida](../ENSAYO-CARGA-SOSTENIDA.md) mantiene tráfico de búsqueda durante treinta segundos y exige que el recorrido completo de alta, actualización y baja termine mientras esa carga sigue activa. La CI ejecutará esta comprobación con dependencias reales; sus resultados se registrarán después de la primera ejecución satisfactoria, sin anticipar cumplimiento.
 
+## Medición bajo carga — 7 de diciembre de 2026
+
+El procedimiento sostenido anterior sigue sin una ejecución completa registrada ([ENSAYO-CARGA-SOSTENIDA](../ENSAYO-CARGA-SOSTENIDA.md)). La [auditoría final](../AUDITORIA-FINAL.md) midió la frescura bajo carga con otro procedimiento, en el entorno aislado: dos corridas, 16 vehículos modificados en paralelo y 32 lectores concurrentes. Las 96 transiciones (alta, modificación y baja) fueron visibles antes de 5 s, medidas desde antes de cada escritura HTTP. Valores p50: alta 1244–1269 ms, modificación 1239–1256 ms y baja 1160–1241 ms. Máximo: 1324,7 ms. Las 8997 lecturas de fondo no tuvieron errores ([corrida 1](../evidence/auditoria-final-2026-12-07/aislado-frescura-carga-1.json), [corrida 2](../evidence/auditoria-final-2026-12-07/aislado-frescura-carga-2.json)). El resultado cumple el objetivo de 5 s en laboratorio. No mide la recuperación del broker ni una reconstrucción, y no hay una métrica continua de retraso con alerta ([D11](ADR-011-observabilidad.md)).
+
 ## 5. Referencias e historial
 
 Material en `clases.zip`: `teoria/05-motores-de-busqueda.md` y `practica/clase-5-solr.md`. [D3](ADR-015-persistencia-v2.md), [D5](ADR-016-comunicacion-v2.md).
@@ -59,3 +63,4 @@ Material en `clases.zip`: `teoria/05-motores-de-busqueda.md` y `practica/clase-5
 | 0.2 | 10 de octubre de 2026 | Primera propuesta de búsqueda y actualización del índice |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
 | 0.4 | 9 de noviembre de 2026 | Método y primera medición de frescura desde la escritura en CI |
+| 0.5 | 9 de diciembre de 2026 | Registro de la medición bajo carga del 7 de diciembre (máximo 1,32 s) y distinción respecto del ensayo sostenido sin ejecutar |

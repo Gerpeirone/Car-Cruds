@@ -6,9 +6,9 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.1 |
-| Fecha | 14 de octubre de 2026 |
-| Estado | Ensayo local realizado; acciones de mejora pendientes |
+| Versión documental | 0.2 |
+| Fecha | 14 de octubre de 2026 (ensayo); estado de las acciones revisado el 7 de diciembre de 2026 |
+| Estado | Ensayo local realizado. Acciones de mejora: circuit breaker de caché, colector, tablero, alertas y reproceso del historial implementados; caída del LB y de MongoDB y ensayo conjunto con proveedores externos pendientes (sección 5) |
 | Alcance | Componentes propios de Car Cruds |
 | Registro | [resilience.json](evidence/resilience.json), ejecución `ca07eded8eb2453398497e068a20c117` |
 

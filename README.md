@@ -16,10 +16,10 @@ Universidad Católica de Córdoba · Facultad de Ingeniería
 
 | Campo | Valor |
 | --- | --- |
-| Versión documental | 0.5 |
-| Fecha de revisión | 11 de noviembre de 2026 |
-| Estado | `main` `309a443` desplegado en Azure y con CI aprobada; aceptación desde el backend de Gimnasio pendiente |
-| Hito | Presentación grupal (entrega 3) — 11 o 13 de noviembre de 2026 |
+| Versión documental | 0.6 |
+| Fecha de revisión | 9 de diciembre de 2026 |
+| Estado | Rama `feature/auth-security-improvements` auditada; `main` `309a443` desplegado en Azure; integración en `main`, actualización de Azure y aceptación desde el backend de Gimnasio pendientes |
+| Hito | Defensa individual (examen final); antes, presentación grupal del 11 o 13 de noviembre de 2026 |
 | URL pública | <https://57-156-56-201.sslip.io> |
 | Equipo | Alterman, Ivo · Peirone, German · Grbavac, Darko |
 | Repositorio | [Gerpeirone/Car-Cruds](https://github.com/Gerpeirone/Car-Cruds) |
@@ -28,9 +28,19 @@ Universidad Católica de Córdoba · Facultad de Ingeniería
 
 Car Cruds administra el alquiler de autos de una concesionaria: catálogo, búsqueda, disponibilidad, reserva, retiro y devolución. Alquileres controla la agenda, congela el precio acordado y evita asignaciones superpuestas. Un vehículo todavía no devuelto impide otro retiro, incluso después del fin planificado.
 
+**Objetivo:** que dos clientes nunca obtengan el mismo auto en períodos superpuestos y que un reintento no duplique ni pierda una reserva, aun con varias instancias y fallas parciales.
+
+**Flujo principal**
+
+1. El cliente se registra o inicia sesión en la interfaz web. El gateway verifica el JWT.
+2. Busca vehículos en Solr, con filtros, orden por tarifa y paginación, y abre la ficha, que Flota sirve desde Redis o MongoDB.
+3. Consulta la disponibilidad del período en Alquileres.
+4. Reserva con una clave de idempotencia. Alquileres valida al cliente activo en Clientes y la tarifa autoritativa en Flota, a través del balanceador. Luego inserta agenda, reserva y respuesta en una transacción PostgreSQL protegida por exclusión de rangos ([D4](docs/adr/ADR-004-consistencia-concurrencia.md)).
+5. El operador registra el retiro y la devolución. La devolución publica `RentalCompleted.v1` mediante outbox, y Clientes actualiza el historial ([D5](docs/adr/ADR-016-comunicacion-v2.md)).
+
 La ampliación de entrega 2 incorpora Empleados y un balanceador explícito. El gimnasio del grupo de Pablo consume nuestra lista de empleados y aporta información de membresías y gastos. El hospital del grupo de Octi, denominado Clínica en el diseño, provee consultas y turnos. Empleados consume el contrato oficial del hospital: en Azure se verificaron las consultas, y un turno real reservado y confirmado el 10/11/2026 conserva su [evidencia](docs/evidence/hospital-live-2026-11-10.json). La evidencia de aceptación desde el backend del Gimnasio sigue pendiente.
 
-Empleados administra exclusivamente personal registrado, membresías y seguimiento administrativo de turnos. Solo empleados activos pueden iniciar vinculaciones, intenciones y envíos que puedan crear turnos; la baja preserva historia y seguimiento previo. [ADR-019](docs/adr/ADR-019-consumo-turnos-socios.md) adapta el flujo existente a Turnos para socios 1.0.0, sin incorporar nuevas funcionalidades de presentación final.
+Empleados administra exclusivamente personal registrado, membresías y seguimiento administrativo de turnos. Solo empleados activos pueden iniciar vinculaciones, intenciones y envíos que puedan crear turnos; la baja preserva historia y seguimiento previo. [ADR-019](docs/adr/ADR-019-consumo-turnos-socios.md) adapta el flujo existente a Turnos para socios 1.0.0. [ADR-024](docs/adr/ADR-024-consumo-turnos-ampliado.md) incorpora después el catálogo de médicos, la facturación y el rechazo `OUTSIDE_SCHEDULE`.
 
 La [revisión del 8 de noviembre](docs/REVISION-E2-2026-11-08.md) y [PENDIENTES-E2](docs/PENDIENTES-E2.md) conservan el estado histórico de la entrega 2, incluida la falla de CI de `19c4e06`, resuelta después con MongoDB 7.0 en el runner.
 
@@ -47,6 +57,19 @@ La [revisión del 8 de noviembre](docs/REVISION-E2-2026-11-08.md) y [PENDIENTES-
 | Interfaz web | Frontend del alquiler (F3-01), panel del operador (F3-02) y Personal, Hospital y Gimnasio (F3-03) en [`frontend/`](frontend/README.md). Incluye registro y sesión de clientes para el catálogo, y **Mis alquileres**. Publicada en Azure por Caddy |
 | Integraciones externas | Gimnasio: lista, estado y recepción de evidencia publicados; la aceptación desde su backend está pendiente. Hospital: solicitud y seguimiento de turnos desde Empleados, con intención durable e informe; consultas verificadas en Azure |
 | Mock de entrega 1 | Conservado en un módulo independiente; no representa la API real completa |
+
+### Tecnologías
+
+| Ámbito | Tecnología y versión fijada |
+| --- | --- |
+| Servicios, gateway e indexador | Go 1.26.1 (imagen `golang:1.26.1-alpine`), biblioteca estándar `net/http` |
+| Almacenamiento | PostgreSQL 17 (Clientes, Alquileres, Empleados) y MongoDB 8 (Flota; 7.0 solo en CI) |
+| Caché, mensajería y búsqueda | Redis 7 (64 MB, `volatile-lru`), RabbitMQ 4 y Apache Solr 9 |
+| Balanceo y entrada | NGINX 1.30.5 interno para Flota; Caddy 2.10.2 con HTTPS en Azure |
+| Observabilidad | OpenTelemetry → Jaeger 2.22.0, Prometheus 3.5.0 y Grafana 12.1.1; logs JSON con `log/slog` |
+| Interfaz | React 19 con TypeScript, Vite y React Router; servida por NGINX |
+| Autenticación | JWT Ed25519 y Argon2id ([ADR-022](docs/adr/ADR-022-autenticacion-jwt.md)) |
+| Ejecución | Docker Compose; imágenes fijadas por digest |
 
 El conjunto propio se ejecuta con Docker Compose, tanto en local como en Azure. Las pruebas reales, el recorrido HTTP, la persistencia tras reinicio y una traza distribuida están registrados en [el estado de implementación](docs/ESTADO-IMPLEMENTACION.md). [ENTREGA-2.md](docs/ENTREGA-2.md) conserva la cobertura de la entrega 2.
 
@@ -95,9 +118,29 @@ El comando genera un .env privado con credenciales aleatorias si todavía no exi
 
 Grafana usa el usuario admin y GRAFANA_ADMIN_PASSWORD del .env local. Se aprovisionan automáticamente la fuente Prometheus y el tablero «Car Cruds · Operación». Prometheus consulta los siete procesos instrumentados con el token interno, que no se entrega al navegador. Las bases y los componentes de soporte se publican solo en loopback.
 
+| Observabilidad | Qué mostrar en la defensa |
+| --- | --- |
+| Grafana, tablero «Car Cruds · Operación» | Servicios respondiendo, latencia p95 y 5xx por servicio, caché y lecturas a MongoDB, breaker de Redis, historial y cola de fallidos, solicitudes y disponibilidad por réplica de Flota, alertas activas |
+| Prometheus, [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts) | Nueve reglas, con objetivos y umbrales en [D11](docs/adr/ADR-011-observabilidad.md); sin canal de notificación saliente |
+| Jaeger | Traza de una reserva: gateway → Alquileres → Clientes y Flota. El balanceador propaga el contexto, pero no genera spans propios. El contexto no se propaga por RabbitMQ; los eventos se vinculan por `eventId` |
+| Logs | JSON por contenedor (`docker compose logs <servicio>`), con `request_id`, instancia y `trace_id` |
+
+En Azure solo Jaeger está en ejecución, accesible por túnel SSH. Prometheus y Grafana no están habilitados allí ([DESPLIEGUE](docs/DESPLIEGUE.md)).
+
 Abrir el frontend, elegir Crear cuenta y registrarse en /registro. El alta inicia sesión como CUSTOMER; /iniciar-sesion permite volver a ingresar. Los roles ADMIN y EMPLOYEE usan la misma sesión para /operador. No existen contraseñas administrativas predeterminadas ni acceso público mediante tokens. La asignación administrativa inicial y la gestión posterior de roles se explican en [seguridad y autenticación](docs/SEGURIDAD-AUTENTICACION.md); la [guía del frontend](frontend/README.md) detalla los permisos.
 
 localup reutiliza devsetup, que ya genera GRAFANA_ADMIN_PASSWORD, las claves JWT y las credenciales de infraestructura. Conserva un .env existente y no rota secretos ni borra datos. Un entorno anterior debe tener las variables requeridas de [.env.example](.env.example); las claves JWT faltantes se agregan con go run ./cmd/devsetup -add-jwt. No reemplazar credenciales de bases ya inicializadas.
+
+**Variables de entorno.** `devsetup` genera todas las obligatorias; no hace falta escribirlas a mano. Los valores reales permanecen en `.env`, fuera de Git.
+
+| Grupo | Variables | Obligatoria |
+| --- | --- | --- |
+| Credenciales de almacenes | `POSTGRES_PASSWORD`, `CUSTOMERS_DB_PASSWORD`, `RENTALS_DB_PASSWORD`, `EMPLOYEES_DB_PASSWORD`, `MONGO_ROOT_PASSWORD`, `MONGO_FLEET_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_PASSWORD` | Sí |
+| Identidad | `JWT_PUBLIC_KEY`; `JWT_SIGNING_SEED`, la clave privada, solo en Clientes; `AUTH_ADMIN_TOKEN`, `AUTH_CLIENT_TOKEN`, `AUTH_GYM_TOKEN`, `AUTH_SERVICE_TOKEN` para integraciones | Sí |
+| Observabilidad | `GRAFANA_ADMIN_PASSWORD` | Sí, con `compose.observability.yaml` |
+| Hospital | `CLINIC_BASE_URL` (terminada en `/v1`), `CLINIC_API_KEY`, `CLINIC_TIMEOUT` (2 s por defecto) | No; sin URL el envío queda deshabilitado |
+| Ajustes | `APP_PORT`, `WEB_PORT`, `GRAFANA_PORT`, `PROMETHEUS_PORT`, `JAEGER_PORT`, `GATEWAY_MAX_IN_FLIGHT` (64), `JWT_ACCESS_TTL` (15 min), `CUSTOMER_SESSION_TTL` (12 h), `AUTH_GYM_TOKEN_EXPIRES_AT`, `HISTORY_RETRY_DELAYS` (por defecto 5 s a 5 min), `SEED_DEMO` | No |
+| Solo VM pública | `PUBLIC_HOST` | Sí, con `compose.deploy.yaml` |
 
 El proyecto predeterminado es car-cruds. Para una instancia existente conservar su nombre, archivos adicionales y puertos; por ejemplo, go run ./cmd/localup -project nombre-existente -override ruta/al/override.yaml. No cambiar de nombre de proyecto si se pretende reutilizar sus volúmenes. Se puede repetir -override para conservar varios archivos adicionales. Los puertos publicados en el .env se ajustan con APP_PORT, WEB_PORT, GRAFANA_PORT, PROMETHEUS_PORT y JAEGER_PORT; para los otros puertos se puede proporcionar un override. La reproducción aislada y los resultados están en [PUESTA-EN-MARCHA](docs/PUESTA-EN-MARCHA.md).
 
@@ -167,7 +210,7 @@ Para presentar y reproducir el sistema, consultar [Arquitectura](docs/ARCHITECTU
 | [BACKLOG.md](docs/BACKLOG.md) | 9 épicas; identificadores HU-01 a HU-28 conservados, HU-10 retirada |
 | [REQUERIMIENTOS.md](docs/REQUERIMIENTOS.md) | Identificadores RF-01 a RF-22 y 12 RNF; RF-10 retirado |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Servicios, estilos, datos y comunicaciones |
-| [Índice ADR](docs/adr/README.md) | D1 a D13, decisiones actuales e historial |
+| [Índice ADR](docs/adr/README.md) | D1 a D13, decisiones vigentes (ADR-024 para D9), reemplazadas y retiradas |
 | [ESTADO-IMPLEMENTACION.md](docs/ESTADO-IMPLEMENTACION.md) | Código disponible, pruebas y límites de la evidencia |
 | [EVIDENCIA-E2.md](docs/EVIDENCIA-E2.md) y [POSTMORTEM.md](docs/POSTMORTEM.md) | Informes, reproducción y fallas controladas |
 | [CUMPLIMIENTO-ENUNCIADO.md](docs/CUMPLIMIENTO-ENUNCIADO.md) y [GUIA-DEFENSA.md](docs/GUIA-DEFENSA.md) | Matriz final contra el enunciado oficial (07/12/2026) y procedimiento reproducible de la defensa individual |
@@ -175,7 +218,7 @@ Para presentar y reproducir el sistema, consultar [Arquitectura](docs/ARCHITECTU
 | [ENTREGA-3.md](docs/ENTREGA-3.md) y [GUION-PRESENTACION.md](docs/GUION-PRESENTACION.md) | Matriz del enunciado para la presentación grupal y guion de defensa |
 | [DESPLIEGUE.md](docs/DESPLIEGUE.md) | Despliegue en Azure, verificación, actualización y vuelta atrás |
 | [ENTREGA-2.md](docs/ENTREGA-2.md) | Matriz de cumplimiento para el 23 de octubre |
-| [INTEGRACIONES.md](docs/INTEGRACIONES.md) | Acuerdos externos EXT-01 a EXT-15 |
+| [INTEGRACIONES.md](docs/INTEGRACIONES.md) | Acuerdos externos EXT-01 a EXT-16 |
 | [Contratos](docs/contracts/README.md) | API propias actuales y artefactos históricos |
 | [Referencia de endpoints y Swagger](docs/API.md) | Operaciones HTTP: permisos, entradas, respuestas, errores, ejemplos y visor local |
 | [ENTREGA-1.md](docs/ENTREGA-1.md) | Evidencia histórica de la primera entrega |
@@ -196,11 +239,13 @@ docs/            Especificación, ADR, contratos y evidencia
 
 Los cambios se presentan en ramas de trabajo y mediante pull request. Su integración en `main` requiere aprobación del equipo. Los archivos de entorno, temporales, ejecutables y logs permanecen fuera de Git.
 
-## Alcance externo pendiente
+## Integraciones externas
+
+**Pendiente:** aceptación desde el backend del Gimnasio, aceptación formal del Hospital, ensayo conjunto de caída del proveedor, pacientes reales y condiciones económicas.
 
 El informe propio `GET /v1/employees/reports/memberships?period=2026-10` distingue afiliación, uso, costo por membresía, gastos por empleado y totales por período/moneda; solo administración y servicio pueden consultarlo. Una respuesta faltante no significa “no uso” ni costo cero.
 
-La [comunicación con el hospital de Octi](docs/COMUNICACION-HOSPITAL.md) mantiene vínculo, intención durable, solicitud y consulta por el contrato oficial Turnos para socios 1.0.0 fijado a `c0b65f4`. `GET /v1/employees/reports/clinic` muestra la última intención por empleado. Configurar `CLINIC_BASE_URL` terminada en `/v1` y `CLINIC_API_KEY` fuera de Git; sin URL el envío permanece deshabilitado. Un timeout conserva estado desconocido y permite recuperación explícita con la misma clave/datos, tras la espera durable. Solicitudes antiguas enviadas sin procedencia idempotente nunca se reenvían como POST. En Azure la integración está configurada y sus consultas se verificaron. Pacientes reales, condiciones económicas y aceptación formal siguen pendientes.
+La [comunicación con el hospital de Octi](docs/COMUNICACION-HOSPITAL.md) mantiene vínculo, intención durable, solicitud y consulta por el contrato oficial Turnos para socios 1.0.0 fijado a `c0b65f4`. `GET /v1/employees/reports/clinic` muestra la última intención por empleado. Configurar `CLINIC_BASE_URL` terminada en `/v1` y `CLINIC_API_KEY` fuera de Git; sin URL el envío permanece deshabilitado. Un timeout conserva estado desconocido y permite recuperación explícita con la misma clave/datos, tras la espera durable. Solicitudes antiguas enviadas sin procedencia idempotente nunca se reenvían como POST. Empleados también lee el catálogo de médicos y la facturación del hospital (`GET /v1/employees/clinic/doctors` y `/usage`). Trata `422 OUTSIDE_SCHEDULE` como rechazo definitivo ([ADR-024](docs/adr/ADR-024-consumo-turnos-ampliado.md)). La prueba de contrato (`integration/cliniccontract`) se ejecuta en CI contra el código del proveedor fijado en `c0b65f4`. En Azure la integración está configurada y sus consultas se verificaron. Pacientes reales, condiciones económicas y aceptación formal siguen pendientes.
 
 Estas funciones corresponden a RN-15 a RN-22, RF-13 a RF-17/RF-19 y HU-13 a HU-17/HU-23. No se han implementado endpoints de otros grupos ni se han asignado tarifas o resultados médicos. La lista propia y los puertos permiten avanzar sin presentar acuerdos inexistentes.
 

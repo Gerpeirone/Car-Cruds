@@ -1,5 +1,7 @@
 # ADR-019 — Consumo de Turnos para socios
 
+> **Reemplazo parcial — 09/12/2026:** [ADR-024](ADR-024-consumo-turnos-ampliado.md) reemplaza el alcance de operaciones de la sección 2 («consumir exclusivamente» `POST`/`GET` de turnos), la alternativa diferida de la sección 3 (catálogo de médicos, consumos/facturación, frontend y despliegue), la tabla de rechazos (agrega `422 OUTSIDE_SCHEDULE`) y la versión del contrato administrativo clínico (0.4.0 en lugar de 0.3.0). El resto de esta decisión sigue vigente. Los pendientes de la nota siguiente quedaron resueltos después: la CI usa MongoDB 7.0 ([compose.ci.yaml](../../compose.ci.yaml)), Azure se configuró con URL y clave privada, y el 10/11/2026 se registró un turno real ([evidencia](../evidence/hospital-live-2026-11-10.json)). La aceptación conjunta y el ensayo de caída siguen pendientes.
+
 > **Verificación posterior — 08/11/2026:** implementación integrada en `main` mediante PR #5. La suite real propia y la prueba del contrato contra el gateway original `c0b65f4` aprobaron localmente con detector de carreras; [revisión y límites](../REVISION-E2-2026-11-08.md). Los resultados del 23 de octubre conservan su fecha. La CI actual falla al arrancar MongoDB; URL, clave y aceptación conjunta siguen pendientes.
 
 | Campo | Valor |
@@ -9,6 +11,7 @@
 | Fecha | 23 de octubre de 2026 |
 | Estado | Integrado en main; dependencias reales y contrato aislado verificados localmente; CI actual y operación conjunta pendientes |
 | Sustituye | [ADR-009](ADR-009-consumo-clinica.md) en el consumo de Turnos |
+| Reemplazado parcialmente por | [ADR-024](ADR-024-consumo-turnos-ampliado.md), 9 de diciembre de 2026 (operaciones consumidas, rechazos y versión del contrato administrativo) |
 | Conserva | [ADR-018](ADR-018-empleados-sin-candidatos.md): empleados, conservación histórica y seguimiento de bajas |
 
 ## 1. Contexto y justificación

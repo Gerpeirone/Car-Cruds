@@ -7,9 +7,9 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D12: balanceo de carga |
-| Versión documental | 0.4 |
-| Fecha | 11 de noviembre de 2026 |
-| Estado | Distribución, retirada y recuperación verificadas localmente; resolución DNS dinámica en producción, verificada en la auditoría de Azure |
+| Versión documental | 0.5 |
+| Fecha | 9 de diciembre de 2026 (registro de los paneles de balanceo del 7 de diciembre) |
+| Estado | Distribución, retirada y recuperación verificadas localmente; distribución y disponibilidad por réplica visibles en Grafana (07/12, local); resolución DNS dinámica en producción, verificada en la auditoría de Azure |
 | Hito | Entrega 2 — 23 de octubre de 2026; corrección para la presentación grupal |
 
 ## 1. Contexto
@@ -104,3 +104,4 @@ Material en `clases.zip`: `teoria/06-gateway-lb-discovery.md` y `practica/clase-
 | 0.2 | 10 de octubre de 2026 | Primera propuesta de LB interno y dos réplicas de Flota |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
 | 0.4 | 11 de noviembre de 2026 | Resolución DNS dinámica del upstream y su verificación en laboratorio y Azure |
+| 0.5 | 9 de diciembre de 2026 | Registro de los paneles «Flota: solicitudes por réplica (balanceo)» y «Flota: réplicas disponibles» (07/12) y de la observación `SOURCE_BUSY` con `least_conn` no aplicado; la sección 5 conserva el plan de validación de su fecha |

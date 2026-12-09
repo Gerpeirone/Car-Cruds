@@ -1,5 +1,13 @@
 # ADR-016 — Comunicación entre servicios, revisión 2
 
+> **Cola de fallidos del indexador — 09/12/2026:** la sección 2 propone, para todos los consumidores, una cola de fallidos con responsable, alerta y reproceso controlado. La revisión del 7 de diciembre lo implementa solo para el historial de Clientes. El indexador de Flota mantiene otra política ([worker.go](../../services/fleet/worker.go)):
+>
+> - Un mensaje fuera de contrato, o de un vehículo inexistente en MongoDB, va directamente a `fleet.indexer.dlq` mediante `carcruds.dlx`.
+> - Una falla de lectura o de escritura en Solr se reintenta dentro del proceso hasta tres veces, con esperas de unos 200 y 400 ms más variación, y luego va a la misma cola.
+> - Esa cola no tiene alerta ni herramienta de reproceso. La recuperación prevista es reconstruir el índice desde MongoDB con `POST /v1/vehicles/reindex`, porque el indexador relee la fuente y no depende del contenido del mensaje.
+>
+> Este límite figura en [D11](ADR-011-observabilidad.md) y en [ARCHITECTURE §7](../ARCHITECTURE.md#7-mensajería-índice-y-caché). Las versiones vigentes de los contratos propios son Empleados 0.5.0 y administración clínica 0.4.0 ([ADR-024](ADR-024-consumo-turnos-ampliado.md)). Las notas siguientes conservan las versiones de su fecha. Las filas de Gimnasio de la sección 2 («por acordar») quedaron definidas en [ADR-017](ADR-017-contrato-empleados.md).
+
 > **Auditoría final — 07/12/2026:** tres reentregas del mismo evento y otro `eventId` para la misma devolución conservaron una sola entrada de historial y no afectaron la DLQ. La política de tres intentos seguida de DLQ carece de alerta y de reproceso: una demora transitoria de almacenamiento deja el historial sin escribir. Requiere decisión del equipo; ver [auditoría final](../AUDITORIA-FINAL.md). **Resuelto el mismo día** por la [revisión de reintentos diferidos](#revisión--7-de-diciembre-de-2026-reintentos-diferidos-del-historial), autorizada por el equipo.
 
 > **Complemento vigente — 23/10/2026:** [ADR-019](ADR-019-consumo-turnos-socios.md) actualiza el tramo HTTP clínico a Turnos para socios 1.0.0, con clave privada, idempotencia persistida y recuperación explícita. Las notas de migración pendiente siguientes pertenecen al corte anterior; el resto de la comunicación interna y los eventos se conserva.
@@ -9,8 +17,8 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D5: comunicación |
-| Versión documental | 0.4 |
-| Fecha | 7 de diciembre de 2026 (revisión de reintentos del historial) |
+| Versión documental | 0.5 |
+| Fecha | 9 de diciembre de 2026 (política del indexador); reintentos del historial del 7 de diciembre |
 | Estado | Comunicación propia implementada; acuerdos externos pendientes |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 | Sustituye | [ADR-005](ADR-005-comunicacion.md) |
@@ -106,6 +114,7 @@ Material en `clases.zip`: `teoria/04-comunicacion-asincrona.md`, `teoria/06-gate
 | 0.2 | 10 de octubre de 2026 | Actualiza integración administrativa, destino externo y ruta balanceada |
 | 0.3 | 14 de octubre de 2026 | Registra implementación propia, evidencia local y pendientes externos |
 | 0.4 | 7 de diciembre de 2026 | Reintentos diferidos del historial, cola de fallidos con motivo, alertas y reproceso |
+| 0.5 | 9 de diciembre de 2026 | Política vigente de la cola de fallidos del indexador, sin alerta ni reproceso, y versiones vigentes de los contratos propios |
 
 
 ## Revisión de alcance — 11 de octubre de 2026

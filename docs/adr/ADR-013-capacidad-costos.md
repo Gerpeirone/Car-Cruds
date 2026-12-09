@@ -5,9 +5,9 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D13: capacidad y costos |
-| Versión documental | 0.7 |
-| Fecha | 7 de diciembre de 2026 (resultados de la auditoría final y despliegue real en Azure) |
-| Estado | Límites medidos en laboratorio (admisión del gateway, dependencia de Alquileres y cupo de lectura de Flota); capacidad y costo en Azure sin medir |
+| Versión documental | 0.8 |
+| Fecha | 9 de diciembre de 2026 (datos requeridos para el costo de Azure); resultados de la auditoría final del 7 de diciembre |
+| Estado | Límites medidos en laboratorio (admisión del gateway, dependencia de Alquileres y cupo de lectura de Flota); capacidad y costo en Azure sin medir: los datos necesarios se enumeran en la revisión del 9 de diciembre |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
 ## 1. Contexto y decisión
@@ -115,6 +115,26 @@ Un simulador local, si se utiliza, se identificará como tal y no acreditará in
 
 **Costos: estimación anterior y despliegue real.** La sección 3 es una **estimación de AWS Lightsail** consultada el 14 de octubre de 2026 y sin contratación. Se conserva como antecedente. El despliegue real es una **VM de Azure** (`vm-carcruds`, Ubuntu 24.04) que ejecuta `main` `309a443` desde el 11 de noviembre ([DESPLIEGUE](../DESPLIEGUE.md)). Su SKU, región, vCPU, memoria y costo mensual no están registrados en el repositorio. Esta revisión no les asigna precio: el equipo debe leer el SKU en el portal y consultar la tarifa vigente en la calculadora de Azure, con fecha. Tampoco se midió capacidad en Azure. Las cifras de laboratorio de 22 CPU no se extrapolan a la VM.
 
+## Revisión — 9 de diciembre de 2026: información pendiente para el costo real
+
+**Aclaración sobre la sección 4.** El párrafo que posterga los resultados se refiere solo al [ensayo sostenido](../ENSAYO-CARGA-SOSTENIDA.md), que sigue sin una ejecución completa registrada. Los resultados de carga vigentes son los de la revisión del 7 de diciembre, obtenidos con `cmd/load` y otros procedimientos de la auditoría final.
+
+**Costo de Azure.** D13 exige una estimación de costos. La única estimación registrada es la de AWS Lightsail (sección 3), que corresponde a otra plataforma y a un despliegue que no se contrató. Para estimar el costo de la VM real se necesita la siguiente información verificable. No se registra ningún valor hasta obtenerla.
+
+| Dato | Fuente | Uso en la estimación |
+| --- | --- | --- |
+| Tamaño (SKU) de `vm-carcruds`, vCPU y memoria | Portal de Azure, propiedades de la VM | Precio por hora y comparación con los recursos del laboratorio |
+| Región | Portal de Azure | Las tarifas varían por región |
+| Modelo de facturación: pago por uso, instancia reservada, plan de ahorro o créditos de suscripción educativa | Suscripción y facturación | Precio efectivo; con créditos, consumo de crédito y no gasto |
+| Disco del sistema y discos de datos: tipo y tamaño | Portal de Azure, discos de la VM | Costo mensual de almacenamiento, que no se incluye en el precio de la VM |
+| IP pública: estática o dinámica, SKU | Portal de Azure, recurso de IP | Cargo mensual de la dirección |
+| Transferencia saliente mensual estimada o medida | Métricas de red de la VM | Cargo por egreso, si supera lo incluido |
+| Respaldos o snapshots, si existen | Portal de Azure | Almacenamiento adicional |
+| Horas encendida por mes | Operación del equipo | Costo real cuando la VM no está encendida todo el mes |
+| Fecha y fuente del precio: Calculadora de precios de Azure o Cost Management con el gasto real | Consulta del equipo | Trazabilidad del valor registrado |
+
+Con esos datos, la estimación debe incluir costo mensual total, fecha de consulta y exclusiones, como en la sección 3. Una medición de capacidad en la VM, si se realiza, debe registrarse separada de las cifras de laboratorio.
+
 ## 5. Referencias e historial
 
 [Enunciado](../../Enunciado%20TP%20Final.md), D13 y sección 6.3. Material en `clases.zip`: teoría 03, 05 y 06; práctica 07. [D7](ADR-007-cache.md), [D11](ADR-011-observabilidad.md) y [D12](ADR-012-balanceo-carga.md).
@@ -127,3 +147,4 @@ Un simulador local, si se utiliza, se identificará como tal y no acreditará in
 | 0.5 | 15 de octubre de 2026 | Validación remota fuera de la transacción, revalidación idempotente y pruebas de regresión |
 | 0.6 | 10 de noviembre de 2026 | Procedimiento automatizado para caché sostenida y frescura de Solr bajo carga |
 | 0.7 | 7 de diciembre de 2026 | Resultados de la auditoría final, límites medidos, alternativas y distinción entre la estimación de AWS y la VM real de Azure |
+| 0.8 | 9 de diciembre de 2026 | Aclaración sobre el ensayo sostenido y datos reales requeridos para estimar el costo de Azure |

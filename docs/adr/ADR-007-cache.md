@@ -2,24 +2,12 @@
 
 > **Auditoría final — 07/12/2026:** comparación por gateway de caché fría, caliente y deshabilitada (`REDIS_ADDR` vacío) con 200 fichas y concurrencia 8: la caché caliente redujo las lecturas de Flota a MongoDB de ~1494/s a 0 y aumentó el rendimiento 7,6 %, con p95 similar (8,96 frente a 9,43 ms). El impacto observable en el laboratorio es la descarga de la fuente, no la latencia; ver [auditoría final](../AUDITORIA-FINAL.md).
 
-## Comparación equivalente de la candidata — 10/11/2026
-
-Con el backend de `5b84ac6` se midió la misma ficha por gateway, con dos réplicas, ocho trabajadores y 20 s por fase en Docker Desktop. La [línea base](../ENSAYO-CARGA-SOSTENIDA.md#reproducir-la-línea-base-sin-caché) deja Redis activo y omite la caché en ambas réplicas. La fase fría empieza tras verificar que la ficha expiró. Se mantuvieron la fuente, el catálogo, la ruta, la concurrencia y la duración.
-
-| Fase | HTTP 200 | p50 (ms) | p95 (ms) | p99 (ms) | Lecturas a MongoDB |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Fría | 22.364 | 5,935 | 13,617 | 24,360 | 1 |
-| Caliente | 23.782 | 5,865 | 12,540 | 19,789 | 0 |
-| Deshabilitada | 24.272 | 5,823 | 11,496 | 20,440 | 24.273 |
-
-Las tres fases tuvieron cero errores de transporte y JSON. Los contadores incluyen el preflight. La fase deshabilitada registró el árbol modificado por un ajuste al test React mientras corría el ensayo. Las imágenes, el código de Flota y las rutas medidas fueron los mismos. El resultado demuestra reducción de lecturas a la fuente. El p95 caliente fue mayor que el de la línea base en este equipo. [Resultados crudos](../evidence/cache-candidata-2026-11-10.json)
-
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D7: caché |
-| Versión documental | 0.3 |
-| Fecha | 14 de octubre de 2026 |
-| Estado | Caché/versiones y reducción de lecturas de ficha medidas; comparación completa pendiente |
+| Versión documental | 0.5 |
+| Fecha | 9 de diciembre de 2026 (registro de las comparaciones del 10 de noviembre y del 7 de diciembre) |
+| Estado | Cache-aside versionado implementado; comparación fría, caliente y deshabilitada medida en laboratorio: reducción de lecturas a la fuente demostrada, sin mejora uniforme de latencia |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
 
 ## 1. Contexto
@@ -78,6 +66,26 @@ La corrección de instrumentación clasifica error de transporte antes de miss. 
 
 El [nuevo procedimiento sostenido](../ENSAYO-CARGA-SOSTENIDA.md) fuerza un arranque frío eliminando solo la entrada de datos y conservando su generación, compara después la entrada caliente y finalmente detiene/restaura Redis para medir fallback y circuit breaker. Usa la misma ruta, concurrencia y duración, registra accesos a MongoDB y valida errores automáticamente. El procedimiento implementado no se presenta como evidencia hasta completar una ejecución real.
 
+## Comparación equivalente de la candidata — 10/11/2026
+
+Con el backend de `5b84ac6` se midió la misma ficha por gateway, con dos réplicas, ocho trabajadores y 20 s por fase en Docker Desktop. La [línea base](../ENSAYO-CARGA-SOSTENIDA.md#reproducir-la-línea-base-sin-caché) deja Redis activo y omite la caché en ambas réplicas. La fase fría empieza tras verificar que la ficha expiró. Se mantuvieron la fuente, el catálogo, la ruta, la concurrencia y la duración.
+
+| Fase | HTTP 200 | p50 (ms) | p95 (ms) | p99 (ms) | Lecturas a MongoDB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fría | 22.364 | 5,935 | 13,617 | 24,360 | 1 |
+| Caliente | 23.782 | 5,865 | 12,540 | 19,789 | 0 |
+| Deshabilitada | 24.272 | 5,823 | 11,496 | 20,440 | 24.273 |
+
+Las tres fases tuvieron cero errores de transporte y JSON. Los contadores incluyen el preflight. La fase deshabilitada registró el árbol modificado por un ajuste al test React mientras corría el ensayo. Las imágenes, el código de Flota y las rutas medidas fueron los mismos. El resultado demuestra reducción de lecturas a la fuente. El p95 caliente fue mayor que el de la línea base en este equipo. [Resultados crudos](../evidence/cache-candidata-2026-11-10.json)
+
+## Estado de los pendientes — 9 de diciembre de 2026
+
+La fase fría y la línea base con caché deshabilitada, pendientes en las secciones del 14 de octubre, quedaron medidas en la comparación anterior y en la de la [auditoría final](../AUDITORIA-FINAL.md) del 7 de diciembre (nota inicial; [evidencia](../evidence/auditoria-final-2026-12-07/aislado-cache-fria-caliente-deshabilitada.json)). Ambas muestran el mismo resultado: la caché caliente elimina las lecturas de fichas a MongoDB, con latencia similar a la línea base. La necesidad observable que justifica la caché es la descarga de la fuente compartida, que también atiende la tarifa autoritativa de Alquileres y al indexador ([D10](ADR-010-resiliencia.md)). La latencia no es el argumento.
+
+Desde el 9 de noviembre, Redis está envuelto por un Circuit Breaker. Cinco fallas consecutivas lo abren por 2 s; la invalidación siempre se intenta ([D10](ADR-010-resiliencia.md), [breaker.go](../../services/fleet/breaker.go)).
+
+Siguen sin implementar la agrupación de lecturas por clave, la variación del TTL y la limpieza de las marcas de versión, que no tienen vencimiento ([cache.go](../../services/fleet/cache.go)).
+
 ## 5. Referencias e historial
 
 Material en `clases.zip`: `teoria/03-cache.md`, `practica/clase-3-cache.md` y `teoria/06-gateway-lb-discovery.md`. [D3](ADR-015-persistencia-v2.md), [D10](ADR-010-resiliencia.md).
@@ -86,3 +94,5 @@ Material en `clases.zip`: `teoria/03-cache.md`, `practica/clase-3-cache.md` y `t
 | --- | --- | --- |
 | 0.2 | 10 de octubre de 2026 | Primera propuesta de caché compartida, frescura y medición |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
+| 0.4 | 10 de noviembre de 2026 | Comparación equivalente fría, caliente y deshabilitada de la candidata |
+| 0.5 | 9 de diciembre de 2026 | Registro de la comparación de la auditoría final (07/12), Circuit Breaker de caché, estado de los pendientes y reubicación de la sección del 10/11 después de los metadatos |

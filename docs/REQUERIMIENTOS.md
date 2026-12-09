@@ -10,8 +10,8 @@ La [revisión actual](REVISION-E2-2026-11-08.md) verifica dependencias reales, r
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 0.5 |
-| Fecha de revisión | 8 de noviembre de 2026 |
+| Versión | 0.6 |
+| Fecha de revisión | 9 de diciembre de 2026 (estado de RF-13 a RF-17) |
 | Estado | Requerimientos vigentes con cobertura parcial verificada |
 | Hito objetivo | 23 de octubre de 2026 |
 | Relación con el alcance | Alquileres como negocio principal; Clientes, Flota, Alquileres y Empleados |
@@ -32,7 +32,7 @@ El hospital ya fijó su contrato publicado; su operación compartida y la acepta
 | RF-11 | Gestión propia de empleados; RF-10 retirado por ADR-018 | Bajas, paginación y elegibilidad activa verificadas por suite real y smoke actuales |
 | RF-12 | Lista propia activa implementada provisionalmente | Formato mínimo y permisos verificados; acuerdo/publicación/consumo externo pendientes |
 | RF-13/RF-14 | Recepción, historia e informe de membresías, uso y gastos implementados y verificados localmente | Faltan aceptación y evidencia del gimnasio; no se inventan costos |
-| RF-15 a RF-17 | Solicitud, recuperación, consulta e informe implementados; contrato oficial verificado en laboratorio | Faltan acceso y ensayo conjuntos con el hospital |
+| RF-15 a RF-17 | Solicitud, recuperación, consulta e informe implementados; contrato oficial verificado en CI; turno real el 10/11/2026 ([ADR-024](adr/ADR-024-consumo-turnos-ampliado.md)) | Acceso disponible desde el 10/11; faltan el ensayo conjunto de caída y la aceptación formal del hospital |
 | RF-19 | Indicación administrativa local disponible | Indicación proveniente del hospital pendiente de capacidad publicada |
 | RF-18 | Acceso por aplicaciones y roles implementado parcialmente | 401/403 y ámbito de recurso verificados; no gestión de cuentas personales |
 | RF-20 | Mensajería propia implementada | Finalización y efecto único en Clientes verificados; recuperación/reproceso ampliados pendientes |
@@ -138,7 +138,7 @@ El sistema deberá recibir o consultar al gimnasio membresías, uso informado, c
 
 **Verificación:** Recepción conforme al mecanismo pendiente de acuerdo; pruebas de duplicado, orden y ausencia de respuesta.
 
-**Trazabilidad:** HU-13; RN-14, RN-15, RN-16, RN-19, RN-20. **Estado:** Diseñado; contrato externo pendiente.
+**Trazabilidad:** HU-13; RN-14, RN-15, RN-16, RN-19, RN-20. **Estado (09/12/2026):** Implementado del lado de Car Cruds: `POST /v1/employees/membership-evidence` (rol `gym`), con versiones, historia y sin duplicar efectos; probado con PostgreSQL real. Falta la aceptación desde el backend del gimnasio ([ADR-017](adr/ADR-017-contrato-empleados.md)).
 
 ### RF-14 — Informar membresías y gastos
 
@@ -146,7 +146,7 @@ El sistema deberá generar un informe por período con empleados con membresía,
 
 **Verificación:** Conteos, gastos individuales y totales coinciden con registros únicos del gimnasio; duplicados no incrementan gastos, correcciones no se suman como nuevos cargos y datos faltantes no se convierten en cero. Las monedas se presentan por separado.
 
-**Trazabilidad:** HU-14; RN-15, RN-16. **Estado:** Diseñado; contrato externo pendiente.
+**Trazabilidad:** HU-14; RN-15, RN-16. **Estado (09/12/2026):** Implementado: `GET /v1/employees/reports/memberships` separa moneda, costo y gasto, y conserva los faltantes. El perfil mensual y el tratamiento de meses parciales esperan confirmación del gimnasio ([ACUERDO-GIMNASIO](ACUERDO-GIMNASIO.md)).
 
 ### RF-15 — Solicitar revisión o turno
 
@@ -154,7 +154,7 @@ El sistema deberá solicitar por la API del hospital de Octi un turno para un em
 
 **Verificación:** Solicitud trazable; confirmación solo con evidencia del proveedor; timeout sin afirmación de ausencia ni repetición insegura.
 
-**Trazabilidad:** HU-15; RN-17, RN-18, RN-19, RN-20. **Estado:** Diseñado; contrato externo pendiente.
+**Trazabilidad:** HU-15; RN-17, RN-18, RN-19, RN-20. **Estado (09/12/2026):** Implementado con el contrato Turnos para socios 1.0.0: intención durable, un intento por acción y recuperación con la misma clave ([ADR-019](adr/ADR-019-consumo-turnos-socios.md); catálogo y `OUTSIDE_SCHEDULE` en [ADR-024](adr/ADR-024-consumo-turnos-ampliado.md)). Turno real reservado y confirmado el 10/11 ([evidencia](evidence/hospital-live-2026-11-10.json)). Falta el ensayo conjunto de caída del proveedor.
 
 ### RF-16 — Conciliar estado de solicitudes
 
@@ -162,7 +162,7 @@ El sistema deberá actualizar el seguimiento mediante el mecanismo pactado con l
 
 **Verificación:** Respuesta tardía válida puede resolver un desconocido; caída, invalidez o silencio no producen sin turno.
 
-**Trazabilidad:** HU-16; RN-17, RN-18, RN-19, RN-20. **Estado:** Diseñado; contrato externo pendiente.
+**Trazabilidad:** HU-16; RN-17, RN-18, RN-19, RN-20. **Estado (09/12/2026):** Implementado mediante `refresh`, con consulta del turno conocido y conciliación verificada. En la prueba real del 10/11 la consulta devolvió `booked`/`confirmed` ([evidencia](evidence/hospital-live-2026-11-10.json)). Una respuesta 404 no se interpreta como ausencia.
 
 ### RF-17 — Informar existencia de turno
 
@@ -170,7 +170,7 @@ El sistema deberá presentar empleados, incluidos inactivos con evidencia previa
 
 **Verificación:** Clasificación consistente con la conciliación y ausencia de conclusiones médicas o de contratación automáticas.
 
-**Trazabilidad:** HU-17; RN-13, RN-17, RN-18. **Estado:** Diseñado; contrato externo pendiente.
+**Trazabilidad:** HU-17; RN-13, RN-17, RN-18. **Estado (09/12/2026):** Implementado: `GET /v1/employees/reports/clinic` informa la última intención por empleado con su clasificación. En la prueba real del 10/11 informó `employee-001 confirmed` ([evidencia](evidence/hospital-live-2026-11-10.json)).
 
 ### RF-18 — Autorizar operaciones
 

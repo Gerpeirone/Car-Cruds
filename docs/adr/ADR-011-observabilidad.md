@@ -9,11 +9,11 @@
 | Campo | Valor |
 | --- | --- |
 | Decisión del enunciado | D11: observabilidad |
-| Versión documental | 0.4 |
-| Fecha | 7 de diciembre de 2026 (objetivos de servicio y criterios de alerta) |
+| Versión documental | 0.5 |
+| Fecha | 9 de diciembre de 2026 (corrección de metadatos; objetivos y alertas del 7 de diciembre) |
 | Estado | Logs, métricas, trazas, tablero y alertas operativos en local; objetivos de servicio y criterios de alerta definidos (revisión del 7 de diciembre) |
 | Hito | Entrega 2 — 23 de octubre de 2026 |
-| Madurez | Instrumentación y primera traza HTTP; tablero/alertas pendientes |
+| Madurez | Logs JSON, métricas Prometheus, trazas HTTP en Jaeger, tablero de Grafana y nueve alertas en local. Sin contexto de traza por AMQP, sin canal de notificación (decisión de la revisión del 7 de diciembre) y sin Prometheus/Grafana en Azure |
 
 ## 1. Contexto
 
@@ -99,3 +99,4 @@ Material en `clases.zip`: `teoria/04-comunicacion-asincrona.md`, `teoria/06-gate
 | 0.2 | 10 de octubre de 2026 | Primera versión de señales, tablero y objetivos por validar |
 | 0.3 | 14 de octubre de 2026 | Implementación propia, evidencia local y pendientes registrados |
 | 0.4 | 7 de diciembre de 2026 | Objetivos de servicio, criterios de alerta y decisión sobre el canal de notificación |
+| 0.5 | 9 de diciembre de 2026 | Fila «Madurez» alineada con el estado vigente; la nota del 9 de noviembre («cinco reglas») conserva el número de esa fecha |
