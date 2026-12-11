@@ -37,15 +37,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !platform.RequireRole(w, r, "admin", "employee", "service") {
 			return
 		}
+		query := r.URL.Query()
+		for key, values := range query {
+			if len(values) != 1 || (key != "page" && key != "q" && key != "active") {
+				platform.Error(w, 400, "INVALID_INPUT", "Parámetros admitidos: page, q y active, una vez cada uno.")
+				return
+			}
+		}
+		if raw := query.Get("active"); raw != "" && raw != "true" {
+			platform.Error(w, 400, "INVALID_INPUT", "active solo admite el valor true.")
+			return
+		}
 		page := 1
-		if raw := r.URL.Query().Get("page"); raw != "" {
+		if raw := query.Get("page"); raw != "" {
 			var err error
 			page, err = strconv.Atoi(raw)
 			if err != nil {
 				page = 0
 			}
 		}
-		values, err := h.Service.List(r.Context(), page)
+		values, err := h.Service.List(r.Context(), business.CustomerQuery{Page: page, Search: query.Get("q"), ActiveOnly: query.Get("active") == "true"})
 		if err != nil {
 			respondError(w, err)
 			return

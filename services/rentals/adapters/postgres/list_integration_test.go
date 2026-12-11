@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Gerpeirone/Car-Cruds/internal/platform"
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/application"
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/domain"
 )
@@ -112,5 +113,92 @@ func TestRealPostgresDriverListAndCancellationRules(t *testing.T) {
 	}
 	if p, _ := svc.List(ctx, driver, "", 1, 20); p.Items[0].Status != domain.Cancelled || p.Items[1].Status != domain.Active {
 		t.Fatalf("lista actualizada=%+v", p.Items)
+	}
+}
+
+// Reservations an operator created for a driver from its staff session (or
+// with the operator credential) appear in the driver's personal list and by
+// code; those of other drivers and of a third-party client application do
+// not. The SQL filter and domain.Scope.Includes must agree row by row.
+func TestRealPostgresDriverAccountSeesAdministrativeReservations(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	svc := service(pool, &fixtureDeps{})
+	today := time.Now().In(domain.Branch)
+	day := func(n int) string { return today.AddDate(0, 0, n).Format("2006-01-02") }
+	const driverID, otherID = "acc-driver-pg", "acc-other-pg"
+	staff := domain.Actor{App: "acc-staff-pg", Role: "admin", CustomerID: "acc-staff-pg"}
+	create := func(actor domain.Actor, customer string, offset int) domain.Reservation {
+		t.Helper()
+		in := application.Create{VehicleID: "auto-001", CustomerID: customer, StartsOn: day(offset), EndsOn: day(offset + 1), ExpectedTotalMinor: 5000000}
+		res, err := svc.Create(ctx, actor, "admin-visible-"+customer+day(offset), in)
+		if err != nil || res.Reservation == nil {
+			t.Fatalf("create %s: %+v %v", customer, res, err)
+		}
+		return *res.Reservation
+	}
+	bySession := create(staff, driverID, 3)
+	byOperator := create(domain.Actor{App: "operador", Role: "admin"}, driverID, 6)
+	byService := create(domain.Actor{App: "car-cruds", Role: "service"}, driverID, 9)
+	ownDriver := domain.Actor{App: driverID, Role: "client", CustomerID: driverID, AccountID: driverID, ClientApps: []string{"cliente-demo"}}
+	own := create(ownDriver, driverID, 12)
+	thirdParty := create(domain.Actor{App: "cliente-demo", Role: "client", CustomerID: driverID}, driverID, 15)
+	otherDriver := create(staff, otherID, 18)
+
+	page, err := svc.List(ctx, ownDriver, "", 1, 20)
+	if err != nil || page.Total != 4 || len(page.Items) != 4 {
+		t.Fatalf("Mis alquileres=%+v %v", page, err)
+	}
+	// Newest start first, as before.
+	want := []string{own.ID, byService.ID, byOperator.ID, bySession.ID}
+	for i, r := range page.Items {
+		if r.ID != want[i] || r.CustomerID != driverID {
+			t.Fatalf("orden o fila inesperada en %d: %+v", i, r)
+		}
+	}
+	if p, err := svc.List(ctx, ownDriver, "", 2, 3); err != nil || p.Total != 4 || len(p.Items) != 1 || p.Items[0].ID != bySession.ID {
+		t.Fatalf("paginado=%+v %v", p, err)
+	}
+	for _, r := range []domain.Reservation{bySession, byOperator, byService, own} {
+		if got, err := svc.Get(ctx, ownDriver, r.ID); err != nil || got.ID != r.ID {
+			t.Fatalf("consulta por código %s: %v", r.ID, err)
+		}
+	}
+	for _, r := range []domain.Reservation{thirdParty, otherDriver} {
+		if _, err := svc.Get(ctx, ownDriver, r.ID); err == nil || err.(*domain.Problem).Code != "NOT_FOUND" {
+			t.Fatalf("fila ajena %s visible: %v", r.ID, err)
+		}
+	}
+	other := domain.Actor{App: otherID, Role: "client", CustomerID: otherID, AccountID: otherID, ClientApps: []string{"cliente-demo"}}
+	if p, err := svc.List(ctx, other, "", 1, 20); err != nil || p.Total != 1 || p.Items[0].ID != otherDriver.ID {
+		t.Fatalf("otro conductor=%+v %v", p, err)
+	}
+	if _, err := svc.Get(ctx, other, bySession.ID); err == nil {
+		t.Fatal("otro conductor leyó la reserva administrativa")
+	}
+	if _, err := svc.List(ctx, other, driverID, 1, 20); err == nil || err.(*domain.Problem).Code != "FORBIDDEN" {
+		t.Fatalf("otro conductor amplió el alcance: %v", err)
+	}
+	// Third-party isolation and the administrative view keep their results.
+	if p, err := svc.List(ctx, domain.Actor{App: "cliente-demo", Role: "client", CustomerID: driverID}, "", 1, 20); err != nil || p.Total != 1 || p.Items[0].ID != thirdParty.ID {
+		t.Fatalf("aplicación tercera=%+v %v", p, err)
+	}
+	if p, err := svc.List(ctx, staff, driverID, 1, 20); err != nil || p.Total != 5 {
+		t.Fatalf("vista administrativa=%+v %v", p, err)
+	}
+	// An empty exclusion list must exclude nothing (never NULL in SQL).
+	repo := &Repository{Pool: pool, NewID: platform.UUID}
+	if items, total, err := repo.List(ctx, domain.Scope{CustomerID: driverID}, 1, 50); err != nil || total != 5 || len(items) != 5 {
+		t.Fatalf("exclusión vacía=%d %v", total, err)
+	}
+	if items, total, err := repo.List(ctx, domain.Scope{CustomerID: driverID, ExceptApps: []string{"cliente-demo", "operador"}}, 1, 50); err != nil || total != 3 || len(items) != 3 {
+		t.Fatalf("exclusión múltiple=%d %v", total, err)
+	}
+	// The stored rows were not rewritten: OwnerApp keeps who created each one.
+	for _, r := range []domain.Reservation{bySession, byOperator, byService, thirdParty} {
+		stored, err := repo.Get(ctx, r.ID)
+		if err != nil || stored.OwnerApp != r.OwnerApp {
+			t.Fatalf("owner_app modificado %s: %+v %v", r.ID, stored, err)
+		}
 	}
 }

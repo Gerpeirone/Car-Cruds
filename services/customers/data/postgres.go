@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"strings"
 )
 
 //go:embed migrations/001.sql
@@ -78,8 +79,15 @@ func (r *Repository) Get(ctx context.Context, id string) (business.Customer, err
 	}
 	return c, nil
 }
-func (r *Repository) List(ctx context.Context, page int) ([]business.Customer, error) {
-	rows, err := r.Pool.Query(ctx, "SELECT id,name,active,version FROM customers ORDER BY id LIMIT 50 OFFSET $1", (page-1)*50)
+
+// likeEscaper makes the search text literal inside an ILIKE pattern.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+func (r *Repository) List(ctx context.Context, q business.CustomerQuery) ([]business.Customer, error) {
+	pattern := "%" + likeEscaper.Replace(q.Search) + "%"
+	rows, err := r.Pool.Query(ctx, `SELECT id,name,active,version FROM customers
+		WHERE ($1 = '' OR id ILIKE $2 OR name ILIKE $2) AND (NOT $3 OR active)
+		ORDER BY id LIMIT 50 OFFSET $4`, q.Search, pattern, q.ActiveOnly, (q.Page-1)*50)
 	if err != nil {
 		return nil, unavailable()
 	}

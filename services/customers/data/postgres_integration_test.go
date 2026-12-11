@@ -2,11 +2,13 @@ package data
 
 import (
 	"context"
+	"fmt"
 	"github.com/Gerpeirone/Car-Cruds/internal/platform"
 	"github.com/Gerpeirone/Car-Cruds/services/customers/business"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -162,5 +164,64 @@ func TestRetiredFieldPreservesHistoryAndDoesNotAffectProfileUpdates(t *testing.T
 	var empty bool
 	if err = pool.QueryRow(ctx, "SELECT license_valid_until IS NULL FROM customers WHERE id='new-profile'").Scan(&empty); err != nil || !empty {
 		t.Fatal(empty, err)
+	}
+}
+
+// Regression: newly registered drivers have random UUID identifiers, so with
+// 50 rows per page ordered by identifier they may fall outside the first page.
+// The search by name or identifier and the active filter find them; LIKE
+// wildcards in the search are literal.
+func TestRealPostgresCustomerSearchFindsDriversBeyondFirstPage(t *testing.T) {
+	pool, _ := isolatedCustomers(t)
+	ctx := context.Background()
+	r := &Repository{Pool: pool}
+	for i := 0; i < 60; i++ {
+		if err := r.Create(ctx, business.Customer{ID: fmt.Sprintf("0000-relleno-%02d", i), Name: fmt.Sprintf("Relleno %02d", i), Active: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newest := business.Customer{ID: "ffff6c1d-2e3f-4a5b-8c7d-registrado", Name: "Lucía Registrada", Active: true}
+	inactive := business.Customer{ID: "ffff0000-inactivo", Name: "Lucía Inactiva", Active: false}
+	literal := business.Customer{ID: "cli_100", Name: "Porcentaje 100% real", Active: true}
+	for _, c := range []business.Customer{newest, inactive, literal} {
+		if err := r.Create(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := func(q business.CustomerQuery) []string {
+		t.Helper()
+		items, err := r.List(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, c := range items {
+			out = append(out, c.ID)
+		}
+		return out
+	}
+	if first := ids(business.CustomerQuery{Page: 1}); len(first) != 50 || slices.Contains(first, newest.ID) {
+		t.Fatalf("la primera página debía reproducir el caso: %d filas", len(first))
+	}
+	if got := ids(business.CustomerQuery{Page: 1, Search: "lucía", ActiveOnly: true}); len(got) != 1 || got[0] != newest.ID {
+		t.Fatalf("búsqueda por nombre de activos: %v", got)
+	}
+	if got := ids(business.CustomerQuery{Page: 1, Search: "LUCÍA"}); len(got) != 2 {
+		t.Fatalf("búsqueda sin filtro de estado: %v", got)
+	}
+	if got := ids(business.CustomerQuery{Page: 1, Search: "ffff6c1d"}); len(got) != 1 || got[0] != newest.ID {
+		t.Fatalf("búsqueda por identificador: %v", got)
+	}
+	if got := ids(business.CustomerQuery{Page: 1, Search: "100%"}); len(got) != 1 || got[0] != literal.ID {
+		t.Fatalf("comodín %% no literal: %v", got)
+	}
+	if got := ids(business.CustomerQuery{Page: 1, Search: "cli_"}); len(got) != 1 || got[0] != literal.ID {
+		t.Fatalf("comodín _ no literal: %v", got)
+	}
+	if got := ids(business.CustomerQuery{Page: 1, ActiveOnly: true, Search: "inactivo"}); len(got) != 0 {
+		t.Fatalf("filtro de activos: %v", got)
+	}
+	if got := ids(business.CustomerQuery{Page: 2}); len(got) != 13 {
+		t.Fatalf("segunda página: %d", len(got))
 	}
 }

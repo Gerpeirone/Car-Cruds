@@ -50,7 +50,7 @@ Referencia de entradas, esquemas, ejemplos y errores: [OpenAPI de Clientes](../.
 | Método y ruta | Propósito | Permisos |
 | --- | --- | --- |
 | `GET /v1/customers/{id}` | Perfil para validar conductor | admin/employee/service; client para su CustomerID |
-| `GET /v1/customers` | Lista operativa, 50 perfiles por página | admin, employee, service |
+| `GET /v1/customers` | Lista operativa, 50 perfiles por página; `q` busca por parte del identificador o del nombre y `active=true` limita a perfiles activos | admin, employee, service |
 | `POST /v1/customers` | Registrar cliente | admin, employee |
 
 El JSON de creación requiere `id`, `name` y `active` explícito. La respuesta agrega version para actualizar el perfil mediante PUT /v1/customers/{id} con ADMIN o EMPLOYEE y control optimista. Un identificador repetido produce 409; la lectura de un perfil inexistente produce 404. El gimnasio no tiene acceso a este servicio.

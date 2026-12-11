@@ -102,7 +102,7 @@ func (r observedRepository) Get(ctx context.Context, _ string) (domain.Reservati
 	r.check(ctx)
 	return r.reservation, nil
 }
-func (r observedRepository) List(ctx context.Context, _, _ string, _, _ int) ([]domain.Reservation, int64, error) {
+func (r observedRepository) List(ctx context.Context, _ domain.Scope, _, _ int) ([]domain.Reservation, int64, error) {
 	r.check(ctx)
 	return []domain.Reservation{r.reservation}, 1, nil
 }

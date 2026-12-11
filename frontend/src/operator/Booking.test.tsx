@@ -22,10 +22,22 @@ const reservation = {
 type Post = { key: string; body: unknown };
 let posts: Post[] = [];
 let outcomes: (() => Response)[] = [];
+// El servidor sólo devuelve clientes activos que coinciden con la búsqueda.
+const activeCustomers = [
+  { id: "cli-001", name: "Persona ficticia", active: true, version: 1 },
+  {
+    id: "f3a9c2d4-5b6e-4c7d-8e9f-0a1b2c3d4e5f",
+    name: "Lucía Registrada",
+    active: true,
+    version: 1,
+  },
+];
+let customerQueries: string[] = [];
 
 beforeEach(() => {
   posts = [];
   outcomes = [];
+  customerQueries = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init: RequestInit = {}) => {
@@ -33,7 +45,19 @@ beforeEach(() => {
         return Response.json({ role: "admin", id: "operator-fixture" });
       if (path.startsWith("/v1/vehicles?"))
         return Response.json({ items: [], total: 0, page: 1, pageSize: 100 });
-      if (path === "/v1/customers") return Response.json({ items: [] });
+      if (path.startsWith("/v1/customers?")) {
+        customerQueries.push(path);
+        const q = new URL(path, "http://test").searchParams.get("q") ?? "";
+        return Response.json({
+          items: activeCustomers.filter(
+            (c) =>
+              c.id.includes(q) ||
+              c.name.toLowerCase().includes(q.toLowerCase()),
+          ),
+          page: 1,
+          pageSize: 50,
+        });
+      }
       if (path.startsWith("/v1/availability?"))
         return Response.json({
           vehicleId: "auto-001",
@@ -112,9 +136,15 @@ it.each([
     expect(posts).toHaveLength(1);
     expect(posts[0].key).toMatch(/^[0-9a-f-]{36}$/);
     expect(posts[0].body).toEqual(expectedBody);
-    expect(JSON.parse(sessionStorage.getItem(storageKey)!).key).toBe(posts[0].key);
-    expect((screen.getByLabelText("Cliente conductor") as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Consultar disponibilidad" })).toBeNull();
+    expect(JSON.parse(sessionStorage.getItem(storageKey)!).key).toBe(
+      posts[0].key,
+    );
+    expect(
+      (screen.getByLabelText("Cliente conductor") as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect(
+      screen.queryByRole("button", { name: "Consultar disponibilidad" }),
+    ).toBeNull();
 
     await user.click(recover);
     await waitFor(() => expect(sessionStorage.getItem(storageKey)).toBeNull());
@@ -134,9 +164,15 @@ it.each([
     await screen.findByText(message);
     expect(posts).toHaveLength(1);
     expect(sessionStorage.getItem(storageKey)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Recuperar reserva enviada" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Confirmar reserva operativa" })).toBeNull();
-    expect((screen.getByLabelText("Cliente conductor") as HTMLInputElement).disabled).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "Recuperar reserva enviada" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Confirmar reserva operativa" }),
+    ).toBeNull();
+    expect(
+      (screen.getByLabelText("Cliente conductor") as HTMLInputElement).disabled,
+    ).toBe(false);
   },
 );
 
@@ -147,5 +183,92 @@ it("una respuesta de otro cliente no se acepta y conserva la referencia", async 
   await quoteAndConfirm();
   await screen.findByRole("button", { name: "Recuperar reserva enviada" });
   expect(posts).toHaveLength(1);
-  expect(JSON.parse(sessionStorage.getItem(storageKey)!).key).toBe(posts[0].key);
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!).key).toBe(
+    posts[0].key,
+  );
+});
+
+// Regresión: el formulario leía sólo la primera página de /v1/customers
+// (50 perfiles ordenados por identificador) y los clientes recién registrados,
+// con UUID, podían no aparecer. Ahora busca activos en el servidor.
+it("busca en el servidor un cliente activo recién registrado y reserva con su CustomerID", async () => {
+  outcomes.push(() =>
+    Response.json(
+      { ...reservation, customerId: activeCustomers[1].id },
+      { status: 201 },
+    ),
+  );
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={["/operador/reservas/nueva"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  const input = await screen.findByLabelText("Cliente conductor");
+  await user.type(input, "lucía");
+  await waitFor(() =>
+    expect(customerQueries).toContain("/v1/customers?active=true&q=luc%C3%ADa"),
+  );
+  expect(customerQueries.every((q) => q.includes("active=true"))).toBe(true);
+  await waitFor(() =>
+    expect(
+      document.querySelector(
+        `#booking-customers option[value="${activeCustomers[1].id}"]`,
+      )?.textContent,
+    ).toBe("Lucía Registrada"),
+  );
+  // Elegir la sugerencia deja el identificador en el campo.
+  fireEvent.change(input, { target: { value: activeCustomers[1].id } });
+  await screen.findByText(
+    `Cliente seleccionado: Lucía Registrada (${activeCustomers[1].id}).`,
+  );
+  await user.type(screen.getByLabelText("Vehículo"), "auto-001");
+  fireEvent.change(screen.getByLabelText("Fecha de retiro"), {
+    target: { value: "2030-01-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Fecha de devolución"), {
+    target: { value: "2030-01-12" },
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Consultar disponibilidad" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Confirmar reserva operativa" }),
+  );
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].body).toEqual({
+    ...expectedBody,
+    customerId: activeCustomers[1].id,
+  });
+});
+
+it("no consulta disponibilidad con un texto que no es un cliente activo", async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={["/operador/reservas/nueva"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  await user.type(
+    await screen.findByLabelText("Cliente conductor"),
+    "inexistente",
+  );
+  await screen.findByText(
+    "No hay clientes activos que coincidan con la búsqueda.",
+  );
+  await user.type(screen.getByLabelText("Vehículo"), "auto-001");
+  fireEvent.change(screen.getByLabelText("Fecha de retiro"), {
+    target: { value: "2030-01-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Fecha de devolución"), {
+    target: { value: "2030-01-12" },
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Consultar disponibilidad" }),
+  );
+  await screen.findByText(/Elegí un cliente activo de la lista de sugerencias/);
+  expect(
+    screen.queryByRole("button", { name: "Confirmar reserva operativa" }),
+  ).toBeNull();
+  expect(posts).toHaveLength(0);
 });

@@ -18,8 +18,8 @@ El dominio en `domain/` no importa HTTP, PostgreSQL ni plataforma. `application/
 | --- | --- | --- |
 | `GET /v1/availability` | Cotización y agenda por vehicleId, startsOn, endsOn | admin, service, client |
 | `POST /v1/reservations` | Crear con Idempotency-Key y precio esperado | admin, service; client para su CustomerID |
-| `GET /v1/reservations` | Listar reservas de un conductor, paginadas (`page`, `pageSize` ≤ 50), inicio más reciente primero | client: solo su CustomerID y su aplicación, derivados de la credencial (otro `customerId`: 403); admin/service con `customerId` obligatorio |
-| `GET /v1/reservations/{id}` | Consultar el estado actual | admin/service; client dentro de su aplicación y perfil |
+| `GET /v1/reservations` | Listar reservas de un conductor, paginadas (`page`, `pageSize` ≤ 50), inicio más reciente primero | client: solo su CustomerID, derivado de la credencial (otro `customerId`: 403); una aplicación cliente de terceros ve solo lo que creó, y una cuenta personal ve también lo creado en su nombre por la empresa; admin/service con `customerId` obligatorio |
+| `GET /v1/reservations/{id}` | Consultar el estado actual | admin/service; client con el mismo alcance que el listado (ver «Visibilidad de reservas administrativas») |
 | `DELETE /v1/reservations/{id}` | Cancelar RESERVED; repetir CANCELLED | Igual que consulta |
 | `POST /v1/reservations/{id}/pickup` | Revalidar conductor y registrar retiro vigente | admin, service |
 | `POST /v1/reservations/{id}/return` | Registrar devolución; repetir COMPLETED | admin, service |
@@ -28,6 +28,10 @@ El dominio en `domain/` no importa HTTP, PostgreSQL ni plataforma. `application/
 Los períodos son [inicio, fin), de 1 a 30 días calendario. El inicio debe ser igual o posterior al día actual en America/Buenos_Aires. Se cobra en centavos ARS; el cliente debe estar activo para reservar y retirar. La consulta de disponibilidad no retiene un vehículo.
 
 Clientes responde `GET /v1/customers/{id}`; la tarifa se obtiene por `GET /v1/vehicles/{id}/quote`, mediante el balanceador y sin caché de Flota. Cada llamada tiene un límite de 1 segundo, dentro del presupuesto total de 5 segundos. Una dependencia inválida o indisponible produce 503 sin confirmar ni consumir la clave.
+
+### Visibilidad de reservas administrativas
+
+`owner_app` registra quién creó cada reserva: la cuenta del conductor, la cuenta del integrante del personal que la registró desde el panel, la credencial `operador`, el servicio interno `car-cruds` o una aplicación cliente de terceros (`cliente-demo`). Desde la corrección del 11 de diciembre de 2026, una cuenta personal (JWT) consulta, lista y cancela las reservas cuyo conductor es la propia cuenta, salvo las creadas por una aplicación cliente de terceros, que permanecen aisladas en esa aplicación. La regla está en `domain.Scope` y se aplica igual en la consulta por código (`CanRead`) y en el filtro SQL del listado. No se reescriben filas: las reservas administrativas anteriores se vuelven visibles sin migrar datos. El retiro y la devolución siguen reservados al personal. Detalle y pruebas: [CORRECCION-RESERVAS-ADMINISTRATIVAS](../../docs/CORRECCION-RESERVAS-ADMINISTRATIVAS.md).
 
 ## Consistencia y mensajería
 

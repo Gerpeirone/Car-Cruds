@@ -17,7 +17,7 @@ func (p *Problem) Error() string { return p.Code + ": " + p.Message }
 
 type Repository interface {
 	Get(context.Context, string) (Customer, error)
-	List(context.Context, int) ([]Customer, error)
+	List(context.Context, CustomerQuery) ([]Customer, error)
 	Update(context.Context, Customer) (Customer, error)
 	Create(context.Context, Customer) error
 }
@@ -41,11 +41,27 @@ func (s *Service) Get(ctx context.Context, id string) (Customer, error) {
 	}
 	return s.Repo.Get(ctx, id)
 }
-func (s *Service) List(ctx context.Context, page int) ([]Customer, error) {
-	if page < 1 || page > 10000 {
+
+// CustomerQuery filters the profile list. Search matches part of the
+// identifier or of the name, ignoring case; ActiveOnly keeps eligible drivers.
+type CustomerQuery struct {
+	Page       int
+	Search     string
+	ActiveOnly bool
+}
+
+// MaxSearch bounds the search text accepted by List.
+const MaxSearch = 100
+
+func (s *Service) List(ctx context.Context, q CustomerQuery) ([]Customer, error) {
+	q.Search = strings.TrimSpace(q.Search)
+	if q.Page < 1 || q.Page > 10000 {
 		return nil, &Problem{"INVALID_INPUT", "Página inválida."}
 	}
-	return s.Repo.List(ctx, page)
+	if len([]rune(q.Search)) > MaxSearch {
+		return nil, &Problem{"INVALID_INPUT", "La búsqueda admite hasta 100 caracteres."}
+	}
+	return s.Repo.List(ctx, q)
 }
 
 func (s *Service) Update(ctx context.Context, c Customer) (Customer, error) {

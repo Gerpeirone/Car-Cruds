@@ -8,9 +8,9 @@ import (
 
 type recorder struct{ items map[string]Customer }
 
-func (r *recorder) Create(_ context.Context, c Customer) error         { r.items[c.ID] = c; return nil }
-func (r *recorder) Get(_ context.Context, id string) (Customer, error) { return r.items[id], nil }
-func (r *recorder) List(context.Context, int) ([]Customer, error)      { return nil, nil }
+func (r *recorder) Create(_ context.Context, c Customer) error              { r.items[c.ID] = c; return nil }
+func (r *recorder) Get(_ context.Context, id string) (Customer, error)      { return r.items[id], nil }
+func (r *recorder) List(context.Context, CustomerQuery) ([]Customer, error) { return nil, nil }
 func TestCustomerValidationBeforePersistence(t *testing.T) {
 	r := &recorder{items: map[string]Customer{}}
 	s := &Service{Repo: r}
