@@ -11,17 +11,17 @@ import (
 	"github.com/Gerpeirone/Car-Cruds/services/rentals/domain"
 )
 
-// listRepo filters like the PostgreSQL query: by driver and, when given, by
-// the application that created the reservation.
+// listRepo filters like the PostgreSQL query, through domain.Scope.Includes:
+// by driver and by the application that created the reservation.
 type listRepo struct {
 	application.Repository
 	rows []domain.Reservation
 }
 
-func (f *listRepo) List(_ context.Context, customerID, ownerApp string, page, pageSize int) ([]domain.Reservation, int64, error) {
+func (f *listRepo) List(_ context.Context, scope domain.Scope, page, pageSize int) ([]domain.Reservation, int64, error) {
 	var items []domain.Reservation
 	for _, r := range f.rows {
-		if r.CustomerID == customerID && (ownerApp == "" || r.OwnerApp == ownerApp) {
+		if scope.Includes(r) {
 			items = append(items, r)
 		}
 	}

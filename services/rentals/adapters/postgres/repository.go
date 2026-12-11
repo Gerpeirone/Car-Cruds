@@ -186,19 +186,25 @@ func (r *Repository) Get(ctx context.Context, id string) (domain.Reservation, er
 	return v, err
 }
 
-func (r *Repository) List(ctx context.Context, customerID, ownerApp string, page, pageSize int) ([]domain.Reservation, int64, error) {
+func (r *Repository) List(ctx context.Context, scope domain.Scope, page, pageSize int) ([]domain.Reservation, int64, error) {
+	if scope.CustomerID == "" {
+		return nil, 0, domain.Fail("INVALID_INPUT", "Conductor requerido.")
+	}
+	except := append([]string{}, scope.ExceptApps...)
 	// One snapshot for the page and the total.
 	tx, err := r.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return nil, 0, unavailable()
 	}
 	defer tx.Rollback(ctx)
-	const filter = " FROM rental_reservations WHERE customer_id=$1 AND ($2='' OR owner_app=$2)"
+	// Same rule as domain.Scope.Includes. except is never NULL, so an empty
+	// list excludes nothing.
+	const filter = " FROM rental_reservations WHERE customer_id=$1 AND ($2='' OR owner_app=$2) AND NOT (owner_app = ANY($3::text[]))"
 	var total int64
-	if err = tx.QueryRow(ctx, "SELECT count(*)"+filter, customerID, ownerApp).Scan(&total); err != nil {
+	if err = tx.QueryRow(ctx, "SELECT count(*)"+filter, scope.CustomerID, scope.OnlyApp, except).Scan(&total); err != nil {
 		return nil, 0, unavailable()
 	}
-	rows, err := tx.Query(ctx, "SELECT "+columns+filter+" ORDER BY starts_on DESC, id LIMIT $3 OFFSET $4", customerID, ownerApp, pageSize, (page-1)*pageSize)
+	rows, err := tx.Query(ctx, "SELECT "+columns+filter+" ORDER BY starts_on DESC, id LIMIT $4 OFFSET $5", scope.CustomerID, scope.OnlyApp, except, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, 0, unavailable()
 	}

@@ -1,6 +1,6 @@
 # Contratos propios e integración
 
-> **Revisión — 07/12/2026:** versiones vigentes en el repositorio: Empleados/Gimnasio **0.5.0**, API administrativa clínica **0.4.0**, Clientes **0.4.0** y Alquileres **0.3.0**. La capacidad para Gimnasio se publica desde el 11/11/2026 en `https://57-156-56-201.sslip.io/v1/employees` y su contrato en `https://57-156-56-201.sslip.io/contracts/employees-openapi.json` ([DESPLIEGUE](../DESPLIEGUE.md#verificación-en-azure-del-11112026)). La VM ejecuta `309a443`: ese despliegue publica Empleados 0.5.0, igual que la rama actual, pero conserva Clientes 0.2.0 y Alquileres 0.2.0 hasta su actualización ([DESPLIEGUE §6.J](../DESPLIEGUE.md#j-actualizar-la-vm-a-la-revisión-final-de-la-rama-featureauth-security-improvements-preparado-no-ejecutado)). Las filas siguientes que mencionan 0.4.0 o 0.3.0 para Empleados y Clínica describen revisiones anteriores.
+> **Revisión — 07/12/2026:** versiones vigentes en el repositorio: Empleados/Gimnasio **0.5.0**, API administrativa clínica **0.4.0**, Clientes **0.4.0** y Alquileres **0.3.0**. **Actualización — 11/12/2026:** Clientes **0.5.0** agrega los parámetros opcionales `q` y `active` a `GET /v1/customers`; Alquileres **0.3.1** permite que la cuenta personal consulte las reservas creadas en su nombre por el personal, sin cambiar esquemas ([corrección](../CORRECCION-RESERVAS-ADMINISTRATIVAS.md)). La capacidad para Gimnasio se publica desde el 11/11/2026 en `https://57-156-56-201.sslip.io/v1/employees` y su contrato en `https://57-156-56-201.sslip.io/contracts/employees-openapi.json` ([DESPLIEGUE](../DESPLIEGUE.md#verificación-en-azure-del-11112026)). La VM ejecuta `309a443`: ese despliegue publica Empleados 0.5.0, igual que la rama actual, pero conserva Clientes 0.2.0 y Alquileres 0.2.0 hasta su actualización ([DESPLIEGUE §6.J](../DESPLIEGUE.md#j-actualizar-la-vm-a-la-revisión-final-de-la-rama-featureauth-security-improvements-preparado-no-ejecutado)). Las filas siguientes que mencionan 0.4.0 o 0.3.0 para Empleados y Clínica describen revisiones anteriores.
 
 ## Referencia completa y visor Swagger
 
@@ -8,7 +8,7 @@ La [guía de endpoints](../API.md) documenta las **53 operaciones HTTP auditadas
 
 | Contrato agregado | Cobertura |
 | --- | --- |
-| [customers-openapi.json](customers-openapi.json) | 11 operaciones de clientes, autenticación y administración de cuentas; contrato 0.4.0 sin campos de licencia |
+| [customers-openapi.json](customers-openapi.json) | 11 operaciones de clientes, autenticación y administración de cuentas; contrato 0.5.0 sin campos de licencia, con búsqueda de perfiles |
 | [fleet-openapi.json](fleet-openapi.json) | 7 operaciones de catálogo, búsqueda, ficha, tarifa, escritura versionada y reindexación |
 | [operations-openapi.json](operations-openapi.json) | 2 operaciones técnicas comunes: disponibilidad de instancia y métricas |
 

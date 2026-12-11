@@ -58,3 +58,46 @@ func TestDecodeRejectsAmbiguousBodies(t *testing.T) {
 		}
 	}
 }
+
+// The static credentials keep their principals after the table refactor, and
+// ClientApplications names exactly the applications configured with role
+// client: the ones whose reservations stay isolated from personal accounts.
+func TestStaticPrincipalsAndClientApplications(t *testing.T) {
+	values := map[string]string{"AUTH_ADMIN_TOKEN": "a", "AUTH_CLIENT_TOKEN": "c", "AUTH_GYM_TOKEN": "g", "AUTH_SERVICE_TOKEN": "s"}
+	for key, letter := range values {
+		t.Setenv(key, strings.Repeat(letter, 24))
+	}
+	t.Setenv("AUTH_GYM_TOKEN_EXPIRES_AT", "")
+	t.Setenv("AUTH_CLIENT_CUSTOMER_ID", "cli-777")
+	tokens, err := TokensFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]Principal{
+		"AUTH_ADMIN_TOKEN":   {App: "operador", Role: "admin"},
+		"AUTH_CLIENT_TOKEN":  {App: "cliente-demo", Role: "client", CustomerID: "cli-777"},
+		"AUTH_GYM_TOKEN":     {App: "gimnasio-pablo", Role: "gym"},
+		"AUTH_SERVICE_TOKEN": {App: "car-cruds", Role: "service"},
+	}
+	if len(tokens) != len(want) {
+		t.Fatalf("tokens: %+v", tokens)
+	}
+	clients := map[string]bool{}
+	for key, p := range want {
+		if got := tokens[strings.Repeat(values[key], 24)]; got != p {
+			t.Fatalf("%s: %+v, want %+v", key, got, p)
+		}
+		if p.Role == "client" {
+			clients[p.App] = true
+		}
+	}
+	apps := ClientApplications()
+	if len(apps) != len(clients) {
+		t.Fatalf("client applications: %v", apps)
+	}
+	for _, app := range apps {
+		if !clients[app] {
+			t.Fatalf("client applications: %v", apps)
+		}
+	}
+}

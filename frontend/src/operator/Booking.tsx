@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { dateError, dateLabel, money, today, validID } from "../domain";
@@ -32,6 +32,25 @@ const isReservations = (p: { items: Reservation[]; total: number }) =>
   p.items.every(isReservation) &&
   Number.isInteger(p.total);
 const legacyBookingKey = "carcruds.operator.booking.v1";
+// Espera breve antes de consultar el servidor mientras se escribe.
+const searchDelayMs = 250;
+function useDebounced(value: string, delay: number) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
+}
+// Búsqueda de conductores activos en el servidor, por nombre o identificador.
+// Reemplaza la lectura de la primera página, que omitía clientes registrados
+// con identificadores fuera de los primeros 50 en orden alfabético.
+export function customerSearchPath(term: string) {
+  const query = new URLSearchParams({ active: "true" });
+  const q = term.trim().slice(0, 100);
+  if (q) query.set("q", q);
+  return "/v1/customers?" + query;
+}
 type Draft = {
   key: string;
   body: {
@@ -94,10 +113,14 @@ export function ReservationCreate() {
     "/v1/vehicles?page=1&pageSize=100",
     isVehicles,
   );
+  const searchTerm = useDebounced(customer, searchDelayMs);
   const customers = useLoad<{ items: Customer[] }>(
-    "/v1/customers",
+    customerSearchPath(searchTerm),
     isCustomers,
   );
+  // La reserva se envía siempre con el identificador del cliente elegido.
+  const selectedCustomer = customers.data?.items.find((c) => c.id === customer);
+  const searchSettled = searchTerm === customer && !customers.loading;
   const locked = !!pending || !!legacy || command.busy;
   async function availability(e: FormEvent) {
     e.preventDefault();
@@ -109,6 +132,10 @@ export function ReservationCreate() {
         const invalid = dateError(start, end);
         if (!validID(vehicle) || !validID(customer) || invalid)
           throw new Error(invalid || "Elegí un cliente y un vehículo válidos.");
+        if (customers.data && searchSettled && !selectedCustomer)
+          throw new Error(
+            "Elegí un cliente activo de la lista de sugerencias: la reserva usa su identificador.",
+          );
         const q = await call<Availability>(
           "/v1/availability?" +
             new URLSearchParams({
@@ -230,6 +257,16 @@ export function ReservationCreate() {
             </option>
           ))}
         </datalist>
+        <p className="field-hint" role="status">
+          {selectedCustomer
+            ? `Cliente seleccionado: ${selectedCustomer.name} (${selectedCustomer.id}).`
+            : customer.trim() &&
+                searchSettled &&
+                customers.data &&
+                !customers.data.items.length
+              ? "No hay clientes activos que coincidan con la búsqueda."
+              : "Escribí nombre o identificador para buscar entre los clientes activos."}
+        </p>
         <Link to="/operador/clientes">Buscar o habilitar un cliente</Link>
         <label>
           Vehículo

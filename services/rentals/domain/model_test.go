@@ -55,9 +55,9 @@ func TestAccountRentalsAcrossRoles(t *testing.T) {
 			if !a.CanCreate("account-one") || a.CanCreate("account-two") {
 				t.Fatal("creation must belong to the account")
 			}
-			id, app, p := a.ListScope("")
-			if p != nil || id != "account-one" || app != "account-one" {
-				t.Fatal("own list must be scoped")
+			scope, p := a.ListScope("")
+			if p != nil || scope.CustomerID != "account-one" || scope.OnlyApp != "" {
+				t.Fatal("own list must be scoped to the account's driver")
 			}
 			own := Reservation{OwnerApp: "account-one", CustomerID: "account-one"}
 			other := Reservation{OwnerApp: "account-two", CustomerID: "account-two"}
@@ -84,13 +84,94 @@ func TestOperationalReservationPermissions(t *testing.T) {
 		if !actor.CanRead(foreign) || !actor.CanCreate(foreign.CustomerID) {
 			t.Fatalf("role %s lost operational permissions", role)
 		}
-		id, owner, problem := actor.ListScope(foreign.CustomerID)
-		if problem != nil || id != foreign.CustomerID || owner != "" {
+		scope, problem := actor.ListScope(foreign.CustomerID)
+		if problem != nil || scope.CustomerID != foreign.CustomerID || scope.OnlyApp != "" || len(scope.ExceptApps) != 0 {
 			t.Fatalf("role %s cannot list a driver's reservations", role)
 		}
 		actor.AccountID = "operator"
 		if actor.CanRead(foreign) || actor.CanCreate(foreign.CustomerID) {
 			t.Fatalf("role %s escaped personal scope", role)
 		}
+	}
+}
+
+// Regression: a reservation an operator created for a driver (OwnerApp is the
+// staff session, the "operador" credential or the internal service) must be
+// visible from the driver's personal account, while reservations of other
+// drivers and those a third-party client application created stay hidden.
+func TestDriverAccountSeesReservationsCreatedOnItsBehalf(t *testing.T) {
+	driver := Actor{App: "acc-driver", Role: "client", CustomerID: "acc-driver", AccountID: "acc-driver", ClientApps: []string{"cliente-demo"}}
+	visible := []Reservation{
+		{ID: "own", OwnerApp: "acc-driver", CustomerID: "acc-driver"},
+		{ID: "staff-session", OwnerApp: "acc-staff", CustomerID: "acc-driver"},
+		{ID: "operator-credential", OwnerApp: "operador", CustomerID: "acc-driver"},
+		{ID: "internal-service", OwnerApp: "car-cruds", CustomerID: "acc-driver"},
+	}
+	hidden := []Reservation{
+		{ID: "other-driver-by-staff", OwnerApp: "acc-staff", CustomerID: "acc-other"},
+		{ID: "other-driver-own", OwnerApp: "acc-other", CustomerID: "acc-other"},
+		{ID: "third-party-app", OwnerApp: "cliente-demo", CustomerID: "acc-driver"},
+		{ID: "no-driver", OwnerApp: "acc-driver", CustomerID: ""},
+	}
+	scope, p := driver.ListScope("")
+	if p != nil {
+		t.Fatal(p)
+	}
+	if same, p := driver.ListScope("acc-driver"); p != nil || same.CustomerID != scope.CustomerID {
+		t.Fatal("naming itself must keep the same scope", same, p)
+	}
+	for _, r := range visible {
+		if !driver.CanRead(r) || !scope.Includes(r) {
+			t.Fatalf("%s: read=%v list=%v", r.ID, driver.CanRead(r), scope.Includes(r))
+		}
+	}
+	for _, r := range hidden {
+		if driver.CanRead(r) || scope.Includes(r) {
+			t.Fatalf("%s leaked: read=%v list=%v", r.ID, driver.CanRead(r), scope.Includes(r))
+		}
+	}
+	if _, p := driver.ListScope("acc-other"); p == nil || p.Code != "FORBIDDEN" {
+		t.Fatal("a driver must not widen its scope to another driver", p)
+	}
+	// Creating for another driver stays forbidden: visibility does not
+	// widen what a personal account may do.
+	if driver.CanCreate("acc-other") {
+		t.Fatal("personal account created for another driver")
+	}
+}
+
+// Application isolation is unchanged: a third-party client credential still
+// reads only what it created, even for its own driver.
+func TestThirdPartyClientApplicationStaysIsolated(t *testing.T) {
+	app := Actor{App: "cliente-demo", Role: "client", CustomerID: "cli-001"}
+	byOperator := Reservation{ID: "by-operator", OwnerApp: "operador", CustomerID: "cli-001"}
+	own := Reservation{ID: "own", OwnerApp: "cliente-demo", CustomerID: "cli-001"}
+	if app.CanRead(byOperator) || !app.CanRead(own) {
+		t.Fatal("third-party application isolation changed")
+	}
+	scope, p := app.ListScope("")
+	if p != nil || scope.Includes(byOperator) || !scope.Includes(own) || scope.OnlyApp != "cliente-demo" {
+		t.Fatal("third-party list isolation changed", scope, p)
+	}
+	if (Actor{Role: "client"}).CanRead(Reservation{}) {
+		t.Fatal("empty client identity read an empty reservation")
+	}
+}
+
+// A staff member's own account (/v1/me) is a personal scope too: it sees the
+// reservations of its own driver identity, never another driver's, even when
+// it created them for that driver from the operator panel.
+func TestStaffPersonalScopeDoesNotSeeDriversItServed(t *testing.T) {
+	staff := Actor{App: "acc-staff", Role: "admin", CustomerID: "acc-staff", AccountID: "acc-staff", ClientApps: []string{"cliente-demo"}}
+	served := Reservation{OwnerApp: "acc-staff", CustomerID: "acc-driver"}
+	if staff.CanRead(served) {
+		t.Fatal("personal scope read another driver's reservation")
+	}
+	if scope, _ := staff.ListScope(""); scope.Includes(served) {
+		t.Fatal("personal list included another driver's reservation")
+	}
+	staff.AccountID = ""
+	if !staff.CanRead(served) {
+		t.Fatal("administrative read lost")
 	}
 }

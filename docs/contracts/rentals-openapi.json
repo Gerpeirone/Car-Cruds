@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Car Cruds — Alquileres: API propia implementada",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Contrato del backend propio al 13 de octubre de 2026. Describe las operaciones implementadas en services/rentals y conserva separado openapi-v1.json, correspondiente al mock histórico. Reservas, agenda e idempotencia se almacenan en PostgreSQL propio; las verificaciones de cliente y tarifa consultan Clientes y Flota por HTTP. El presupuesto de operación es de hasta 5 segundos y cada llamada de dependencia usa hasta 1 segundo dentro del tiempo restante. Las fechas son días calendario de la sucursal America/Buenos_Aires; el período [startsOn, endsOn) dura entre 1 y 30 días. Los importes son enteros int64 en centavos de ARS. Los ejemplos son ilustrativos y sus fechas deben ajustarse al día de ejecución. Esta descripción de la API no acredita publicación externa, aceptación de la entrega ni compatibilidad con clínica o gimnasio. Referencias: [SPEC](../../SPEC.md), [D4](../adr/ADR-004-consistencia-concurrencia.md), [D5](../adr/ADR-016-comunicacion-v2.md)."
   },
   "x-contract-status": "implemented-own-api",
@@ -137,7 +137,7 @@
         ],
         "operationId": "listRentalReservations",
         "summary": "Listar las reservas del conductor",
-        "description": "Para `client`, el conductor se deriva de la credencial validada (CustomerID y aplicación de origen): solo se listan sus reservas creadas por su aplicación y no se acepta otro `customerId`. `admin` y `service` deben indicar `customerId`. Orden: inicio más reciente primero. Solo lectura; los estados y transiciones no cambian.",
+        "description": "Para `client`, el conductor se deriva de la credencial validada y no se acepta otro `customerId`. Una aplicación cliente de terceros solo lista las reservas que creó; una cuenta personal (JWT) lista además las creadas en su nombre por la empresa (desde 0.3.1). `admin` y `service` deben indicar `customerId`. Orden: inicio más reciente primero. Solo lectura; los estados y transiciones no cambian.",
         "x-roles": [
           "admin",
           "employee",
@@ -484,7 +484,7 @@
         ],
         "operationId": "getRentalReservation",
         "summary": "Consultar el estado actual de una reserva",
-        "description": "Roles admin y service pueden consultar cualquier reserva. client solo accede si coinciden la aplicación de origen y el CustomerID autenticados; una reserva ajena se responde como inexistente. Se devuelve el estado actual, incluso si sus fechas ya son anteriores al día de consulta.",
+        "description": "Roles admin y service pueden consultar cualquier reserva. Una aplicación cliente de terceros solo accede si coinciden la aplicación de origen y el CustomerID autenticados; una cuenta personal (JWT) accede a las reservas de su conductor creadas por ella o en su nombre por la empresa, no a las de aplicaciones de terceros (desde 0.3.1). Una reserva ajena se responde como inexistente. Se devuelve el estado actual, incluso si sus fechas ya son anteriores al día de consulta.",
         "x-roles": [
           "admin",
           "employee",
@@ -537,7 +537,7 @@
         ],
         "operationId": "cancelRentalReservation",
         "summary": "Cancelar una reserva pendiente de retiro",
-        "description": "Roles admin y service; client solo para su aplicación de origen y CustomerID. RESERVED pasa a CANCELLED y libera la ocupación en una transacción. Repetir DELETE sobre CANCELLED devuelve 200 sin otro efecto; ACTIVE o COMPLETED producen 409 INVALID_STATE. La repetición se controla por la transición de la reserva y no requiere Idempotency-Key.",
+        "description": "Roles admin y service; client con el mismo alcance que la consulta por código. RESERVED pasa a CANCELLED y libera la ocupación en una transacción. Repetir DELETE sobre CANCELLED devuelve 200 sin otro efecto; ACTIVE o COMPLETED producen 409 INVALID_STATE. La repetición se controla por la transición de la reserva y no requiere Idempotency-Key.",
         "x-roles": [
           "admin",
           "employee",
@@ -1044,7 +1044,7 @@
         ],
         "operationId": "listRentalReservationsOwn",
         "summary": "Operación de alquiler propio",
-        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT: el conductor es la propia cuenta. Desde 0.3.1 la cuenta accede a las reservas de su conductor creadas por ella misma o, en su nombre, por la empresa (sesión de personal, credencial del operador o servicio interno); las creadas por una aplicación cliente de terceros permanecen aisladas en esa aplicación. Se rechazan identificadores ajenos y una reserva de otro conductor se responde como inexistente. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
         "x-roles": [
           "client",
           "employee",
@@ -1193,7 +1193,7 @@
         ],
         "operationId": "createRentalReservationOwn",
         "summary": "Operación de alquiler propio",
-        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT: el conductor es la propia cuenta. Desde 0.3.1 la cuenta accede a las reservas de su conductor creadas por ella misma o, en su nombre, por la empresa (sesión de personal, credencial del operador o servicio interno); las creadas por una aplicación cliente de terceros permanecen aisladas en esa aplicación. Se rechazan identificadores ajenos y una reserva de otro conductor se responde como inexistente. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
         "x-roles": [
           "client",
           "employee",
@@ -1393,7 +1393,7 @@
         ],
         "operationId": "getRentalReservationOwn",
         "summary": "Operación de alquiler propio",
-        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT: el conductor es la propia cuenta. Desde 0.3.1 la cuenta accede a las reservas de su conductor creadas por ella misma o, en su nombre, por la empresa (sesión de personal, credencial del operador o servicio interno); las creadas por una aplicación cliente de terceros permanecen aisladas en esa aplicación. Se rechazan identificadores ajenos y una reserva de otro conductor se responde como inexistente. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
         "x-roles": [
           "client",
           "employee",
@@ -1450,7 +1450,7 @@
         ],
         "operationId": "cancelRentalReservationOwn",
         "summary": "Operación de alquiler propio",
-        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT. Se rechazan identificadores ajenos. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
+        "description": "Cuenta autenticada de cualquier rol. La identidad y el alcance se derivan del JWT: el conductor es la propia cuenta. Desde 0.3.1 la cuenta accede a las reservas de su conductor creadas por ella misma o, en su nombre, por la empresa (sesión de personal, credencial del operador o servicio interno); las creadas por una aplicación cliente de terceros permanecen aisladas en esa aplicación. Se rechazan identificadores ajenos y una reserva de otro conductor se responde como inexistente. Se preservan idempotencia, períodos, tarifa y exclusión de superposiciones.",
         "x-roles": [
           "client",
           "employee",

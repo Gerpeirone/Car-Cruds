@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Car Cruds — Clientes",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Perfiles de conductor y cuentas personales con sesión. Los empleados se administran en otro servicio."
   },
   "servers": [
@@ -27,7 +27,7 @@
       "get": {
         "operationId": "listCustomers",
         "summary": "Listar perfiles de clientes",
-        "description": "ADMIN, EMPLOYEE y service. Página de hasta 50 perfiles ordenados por identificador, incluidos perfiles inactivos.",
+        "description": "ADMIN, EMPLOYEE y service. Página de hasta 50 perfiles ordenados por identificador, incluidos perfiles inactivos salvo que se indique active=true. Desde 0.5.0, q busca por parte del identificador o del nombre sin distinguir mayúsculas; los comodines % y _ se tratan como texto. Los clientes registrados tienen identificadores UUID, por lo que un perfil nuevo puede quedar fuera de la primera página: el formulario de reserva del operador busca con q y active=true. Parámetros desconocidos o repetidos producen 400.",
         "tags": [
           "Clientes"
         ],
@@ -111,6 +111,28 @@
               "default": 1
             },
             "example": 1
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Opcional. Texto contenido en el identificador o en el nombre, sin distinguir mayúsculas; se ignoran los espacios externos. Hasta 100 caracteres.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "example": "lucía"
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "description": "Opcional. Con el único valor admitido, true, devuelve solo perfiles activos, elegibles para reservar.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           }
         ]
       },

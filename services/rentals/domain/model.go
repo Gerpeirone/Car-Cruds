@@ -4,6 +4,7 @@ package domain
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 	_ "time/tzdata"
 )
@@ -85,47 +86,82 @@ type Reservation struct {
 	Currency                            string
 }
 
-// AccountID scopes personal operations to the authenticated account.
-type Actor struct{ App, Role, CustomerID, AccountID string }
+// Actor is the validated caller. AccountID scopes personal operations to the
+// authenticated account. ClientApps names the third-party applications whose
+// static credential acts as one driver: their reservations stay isolated to
+// them, so a personal account does not see them.
+type Actor struct {
+	App, Role, CustomerID, AccountID string
+	ClientApps                       []string
+}
 
 func (a Actor) canManageReservations() bool {
 	return a.AccountID == "" && (a.Role == "admin" || a.Role == "employee" || a.Role == "service")
 }
 
+// Scope selects one driver's reservations. OnlyApp, when set, keeps those
+// created by that application; ExceptApps drops those created by any of them.
+type Scope struct {
+	CustomerID string
+	OnlyApp    string
+	ExceptApps []string
+}
+
+// Includes applies the same filter the repository applies in SQL.
+func (s Scope) Includes(r Reservation) bool {
+	return s.CustomerID != "" && r.CustomerID == s.CustomerID &&
+		(s.OnlyApp == "" || r.OwnerApp == s.OnlyApp) && !slices.Contains(s.ExceptApps, r.OwnerApp)
+}
+
+// accountScope covers a personal account: the driver is the account itself,
+// and the reservation was created by the account or, on its behalf, by the
+// rental company (staff session, operator or service credential). Reservations
+// a third-party client application created for that driver remain isolated.
+func (a Actor) accountScope() Scope {
+	except := make([]string, 0, len(a.ClientApps))
+	for _, app := range a.ClientApps {
+		if app != a.AccountID {
+			except = append(except, app)
+		}
+	}
+	return Scope{CustomerID: a.AccountID, ExceptApps: except}
+}
+
 func (a Actor) CanRead(r Reservation) bool {
 	if a.AccountID != "" {
-		return a.AccountID == r.CustomerID && a.App == r.OwnerApp
+		return a.accountScope().Includes(r)
 	}
 	if a.canManageReservations() {
 		return true
 	}
-	return a.Role == "client" && a.App == r.OwnerApp && a.CustomerID == r.CustomerID
+	return a.Role == "client" && a.App != "" && a.CustomerID != "" && a.App == r.OwnerApp && a.CustomerID == r.CustomerID
 }
 
-// ListScope returns which driver's reservations the actor may list. A client
-// always gets its own driver, derived from the validated credential, and only
-// the reservations created through its own application; a requested
-// customerID that differs is refused instead of silently widened.
-func (a Actor) ListScope(requested string) (customerID, ownerApp string, p *Problem) {
+// ListScope returns which driver's reservations the actor may list, with the
+// same rule CanRead applies to one reservation. A client always gets its own
+// driver, derived from the validated credential; a requested customerID that
+// differs is refused instead of silently widened. A third-party client
+// application only lists what it created itself.
+func (a Actor) ListScope(requested string) (Scope, *Problem) {
 	if a.AccountID != "" {
 		if requested != "" && requested != a.AccountID {
-			return "", "", Fail("FORBIDDEN", "Solo podés consultar tus propias reservas.")
+			return Scope{}, Fail("FORBIDDEN", "Solo podés consultar tus propias reservas.")
 		}
-		return a.AccountID, a.App, nil
+		return a.accountScope(), nil
 	}
 	switch {
 	case a.Role == "client" && a.CustomerID != "" && a.App != "":
 		if requested != "" && requested != a.CustomerID {
-			return "", "", Fail("FORBIDDEN", "Solo podés consultar tus propias reservas.")
+			return Scope{}, Fail("FORBIDDEN", "Solo podés consultar tus propias reservas.")
 		}
-		return a.CustomerID, a.App, nil
+		return Scope{CustomerID: a.CustomerID, OnlyApp: a.App}, nil
 	case a.canManageReservations() && a.App != "":
 		if !Identifier.MatchString(requested) {
-			return "", "", Fail("INVALID_INPUT", "customerId es obligatorio para consultar reservas de un conductor.")
+			return Scope{}, Fail("INVALID_INPUT", "customerId es obligatorio para consultar reservas de un conductor.")
 		}
-		return requested, "", nil
+		return Scope{CustomerID: requested}, nil
 	default:
-		return "", "", Fail("FORBIDDEN", "La aplicación no tiene permiso para esta operación.")
+		return Scope{}, Fail("FORBIDDEN", "La aplicación no tiene permiso para esta operación.")
 	}
 }
 func (a Actor) CanCreate(customerID string) bool {

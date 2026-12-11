@@ -23,8 +23,14 @@ const isList = (data: { items: Customer[] }) =>
   !!data && Array.isArray(data.items) && data.items.every(isCustomer);
 export function Customers() {
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const { data, error, loading, reload } = useLoad<{ items: Customer[] }>(
-    "/v1/customers?page=" + page,
+    "/v1/customers?" +
+      new URLSearchParams({
+        page: String(page),
+        ...(search ? { q: search } : {}),
+      }),
     isList,
   );
   const { id, setId } = useID();
@@ -86,9 +92,32 @@ export function Customers() {
           · {result.id} · {result.active ? "Activo" : "Inactivo"}
         </Success>
       )}
+      <form
+        className="operator-toolbar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSearch(searchInput.trim());
+          setPage(1);
+        }}
+      >
+        <label className="operator-search">
+          Buscar por nombre o identificador
+          <input
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Ej. Lucía"
+            maxLength={100}
+          />
+        </label>
+        <Action type="submit">
+          <Search size={17} />
+          Buscar
+        </Action>
+      </form>
       <p className="operator-hint field-hint">
-        Se muestran hasta 50 perfiles por página. La consulta por ID permite
-        buscar otros registros. Abrí un perfil para gestionar su nombre y estado.
+        Se muestran hasta 50 perfiles por página, ordenados por identificador.
+        Buscá por nombre o identificador para encontrar clientes recién
+        registrados. Abrí un perfil para gestionar su nombre y estado.
       </p>
       {loading ? (
         <Busy />
@@ -263,7 +292,8 @@ export function CustomerCreate() {
           <Success>
             <strong>Perfil disponible: {saved.name}</strong>
             <p>
-              Identificador: {saved.id} · {saved.active ? "Activo" : "Inactivo"}. Revisá los datos antes de operar.
+              Identificador: {saved.id} · {saved.active ? "Activo" : "Inactivo"}
+              . Revisá los datos antes de operar.
             </p>
           </Success>
         )}

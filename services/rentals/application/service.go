@@ -26,9 +26,9 @@ type Repository interface {
 	ExecuteOnce(context.Context, string, string, string, func(context.Context, UnitOfWork) (Result, error)) (Result, error)
 	Available(context.Context, string, domain.Period) (bool, error)
 	Get(context.Context, string) (domain.Reservation, error)
-	// List pages a driver's reservations, newest start first. An empty
-	// ownerApp means every application (administrative reads).
-	List(ctx context.Context, customerID, ownerApp string, page, pageSize int) ([]domain.Reservation, int64, error)
+	// List pages the reservations the scope includes (see domain.Scope),
+	// newest start first.
+	List(ctx context.Context, scope domain.Scope, page, pageSize int) ([]domain.Reservation, int64, error)
 	Transition(context.Context, domain.Actor, string, domain.Status) (domain.Reservation, error)
 	Maintenance(context.Context, string, string, domain.Period) (string, error)
 	GetMaintenance(context.Context, string) (domain.Maintenance, error)
@@ -182,11 +182,11 @@ func (s *Service) List(ctx context.Context, actor domain.Actor, requested string
 	if page < 1 || page > 10000 || pageSize < 1 || pageSize > 50 {
 		return Page{}, domain.Fail("INVALID_INPUT", "page debe ser 1..10000 y pageSize 1..50.")
 	}
-	customerID, ownerApp, p := actor.ListScope(requested)
+	scope, p := actor.ListScope(requested)
 	if p != nil {
 		return Page{}, p
 	}
-	items, total, err := s.Repo.List(ctx, customerID, ownerApp, page, pageSize)
+	items, total, err := s.Repo.List(ctx, scope, page, pageSize)
 	if err != nil {
 		return Page{}, err
 	}

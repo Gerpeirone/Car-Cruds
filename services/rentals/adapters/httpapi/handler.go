@@ -50,6 +50,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if ownRoute || p.Role == "client" {
 		actor.AccountID = p.AccountID
 	}
+	if actor.AccountID != "" {
+		actor.ClientApps = platform.ClientApplications()
+	}
 	switch {
 	case r.URL.Path == "/v1/availability" && r.Method == "GET":
 		q := r.URL.Query()

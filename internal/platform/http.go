@@ -41,6 +41,28 @@ func Env(key, fallback string) string {
 }
 func UUID() string { return uuid.NewString() }
 
+// applicationCredentials lists the static application credentials. User
+// sessions (JWT) never use these application names: their App is the account.
+var applicationCredentials = []struct{ key, app, role string }{
+	{"AUTH_ADMIN_TOKEN", "operador", "admin"},
+	{"AUTH_CLIENT_TOKEN", "cliente-demo", "client"},
+	{"AUTH_GYM_TOKEN", "gimnasio-pablo", "gym"},
+	{"AUTH_SERVICE_TOKEN", "car-cruds", "service"},
+}
+
+// ClientApplications names the third-party applications whose static
+// credential acts as one driver (role client). Their reservations stay
+// isolated to them, even from the driver's personal account.
+func ClientApplications() []string {
+	var apps []string
+	for _, c := range applicationCredentials {
+		if c.role == "client" {
+			apps = append(apps, c.app)
+		}
+	}
+	return apps
+}
+
 func TokensFromEnv() (map[string]Principal, error) {
 	var gymExpiry time.Time
 	if value := os.Getenv("AUTH_GYM_TOKEN_EXPIRES_AT"); value != "" {
@@ -50,14 +72,20 @@ func TokensFromEnv() (map[string]Principal, error) {
 			return nil, errors.New("AUTH_GYM_TOKEN_EXPIRES_AT requiere una fecha RFC3339 válida")
 		}
 	}
-	entries := []struct {
+	type credential struct {
 		key       string
 		principal Principal
-	}{
-		{"AUTH_ADMIN_TOKEN", Principal{App: "operador", Role: "admin"}},
-		{"AUTH_CLIENT_TOKEN", Principal{App: "cliente-demo", Role: "client", CustomerID: Env("AUTH_CLIENT_CUSTOMER_ID", "cli-001")}},
-		{"AUTH_GYM_TOKEN", Principal{App: "gimnasio-pablo", Role: "gym", expiresAt: gymExpiry}},
-		{"AUTH_SERVICE_TOKEN", Principal{App: "car-cruds", Role: "service"}},
+	}
+	entries := make([]credential, 0, len(applicationCredentials))
+	for _, c := range applicationCredentials {
+		p := Principal{App: c.app, Role: c.role}
+		switch c.role {
+		case "client":
+			p.CustomerID = Env("AUTH_CLIENT_CUSTOMER_ID", "cli-001")
+		case "gym":
+			p.expiresAt = gymExpiry
+		}
+		entries = append(entries, credential{c.key, p})
 	}
 	tokens := make(map[string]Principal)
 	for _, entry := range entries {
